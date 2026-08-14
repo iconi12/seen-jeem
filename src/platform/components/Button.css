@@ -1,0 +1,88 @@
+.pbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast),
+    border-color var(--t-fast),
+    transform 0.12s ease-out;
+}
+
+.pbtn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pbtn:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Sizes ───────────────────────────────── */
+.pbtn--sm {
+  height: 44px;
+  padding: 0 22px;
+  font-size: 16px;
+}
+.pbtn--md {
+  height: 52px;
+  padding: 0 30px;
+  font-size: 18px;
+}
+.pbtn--lg {
+  height: 56px;
+  padding: 0 36px;
+  font-size: 19px;
+}
+.pbtn--block {
+  width: 100%;
+}
+
+/* ── Variants ────────────────────────────── */
+.pbtn--primary {
+  background: var(--btn);
+  color: #fff;
+}
+.pbtn--primary:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+.pbtn--primary:disabled {
+  background: var(--btn-soft);
+  color: var(--btn-disabled-ink);
+}
+
+.pbtn--secondary {
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+}
+.pbtn--secondary:hover:not(:disabled) {
+  background: var(--btn-soft-hover);
+}
+.pbtn--secondary:disabled {
+  opacity: 0.5;
+}
+
+.pbtn--ghost {
+  background: transparent;
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+.pbtn--ghost:hover:not(:disabled) {
+  background: var(--brand-tint);
+}
+.pbtn--ghost:disabled {
+  opacity: 0.5;
+}
+
+.pbtn--danger {
+  background: var(--danger);
+  color: #fff;
+}
+.pbtn--danger:hover:not(:disabled) {
+  filter: brightness(0.94);
+}

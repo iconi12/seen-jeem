@@ -1,0 +1,58 @@
+/* ============================================================
+   Design tokens — platform level.
+   These are owned by the platform, not by any single game.
+   A future game may add an accent color; it must never
+   redefine --brand or --btn.
+   ============================================================ */
+
+:root {
+  /* ── Surfaces ───────────────────────────── */
+  --surface: #ffffff;
+  --surface-alt: #fdfcfe;
+
+  /* ── Brand ──────────────────────────────── */
+  --brand: #4b0082;
+  --brand-deep: #35005c;
+  --brand-tint: #f4effa;
+  --brand-border: #dccbec;
+
+  /* ── Interactive (light blue) ───────────── */
+  --btn: #6d83e8;
+  --btn-hover: #5a70dc;
+  --btn-soft: #dde4fb;
+  --btn-soft-hover: #ccd6f9;
+  --btn-soft-ink: #3c4ca8;
+  --btn-disabled-ink: #9aa6d8;
+
+  /* ── Text ───────────────────────────────── */
+  --ink: #1c1330;
+  --ink-muted: #6b6480;
+  --ink-faint: #9e98ae;
+
+  /* ── States ─────────────────────────────── */
+  --grey-used: #efedf3;
+  --grey-used-ink: #b9b4c4;
+  --ok: #1fa97a;
+  --warn: #e0a21b;
+  --danger: #d64550;
+
+  /* ── Shape ──────────────────────────────── */
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  --shadow-card: 0 4px 16px rgba(75, 0, 130, 0.08);
+  --shadow-lift: 0 8px 22px rgba(75, 0, 130, 0.18);
+  --shadow-menu: 0 8px 28px rgba(75, 0, 130, 0.14);
+  --shadow-modal: 0 24px 60px rgba(28, 19, 48, 0.28);
+
+  /* ── Type ───────────────────────────────── */
+  --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* ── Motion ─────────────────────────────── */
+  --t-fast: 0.18s ease-out;
+  --t-base: 0.2s ease-out;
+  --t-slow: 0.3s ease-out;
+}

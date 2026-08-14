@@ -1,0 +1,332 @@
+/* ============================================================
+   Shared platform components: Card, TextField, Toggle,
+   SegmentedControl, Pill, Modal, Toast, TopBar, Footer.
+   Game-agnostic — a future game reuses these unchanged.
+   ============================================================ */
+
+/* ── Card ────────────────────────────────── */
+.pcard {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+}
+.pcard--flat {
+  box-shadow: none;
+  border-radius: var(--r-lg);
+}
+.pcard--pad {
+  padding: 36px 40px;
+}
+.pcard--pad-sm {
+  padding: 22px;
+}
+
+/* ── Text field ──────────────────────────── */
+.pfield {
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  outline: none;
+  transition:
+    border-color var(--t-fast),
+    box-shadow var(--t-fast);
+}
+.pfield::placeholder {
+  color: var(--ink-faint);
+}
+.pfield:focus {
+  border-color: var(--btn);
+  box-shadow: 0 0 0 3px rgba(109, 131, 232, 0.22);
+}
+.plabel {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 9px;
+}
+
+/* ── Toggle ──────────────────────────────── */
+.ptoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ptoggle__label {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.ptoggle[data-on='true'] .ptoggle__label {
+  color: var(--brand);
+}
+.ptoggle__track {
+  width: 52px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background: var(--grey-used);
+  padding: 3px;
+  display: flex;
+  justify-content: flex-end;
+  transition: background var(--t-fast);
+}
+.ptoggle[data-on='true'] .ptoggle__track {
+  background: var(--btn);
+  justify-content: flex-start;
+}
+.ptoggle__knob {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(28, 19, 48, 0.2);
+}
+
+/* ── Segmented control ───────────────────── */
+.pseg {
+  display: inline-flex;
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-pill);
+  padding: 4px;
+  gap: 2px;
+}
+.pseg__opt {
+  border: none;
+  background: none;
+  padding: 12px 30px;
+  border-radius: var(--r-pill);
+  color: var(--ink-muted);
+  font-size: 19px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast);
+}
+.pseg__opt:hover {
+  color: var(--brand);
+}
+.pseg__opt[aria-pressed='true'] {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ── Pill ────────────────────────────────── */
+.ppill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
+  font-size: 17px;
+  font-weight: 700;
+}
+.ppill--solid {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  padding: 11px 26px;
+  font-size: 20px;
+}
+.ppill__sep {
+  opacity: 0.45;
+}
+.ppill--glow {
+  box-shadow:
+    0 0 0 5px rgba(109, 131, 232, 0.35),
+    0 8px 28px rgba(75, 0, 130, 0.28);
+}
+
+/* ── Modal ───────────────────────────────── */
+.pmodal__backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 19, 48, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.pmodal {
+  width: 460px;
+  max-width: 100%;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  box-shadow: var(--shadow-modal);
+  padding: 30px;
+  animation: sj-in 0.2s ease-out;
+}
+.pmodal__title {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--brand);
+  margin: 0;
+}
+.pmodal__body {
+  font-size: 18px;
+  color: var(--ink-muted);
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.pmodal__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+/* ── Toast ───────────────────────────────── */
+.ptoast {
+  position: fixed;
+  top: 22px;
+  inset-inline-start: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 14px;
+  padding: 14px 22px;
+  box-shadow: 0 12px 32px rgba(28, 19, 48, 0.3);
+  z-index: 120;
+  animation: sj-in 0.2s ease-out;
+}
+.ptoast__dot {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--ok);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex: none;
+}
+.ptoast__text {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+/* ── App shell ───────────────────────────── */
+.ptopbar {
+  height: 80px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 48px;
+  border-bottom: 1px solid var(--brand-border);
+  background: var(--surface);
+}
+.plogo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand);
+}
+.plogo__mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--brand);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+  flex: none;
+}
+.plogo__text {
+  font-size: 22px;
+  font-weight: 800;
+}
+.ptopbar__spacer {
+  flex: 1;
+}
+.ptopbar__link {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--t-fast);
+}
+.ptopbar__link:hover {
+  color: var(--brand);
+}
+.picon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--brand-border);
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast);
+  flex: none;
+}
+.picon-btn:hover {
+  background: var(--brand-tint);
+}
+
+.pfooter {
+  height: 64px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 48px;
+  border-top: 1px solid var(--brand-border);
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+.pfooter__spacer {
+  flex: 1;
+}
+
+@media (max-width: 767px) {
+  .ptopbar,
+  .pfooter {
+    padding-inline: 20px;
+  }
+  .ptopbar {
+    height: 62px;
+    gap: 14px;
+  }
+  .ptopbar__link {
+    font-size: 15px;
+  }
+  .plogo__text {
+    font-size: 19px;
+  }
+  .plogo__mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 17px;
+  }
+  .pcard--pad {
+    padding: 22px 18px;
+  }
+}

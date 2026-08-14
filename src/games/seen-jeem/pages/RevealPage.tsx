@@ -1,0 +1,77 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button, Pill } from '@platform/components';
+import { ar } from '@platform/lib/arabic';
+import { useGame } from '../state/GameContext';
+import { currentCell } from '../state/gameReducer';
+import type { TeamIndex } from '../types';
+import '../components/game.css';
+
+export function RevealPage() {
+  const { state, dispatch } = useGame();
+  const navigate = useNavigate();
+  const cell = currentCell(state);
+
+  useEffect(() => {
+    if (!cell) navigate('/seen-jeem/play', { replace: true });
+    else if (state.phase === 'finished') navigate('/seen-jeem/result', { replace: true });
+    else if (state.phase === 'board') navigate('/seen-jeem/play', { replace: true });
+  }, [cell, state.phase, navigate]);
+
+  if (!cell) return null;
+
+  const value = state.doubleActive ? cell.value * 2 : cell.value;
+
+  function award(team: TeamIndex | null) {
+    dispatch({ type: 'award', team });
+  }
+
+  return (
+    <div className="sj-screen sj-enter">
+      <div className="sj-reveal">
+        <div className="sj-reveal__head">
+          <Pill>
+            <bdi>{cell.categoryName}</bdi>
+            <span className="ppill__sep" aria-hidden="true">
+              ·
+            </span>
+            <bdi>{ar(value)}</bdi>
+          </Pill>
+          <p className="sj-reveal__q">{cell.text}</p>
+        </div>
+
+        <div className="sj-reveal__mid">
+          <div className="sj-answer">
+            <div className="sj-answer__accent" />
+            <div className="sj-answer__body">
+              <p className="sj-answer__label">الإجابة الصحيحة</p>
+              <p className="sj-answer__text">{cell.answer}</p>
+            </div>
+          </div>
+        </div>
+
+        <p className="sj-reveal__prompt">من يستحقّ النقاط؟</p>
+        <div className="sj-awards">
+          <button type="button" className="sj-award" onClick={() => award(0)}>
+            {state.teams[0].name}
+          </button>
+          <button type="button" className="sj-award sj-award--none" onClick={() => award(null)}>
+            لا أحد
+          </button>
+          <button type="button" className="sj-award" onClick={() => award(1)}>
+            {state.teams[1].name}
+          </button>
+        </div>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          className="sj-backlink"
+          onClick={() => dispatch({ type: 'backToBoard' })}
+        >
+          رجوع للوحة
+        </Button>
+      </div>
+    </div>
+  );
+}
