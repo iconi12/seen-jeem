@@ -29,5 +29,8 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/seed.sql"
 echo "▸ seed.sql again (idempotency check)"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/seed.sql"
 
-echo "▸ tests"
+echo "▸ tests: board + history"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/board.test.sql"
+
+echo "▸ tests: authoring"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/authoring.test.sql"

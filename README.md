@@ -41,7 +41,9 @@ show a setup notice explaining exactly what is missing.
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint over the whole repo |
 | `npm test` | Vitest unit tests (game reducer + board builder) |
-| `supabase/test/run.sh` | Applies migrations + seed to a scratch Postgres and runs 56 SQL behaviour tests |
+| `npm run db:test` | Applies migrations + seed to a scratch Postgres and runs 79 SQL behaviour tests |
+| `npm run questions:import <file.csv>` | Bulk-import questions (add `--dry-run` to validate only) |
+| `npm run questions:report` | Coverage: how many games each category can serve |
 
 Requires Node 20 or newer.
 
@@ -142,11 +144,94 @@ supabase/
 > category. The seeded bank has exactly 6 per category, so every category
 > recycles from game two. Plan on roughly 60 per category to survive 10 plays.
 
-## Adding questions
+## Authoring questions
 
-Production questions live in Postgres. `src/games/seen-jeem/data/categories.ts`
-is the **seed source and test fixture bank** — edit it, regenerate `seed.sql`,
-and re-run the seed. Its compact `[level, question, answer]` shape:
+Content volume is the binding constraint on "never repeat a question", so
+there is a pipeline for it. Author in Excel or Google Sheets, export CSV,
+import.
+
+### 1. Write the CSV
+
+Four columns, one question per row. `scripts/questions-template.csv` is a
+starting point.
+
+```csv
+category_slug,level,question,answer
+his,1,من هو أول خليفة في الإسلام؟,أبو بكر الصديق
+his,2,في أي عام بدأت الحرب العالمية الأولى؟,عام ١٩١٤م
+```
+
+`level` is 1, 2 or 3 → 100, 300 or 500 points. Fields containing commas
+must be quoted; the parser handles quotes, embedded newlines, CRLF and the
+UTF-8 BOM Excel adds.
+
+### 2. Validate before writing anything
+
+```bash
+npm run questions:import -- questions.csv --dry-run
+```
+
+Reports unknown categories, bad levels, blank fields and duplicates — both
+against the database and *within the file* — with spreadsheet line numbers.
+**Nothing is written unless the whole file passes**, so a typo on line 400
+can't leave a half-imported bank.
+
+### 3. Import
+
+```bash
+npm run questions:import -- questions.csv
+```
+
+Needs a service-role key in `.env.local` (gitignored — never put it in
+`.env`, which the browser bundle reads):
+
+```
+SUPABASE_URL=https://<ref>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service role key>
+```
+
+Imports are **idempotent**: rows are matched on category + normalised
+question text, so re-importing a corrected spreadsheet updates answers in
+place instead of creating duplicates. Every row comes back as
+`inserted` / `updated` / `unchanged`.
+
+### 4. Check coverage
+
+```bash
+npm run questions:report -- --target 20
+```
+
+```
+  category        L1    L2    L3   total   games   need
+  ──────────────────────────────────────────────────────
+  his              2     2     2       6       1     114 ·
+```
+
+`games` is what matters: a match takes 2 questions per level, so a category
+serves `floor(min(L1,L2,L3) / 2)` games before recycling. **A category is
+bounded by its weakest level, not its total** — 100 easy questions and 2
+hard ones still only supports one game.
+
+Rough targets: **60 per category** (20 per level) for 10 games, **300** for 50.
+
+### Granting admin rights
+
+Writing questions requires `profiles.is_admin`. Set it once from the
+Supabase SQL editor:
+
+```sql
+update public.profiles set is_admin = true where id = '<user-uuid>';
+```
+
+It is not self-assignable: RLS gives players read-only access to content,
+and the import RPC checks `is_admin()` before touching anything.
+
+### The seed bank
+
+`src/games/seen-jeem/data/categories.ts` remains the **seed source and test
+fixture** — it is what `supabase/seed.sql` is generated from and what the
+unit tests build boards against. Its compact `[level, question, answer]`
+shape:
 
 ```ts
 {

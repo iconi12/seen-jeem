@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "questions:import": "node scripts/import-questions.mjs",
+    "questions:check": "node scripts/import-questions.mjs scripts/questions-template.csv --dry-run",
+    "questions:report": "node scripts/report-questions.mjs",
+    "db:test": "bash supabase/test/run.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
