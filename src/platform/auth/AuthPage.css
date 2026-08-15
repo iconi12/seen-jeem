@@ -1,0 +1,81 @@
+.auth {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-alt);
+}
+
+.auth__main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.auth__main > .pcard {
+  width: 100%;
+  max-width: 460px;
+}
+
+.auth__title {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--brand);
+  margin: 0;
+}
+
+.auth__sub {
+  font-size: 17px;
+  color: var(--ink-muted);
+  margin: 8px 0 0;
+  line-height: 1.7;
+}
+
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 26px;
+}
+
+.auth__error,
+.auth__notice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.auth__error {
+  background: rgba(214, 69, 80, 0.08);
+  color: var(--danger);
+}
+
+.auth__notice {
+  background: rgba(31, 169, 122, 0.1);
+  color: var(--ok);
+}
+
+.auth__switch {
+  margin: 20px 0 0;
+  font-size: 16px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.auth__link {
+  background: none;
+  border: none;
+  color: var(--btn);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.auth__link:hover {
+  color: var(--btn-hover);
+}

@@ -1,0 +1,115 @@
+/**
+ * Hand-written mirror of supabase/migrations. Only the parts the client
+ * actually touches are typed.
+ *
+ * Regenerate instead with:
+ *   npx supabase gen types typescript --project-id <ref> > src/platform/types/database.ts
+ */
+
+export interface CategoryRow {
+  id: string;
+  slug: string;
+  name_ar: string;
+  letter_ar: string;
+  section_id: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ListCategoriesRow {
+  id: string;
+  slug: string;
+  name_ar: string;
+  letter_ar: string;
+  section_id: string | null;
+  section_title: string | null;
+  sort_order: number;
+  total_count: number;
+  unseen_count: number;
+  is_playable: boolean;
+}
+
+export interface BuildBoardRow {
+  question_id: string;
+  category_id: string;
+  category_slug: string;
+  category_name_ar: string;
+  level: 1 | 2 | 3;
+  points: 100 | 300 | 500;
+  text_ar: string;
+  answer_ar: string;
+  column_index: number;
+  row_index: number;
+  is_repeat: boolean;
+}
+
+export interface EntitlementRow {
+  user_id: string;
+  plan: string;
+  status: string;
+  current_period_end: string | null;
+  games_remaining: number | null;
+}
+
+export interface ProfileRow {
+  id: string;
+  display_name: string | null;
+  locale: string;
+}
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow;
+        Insert: Partial<ProfileRow> & { id: string };
+        Update: Partial<ProfileRow>;
+      };
+      categories: {
+        Row: CategoryRow;
+        Insert: never;
+        Update: never;
+      };
+      entitlements: {
+        Row: EntitlementRow;
+        Insert: never;
+        Update: never;
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      list_categories: {
+        Args: Record<string, never>;
+        Returns: ListCategoriesRow[];
+      };
+      build_board: {
+        Args: { p_category_ids: string[] };
+        Returns: BuildBoardRow[];
+      };
+      start_game: {
+        Args: {
+          p_category_ids: string[];
+          p_team_a?: string;
+          p_team_b?: string;
+          p_settings?: Record<string, unknown>;
+        };
+        Returns: string;
+      };
+      mark_question_seen: {
+        Args: { p_question_id: string; p_game_id?: string | null };
+        Returns: void;
+      };
+      finish_game: {
+        Args: {
+          p_game_id: string;
+          p_score_a: number;
+          p_score_b: number;
+          p_status?: string;
+        };
+        Returns: void;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+}

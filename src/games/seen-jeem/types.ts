@@ -68,6 +68,8 @@ export interface Cell {
   answer: string;
   used: boolean;
   awardedTo: TeamIndex | null;
+  /** True when the player has seen this question before (bank ran dry). */
+  isRepeat?: boolean;
 }
 
 export type TimerSeconds = 0 | 30 | 60 | 90;
@@ -87,6 +89,8 @@ export interface FloatingPoints {
 
 export interface GameState {
   phase: Phase;
+  /** id of the public.games row backing this match, if one was created. */
+  gameId: string | null;
   teams: [Team, Team];
   activeTeam: TeamIndex;
   selectedCategoryIds: string[];

@@ -8,9 +8,9 @@
 
 ---
 
-A right-to-left Arabic party-game platform. Two teams, one shared screen, no
-accounts and no install. The first game is **Seen Jeem** (سين جيم), a
-*Jeopardy*-style trivia board.
+A right-to-left Arabic party-game platform. Two teams, one shared screen. The
+first game is **Seen Jeem** (سين جيم), a *Jeopardy*-style trivia board backed by
+Supabase, where a player never sees the same question twice.
 
 > The site is built as a **hub from day one** — Seen Jeem is game #1, and adding
 > game #2 means adding a folder plus one entry in the game registry, not
@@ -20,8 +20,18 @@ accounts and no install. The first game is **Seen Jeem** (سين جيم), a
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+cp .env.example .env     # fill in your Supabase URL + anon key
+npm run dev              # http://localhost:5173
 ```
+
+Then apply the database schema. In the Supabase SQL editor, run in order:
+
+1. `supabase/migrations/20260815000100_init.sql`
+2. `supabase/migrations/20260815000200_functions.sql`
+3. `supabase/seed.sql`
+
+Without a `.env` the app still builds and the hub renders; the game routes
+show a setup notice explaining exactly what is missing.
 
 | Script | What it does |
 | --- | --- |
@@ -31,6 +41,7 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint over the whole repo |
 | `npm test` | Vitest unit tests (game reducer + board builder) |
+| `supabase/test/run.sh` | Applies migrations + seed to a scratch Postgres and runs 56 SQL behaviour tests |
 
 Requires Node 20 or newer.
 
@@ -67,11 +78,13 @@ src/
 │   ├── styles/tokens.css     # design tokens — never redefined by a game
 │   ├── components/           # Button, Card, Modal, Toast, Toggle, Segmented…
 │   ├── games/registry.ts     # the hub renders straight from this list
-│   ├── lib/                  # Arabic numerals, namespaced localStorage
+│   ├── auth/                 # AuthProvider, sign-in page, route guard
+│   ├── lib/                  # supabase client, Arabic numerals, storage
 │   └── pages/HubPage.tsx     # the games hub at /
 │
 └── games/seen-jeem/          # game #1 — nothing outside imports this
-    ├── data/categories.ts    # the question bank
+    ├── data/api.ts           # the four RPC calls
+    ├── data/categories.ts    # seed source + test fixture bank
     ├── lib/board.ts          # 36-cell board builder (injectable RNG)
     ├── state/                # reducer, React context, persistence
     ├── components/           # ScoreCard, TimerRing, Confetti + game.css
@@ -83,7 +96,8 @@ src/
 
 | Path | Screen |
 | --- | --- |
-| `/` | Hub — games grid |
+| `/` | Hub — games grid (public) |
+| `/signin`, `/signup` | Account (public) |
 | `/seen-jeem/setup` | Categories, teams, settings |
 | `/seen-jeem/play` | The 6×6 board |
 | `/seen-jeem/question` | Full-screen question + timer |
@@ -99,10 +113,40 @@ src/
 Do not touch `tokens.css` or the shared components to make a new game fit — if
 something is missing there, add it as a general primitive.
 
+## Backend
+
+Accounts are required — the game is paid. Access is decided by `can_play()`,
+the single function the app consults.
+
+**Never-repeat questions.** `seen_questions` holds one row per (player,
+question). The board builder orders candidates by `seen_at nulls first`, so
+unseen questions always come first and a category that runs dry recycles the
+oldest rather than refusing to start a game. History is written when the
+answer is *revealed*, so abandoning a game costs the player nothing.
+
+Selection happens entirely in Postgres — `build_board()` returns the 36 cells
+already ordered for the grid. The client sends six category IDs; it never
+filters, and never downloads the whole bank.
+
+```
+supabase/
+├── migrations/
+│   ├── ..._init.sql        schema, indexes, RLS, signup trigger
+│   └── ..._functions.sql   list_categories, build_board, start/finish_game,
+│                           mark_question_seen, can_play
+├── seed.sql                8 categories, 48 questions (idempotent)
+└── test/run.sh             56 behaviour tests against a local Postgres
+```
+
+> **Content is the real constraint.** Each game consumes 6 questions per
+> category. The seeded bank has exactly 6 per category, so every category
+> recycles from game two. Plan on roughly 60 per category to survive 10 plays.
+
 ## Adding questions
 
-Questions live in `src/games/seen-jeem/data/categories.ts` in a compact
-`[level, question, answer]` shape:
+Production questions live in Postgres. `src/games/seen-jeem/data/categories.ts`
+is the **seed source and test fixture bank** — edit it, regenerate `seed.sql`,
+and re-run the seed. Its compact `[level, question, answer]` shape:
 
 ```ts
 {
@@ -158,8 +202,10 @@ SPA rewrite so client-side routes resolve.
 
 ## Status
 
-v0.1 — local 2-team play. Online rooms, an admin panel for the question bank,
-and question media are Phase 2. See `quiz-game-spec.md` for the full spec.
+v0.2 — local 2-team play on Supabase, with accounts and never-repeat question
+history. Payment/entitlement is stubbed behind `can_play()`. An admin panel for
+the question bank, question media, and online rooms are Phase 2. See
+`quiz-game-spec.md` §7 for the full backend model.
 
 ## License
 

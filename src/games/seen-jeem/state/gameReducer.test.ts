@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { gameReducer, initialState, usedCount, winnerOf, type Action } from './gameReducer';
+import { DEFAULT_SELECTION } from '../data/categories';
+import { buildCells } from '../lib/board';
 import type { GameState, TeamIndex } from '../types';
 import { CATEGORIES_PER_GAME, CELLS_PER_GAME, EXTRA_TIME_SECONDS } from '../types';
 
@@ -9,8 +11,25 @@ function run(state: GameState, ...actions: Action[]): GameState {
   return actions.reduce(gameReducer, state);
 }
 
+/**
+ * In production the 36 cells come from the build_board() RPC. The reducer
+ * only ever receives them, so tests supply them from the local fixture
+ * bank via buildCells() with a deterministic RNG.
+ */
+function fixtureCells() {
+  return buildCells(DEFAULT_SELECTION, rng);
+}
+
+function selected(): GameState {
+  return gameReducer(initialState(), { type: 'setCategories', ids: [...DEFAULT_SELECTION] });
+}
+
 function started(): GameState {
-  return gameReducer(initialState(), { type: 'startGame', rng });
+  return gameReducer(selected(), {
+    type: 'startGame',
+    cells: fixtureCells(),
+    gameId: null,
+  });
 }
 
 describe('setup', () => {
@@ -19,22 +38,33 @@ describe('setup', () => {
     state = initialState();
   });
 
-  it('starts on the setup phase with 6 default categories', () => {
+  it('starts on the setup phase with nothing selected', () => {
     expect(state.phase).toBe('setup');
-    expect(state.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME);
+    expect(state.selectedCategoryIds).toHaveLength(0);
+    expect(state.gameId).toBeNull();
   });
 
   it('refuses a 7th category', () => {
-    const next = gameReducer(state, { type: 'toggleCategory', id: 'tec' });
+    const full = selected();
+    const next = gameReducer(full, { type: 'toggleCategory', id: 'tec' });
     expect(next.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME);
     expect(next.selectedCategoryIds).not.toContain('tec');
   });
 
   it('deselects an already-selected category', () => {
-    const id = state.selectedCategoryIds[0] as string;
-    const next = gameReducer(state, { type: 'toggleCategory', id });
+    const full = selected();
+    const id = full.selectedCategoryIds[0] as string;
+    const next = gameReducer(full, { type: 'toggleCategory', id });
     expect(next.selectedCategoryIds).not.toContain(id);
     expect(next.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME - 1);
+  });
+
+  it('caps setCategories at six', () => {
+    const next = gameReducer(state, {
+      type: 'setCategories',
+      ids: ['his', 'geo', 'sci', 'spo', 'art', 'rid', 'tec', 'lit'],
+    });
+    expect(next.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME);
   });
 
   it('setting the timer also resets the seconds remaining', () => {
@@ -53,13 +83,27 @@ describe('starting a game', () => {
     expect(state.activeTeam).toBe(0);
   });
 
+  it('records the server game id', () => {
+    const state = gameReducer(selected(), {
+      type: 'startGame',
+      cells: fixtureCells(),
+      gameId: 'abc-123',
+    });
+    expect(state.gameId).toBe('abc-123');
+  });
+
   it('clears lifelines from a previous match', () => {
     const dirty = run(started(), { type: 'pickCell', key: started().cells[0]!.key }, {
       type: 'useLifeline',
       key: 'double',
     });
-    const restarted = gameReducer(dirty, { type: 'playAgain', rng });
+    const restarted = gameReducer(dirty, {
+      type: 'playAgain',
+      cells: fixtureCells(),
+      gameId: null,
+    });
     expect(restarted.teams[0].lifelines.double).toBe(false);
+    expect(restarted.teams[0].score).toBe(0);
   });
 });
 
@@ -179,12 +223,12 @@ describe('lifelines', () => {
   });
 
   it('is a no-op when lifelines are disabled in settings', () => {
-    const off = gameReducer(initialState(), {
+    const off = gameReducer(selected(), {
       type: 'setSetting',
       key: 'lifelinesEnabled',
       value: false,
     });
-    const state = gameReducer(off, { type: 'startGame', rng });
+    const state = gameReducer(off, { type: 'startGame', cells: fixtureCells(), gameId: null });
     const opened = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     const next = gameReducer(opened, { type: 'useLifeline', key: 'double' });
     expect(next.doubleActive).toBe(false);
@@ -202,16 +246,16 @@ describe('timer', () => {
   });
 
   it('never goes below zero', () => {
-    let state = gameReducer(initialState(), { type: 'setTimer', seconds: 30 });
-    state = gameReducer(state, { type: 'startGame', rng });
+    let state = gameReducer(selected(), { type: 'setTimer', seconds: 30 });
+    state = gameReducer(state, { type: 'startGame', cells: fixtureCells(), gameId: null });
     state = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     for (let i = 0; i < 60; i++) state = gameReducer(state, { type: 'tick' });
     expect(state.secondsLeft).toBe(0);
   });
 
   it('does not tick when the timer is turned off', () => {
-    let state = gameReducer(initialState(), { type: 'setTimer', seconds: 0 });
-    state = gameReducer(state, { type: 'startGame', rng });
+    let state = gameReducer(selected(), { type: 'setTimer', seconds: 0 });
+    state = gameReducer(state, { type: 'startGame', cells: fixtureCells(), gameId: null });
     state = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     expect(gameReducer(state, { type: 'tick' }).secondsLeft).toBe(state.secondsLeft);
   });

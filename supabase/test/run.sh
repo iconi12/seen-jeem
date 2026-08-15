@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Applies the migrations + seed to a scratch database and runs the SQL
+# behaviour tests. Requires a local Postgres; does not touch Supabase.
+#
+#   supabase/test/run.sh
+#
+# Override the connection with PGHOST/PGUSER/etc. as usual.
+
+set -euo pipefail
+
+DB="${SEEN_JEEM_TEST_DB:-seen_jeem_test}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+echo "▸ recreating $DB"
+dropdb --if-exists "$DB"
+createdb "$DB"
+
+echo "▸ auth stubs"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/harness.sql"
+
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  echo "▸ $(basename "$f")"
+  psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
+done
+
+echo "▸ seed.sql"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/seed.sql"
+
+echo "▸ seed.sql again (idempotency check)"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/seed.sql"
+
+echo "▸ tests"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/board.test.sql"

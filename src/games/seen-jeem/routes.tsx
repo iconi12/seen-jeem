@@ -1,4 +1,5 @@
 import { Navigate, Outlet, Route } from 'react-router-dom';
+import { RequireAuth } from '@platform/auth/RequireAuth';
 import { GameProvider } from './state/GameContext';
 import { SetupPage } from './pages/SetupPage';
 import { BoardPage } from './pages/BoardPage';
@@ -12,9 +13,11 @@ import { ResultPage } from './pages/ResultPage';
  */
 function GameLayout() {
   return (
-    <GameProvider>
-      <Outlet />
-    </GameProvider>
+    <RequireAuth>
+      <GameProvider>
+        <Outlet />
+      </GameProvider>
+    </RequireAuth>
   );
 }
 

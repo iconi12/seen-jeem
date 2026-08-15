@@ -1,13 +1,27 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '@platform/auth/AuthProvider';
+import { AuthPage } from '@platform/auth/AuthPage';
+import { RequireAuth } from '@platform/auth/RequireAuth';
 import { HubPage } from '@platform/pages/HubPage';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 
+/**
+ * Playing requires an account, so every route except the hub and the auth
+ * pages sits behind RequireAuth. The hub stays public so a visitor can see
+ * what the site is before signing up.
+ */
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HubPage />} />
-      {seenJeemRoutes}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route path="/" element={<HubPage />} />
+        <Route path="/signin" element={<AuthPage mode="signin" />} />
+        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        {seenJeemRoutes}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AuthProvider>
   );
 }
+
+export { RequireAuth };

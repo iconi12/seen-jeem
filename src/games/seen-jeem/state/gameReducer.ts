@@ -1,5 +1,4 @@
-import { DEFAULT_SELECTION } from '../data/categories';
-import { buildCells, emptyCategoryPoints, type Rng } from '../lib/board';
+import { emptyCategoryPoints } from '../lib/board';
 import type {
   Cell,
   GameState,
@@ -28,12 +27,13 @@ function freshTeam(name: string, emoji: string, color: string): Team {
 export function initialState(): GameState {
   return {
     phase: 'setup',
+    gameId: null,
     teams: [
       freshTeam('فريق الصقور', '🦅', '#4B0082'),
       freshTeam('فريق النسور', '🦉', '#6D83E8'),
     ],
     activeTeam: 0,
-    selectedCategoryIds: [...DEFAULT_SELECTION],
+    selectedCategoryIds: [],
     settings: { timerSeconds: 30, stealEnabled: true, lifelinesEnabled: true },
     cells: [],
     currentCellKey: null,
@@ -53,7 +53,7 @@ export type Action =
   | { type: 'setCategories'; ids: string[] }
   | { type: 'setTimer'; seconds: TimerSeconds }
   | { type: 'setSetting'; key: keyof Omit<Settings, 'timerSeconds'>; value: boolean }
-  | { type: 'startGame'; rng?: Rng }
+  | { type: 'startGame'; cells: Cell[]; gameId: string | null }
   | { type: 'pickCell'; key: string }
   | { type: 'useLifeline'; key: LifelineKey }
   | { type: 'tick' }
@@ -65,7 +65,7 @@ export type Action =
   | { type: 'clearToast' }
   | { type: 'clearFloating' }
   | { type: 'endGame' }
-  | { type: 'playAgain'; rng?: Rng }
+  | { type: 'playAgain'; cells: Cell[]; gameId: string | null }
   | { type: 'reset' }
   | { type: 'hydrate'; state: GameState };
 
@@ -77,11 +77,15 @@ function mapTeam(
   return teams.map((t, i) => (i === index ? fn(t) : t)) as [Team, Team];
 }
 
-function startFrom(state: GameState, rng?: Rng): GameState {
-  const cells = buildCells(state.selectedCategoryIds, rng);
+/**
+ * Cells are built server-side by the build_board() RPC and handed in, so
+ * the reducer stays pure and synchronous (and therefore testable).
+ */
+function startFrom(state: GameState, cells: Cell[], gameId: string | null): GameState {
   return {
     ...state,
     phase: 'board',
+    gameId,
     cells,
     categoryPoints: emptyCategoryPoints(state.selectedCategoryIds),
     teams: state.teams.map((t) => ({
@@ -139,7 +143,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
     case 'startGame':
     case 'playAgain':
-      return startFrom(state, action.rng);
+      return startFrom(state, action.cells, action.gameId);
 
     case 'pickCell': {
       const cell = state.cells.find((c) => c.key === action.key);

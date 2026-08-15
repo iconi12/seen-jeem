@@ -1,0 +1,50 @@
+.pstate {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.pstate__title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--brand);
+  margin: 0;
+}
+
+.pstate__text {
+  font-size: 17px;
+  color: var(--ink-muted);
+  margin: 0;
+  max-width: 520px;
+  line-height: 1.8;
+}
+
+.pstate__text code {
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 15px;
+  direction: ltr;
+  display: inline-block;
+}
+
+.pspinner {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  border: 4px solid var(--btn-soft);
+  border-top-color: var(--btn);
+  animation: pspin 0.7s linear infinite;
+}
+
+@keyframes pspin {
+  to {
+    transform: rotate(360deg);
+  }
+}

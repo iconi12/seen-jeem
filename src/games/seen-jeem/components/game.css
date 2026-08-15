@@ -908,3 +908,22 @@
     padding: 28px 20px;
   }
 }
+
+/* Marks a cell whose question the player has seen before, which only
+   happens once a category's bank has been exhausted. */
+.sj-catcard__low {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.sj-repeat {
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(224, 162, 27, 0.14);
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 700;
+}

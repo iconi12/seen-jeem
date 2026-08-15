@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
+import { markQuestionSeen } from '../data/api';
 import { useGame } from '../state/GameContext';
 import { currentCell } from '../state/gameReducer';
 import type { TeamIndex } from '../types';
@@ -11,6 +12,15 @@ export function RevealPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
   const cell = currentCell(state);
+  const recorded = useRef<Set<string>>(new Set());
+
+  // Recorded on reveal, not on board build: abandoning a game must not
+  // burn 36 questions out of the player's bank.
+  useEffect(() => {
+    if (!cell || recorded.current.has(cell.questionId)) return;
+    recorded.current.add(cell.questionId);
+    markQuestionSeen(cell.questionId, state.gameId);
+  }, [cell, state.gameId]);
 
   useEffect(() => {
     if (!cell) navigate('/seen-jeem/play', { replace: true });
@@ -37,6 +47,7 @@ export function RevealPage() {
             </span>
             <bdi>{ar(value)}</bdi>
           </Pill>
+          {cell.isRepeat && <span className="sj-repeat">سؤال مكرّر</span>}
           <p className="sj-reveal__q">{cell.text}</p>
         </div>
 
