@@ -3,7 +3,12 @@ import { gameReducer, initialState, usedCount, winnerOf, type Action } from './g
 import { DEFAULT_SELECTION } from '../data/categories';
 import { buildCells } from '../lib/board';
 import type { GameState, TeamIndex } from '../types';
-import { CATEGORIES_PER_GAME, CELLS_PER_GAME, EXTRA_TIME_SECONDS } from '../types';
+import {
+  CATEGORIES_PER_GAME,
+  CELLS_PER_GAME,
+  DEFAULT_TEAM_NAMES,
+  SCORE_STEP,
+} from '../types';
 
 const rng = () => 0.5;
 
@@ -67,10 +72,8 @@ describe('setup', () => {
     expect(next.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME);
   });
 
-  it('setting the timer also resets the seconds remaining', () => {
-    const next = gameReducer(state, { type: 'setTimer', seconds: 90 });
-    expect(next.settings.timerSeconds).toBe(90);
-    expect(next.secondsLeft).toBe(90);
+  it('has no timer duration to configure', () => {
+    expect('timerSeconds' in state.settings).toBe(false);
   });
 });
 
@@ -113,7 +116,7 @@ describe('picking and answering', () => {
     const next = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     expect(next.phase).toBe('question');
     expect(next.currentCellKey).toBe(state.cells[0]!.key);
-    expect(next.secondsLeft).toBe(next.settings.timerSeconds);
+    expect(next.elapsed).toBe(0);
   });
 
   it('ignores a pick on a used cell', () => {
@@ -191,6 +194,87 @@ describe('picking and answering', () => {
   });
 });
 
+describe('team names', () => {
+  it('starts blank so setup can show them as placeholders', () => {
+    expect(initialState().teams.map((t) => t.name)).toEqual(['', '']);
+  });
+
+  it('falls back to the defaults when left blank at kickoff', () => {
+    expect(started().teams.map((t) => t.name)).toEqual([...DEFAULT_TEAM_NAMES]);
+  });
+
+  it('keeps a name the player actually typed', () => {
+    const named = run(
+      selected(),
+      { type: 'setTeamName', team: 0, name: 'الصقور' },
+      { type: 'startGame', cells: fixtureCells(), gameId: null },
+    );
+    expect(named.teams[0].name).toBe('الصقور');
+    expect(named.teams[1].name).toBe(DEFAULT_TEAM_NAMES[1]);
+  });
+
+  it('treats a whitespace-only name as blank', () => {
+    const named = run(
+      selected(),
+      { type: 'setTeamName', team: 0, name: '   ' },
+      { type: 'startGame', cells: fixtureCells(), gameId: null },
+    );
+    expect(named.teams[0].name).toBe(DEFAULT_TEAM_NAMES[0]);
+  });
+});
+
+describe('reviewing an answered question', () => {
+  function answeredFirstCell() {
+    const state = started();
+    return run(
+      state,
+      { type: 'pickCell', key: state.cells[0]!.key },
+      { type: 'reveal' },
+      { type: 'award', team: 0 },
+    );
+  }
+
+  it('reopens straight to the answer', () => {
+    const after = answeredFirstCell();
+    const review = gameReducer(after, { type: 'reviewCell', key: after.cells[0]!.key });
+    expect(review.phase).toBe('reveal');
+    expect(review.currentCellKey).toBe(after.cells[0]!.key);
+  });
+
+  it('cannot award points a second time', () => {
+    const after = answeredFirstCell();
+    const scoreBefore = after.teams[0].score;
+    const review = gameReducer(after, { type: 'reviewCell', key: after.cells[0]!.key });
+    const cheated = gameReducer(review, { type: 'award', team: 0 });
+    expect(cheated.teams[0].score).toBe(scoreBefore);
+    expect(cheated.teams[1].score).toBe(0);
+  });
+
+  it('does not advance the turn or the used count', () => {
+    const after = answeredFirstCell();
+    const review = gameReducer(after, { type: 'reviewCell', key: after.cells[0]!.key });
+    const back = gameReducer(review, { type: 'backToBoard' });
+    expect(back.activeTeam).toBe(after.activeTeam);
+    expect(usedCount(back)).toBe(usedCount(after));
+  });
+
+  it('refuses to review a question that has not been answered', () => {
+    const state = started();
+    const next = gameReducer(state, { type: 'reviewCell', key: state.cells[5]!.key });
+    expect(next).toBe(state);
+  });
+});
+
+describe('manual score controls', () => {
+  it('adjusts by the ±50 step', () => {
+    let state = started();
+    state = gameReducer(state, { type: 'adjustScore', team: 0, delta: SCORE_STEP });
+    expect(state.teams[0].score).toBe(50);
+    state = gameReducer(state, { type: 'adjustScore', team: 0, delta: -SCORE_STEP });
+    expect(state.teams[0].score).toBe(0);
+  });
+});
+
 describe('lifelines', () => {
   it('doubles the awarded points exactly once', () => {
     const state = started();
@@ -207,19 +291,65 @@ describe('lifelines', () => {
     expect(next.teams[0].lifelines.double).toBe(true);
   });
 
+  it('survives opening the question, so دبل can be armed on the board', () => {
+    const state = started();
+    const armed = gameReducer(state, { type: 'useLifeline', key: 'double' });
+    expect(armed.doubleActive).toBe(true);
+
+    const opened = gameReducer(armed, { type: 'pickCell', key: state.cells[0]!.key });
+    expect(opened.doubleActive).toBe(true);
+
+    const awarded = run(opened, { type: 'reveal' }, { type: 'award', team: 0 });
+    expect(awarded.teams[0].score).toBe(state.cells[0]!.value * 2);
+  });
+
+  it('is not spent by backing out of a question', () => {
+    const state = started();
+    const armed = gameReducer(state, { type: 'useLifeline', key: 'double' });
+    const backedOut = run(
+      armed,
+      { type: 'pickCell', key: state.cells[0]!.key },
+      { type: 'backToBoard' },
+    );
+    expect(backedOut.doubleActive).toBe(true);
+
+    // Still doubles on whichever question they open next.
+    const awarded = run(
+      backedOut,
+      { type: 'pickCell', key: state.cells[1]!.key },
+      { type: 'reveal' },
+      { type: 'award', team: 0 },
+    );
+    expect(awarded.teams[0].score).toBe(state.cells[1]!.value * 2);
+  });
+
+  it('clears the double after it pays out', () => {
+    const state = started();
+    const after = run(
+      state,
+      { type: 'useLifeline', key: 'double' },
+      { type: 'pickCell', key: state.cells[0]!.key },
+      { type: 'reveal' },
+      { type: 'award', team: 0 },
+    );
+    expect(after.doubleActive).toBe(false);
+  });
+
   it('cannot be spent twice', () => {
     const state = started();
     const opened = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     const once = gameReducer(opened, { type: 'useLifeline', key: 'extraTime' });
+    expect(once.teams[0].lifelines.extraTime).toBe(true);
     const twice = gameReducer(once, { type: 'useLifeline', key: 'extraTime' });
-    expect(twice.secondsLeft).toBe(once.secondsLeft);
+    expect(twice).toBe(once);
   });
 
-  it('extra time adds 15 seconds', () => {
+  it('extra time no longer changes the clock, only records the spend', () => {
     const state = started();
     const opened = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     const next = gameReducer(opened, { type: 'useLifeline', key: 'extraTime' });
-    expect(next.secondsLeft).toBe(opened.secondsLeft + EXTRA_TIME_SECONDS);
+    expect(next.elapsed).toBe(opened.elapsed);
+    expect(next.teams[0].lifelines.extraTime).toBe(true);
   });
 
   it('is a no-op when lifelines are disabled in settings', () => {
@@ -236,28 +366,39 @@ describe('lifelines', () => {
   });
 });
 
-describe('timer', () => {
-  it('counts down only during the question phase', () => {
+describe('stopwatch', () => {
+  it('starts a question at zero', () => {
     const state = started();
-    expect(gameReducer(state, { type: 'tick' }).secondsLeft).toBe(state.secondsLeft);
-
     const opened = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
-    expect(gameReducer(opened, { type: 'tick' }).secondsLeft).toBe(opened.secondsLeft - 1);
+    expect(opened.elapsed).toBe(0);
   });
 
-  it('never goes below zero', () => {
-    let state = gameReducer(selected(), { type: 'setTimer', seconds: 30 });
-    state = gameReducer(state, { type: 'startGame', cells: fixtureCells(), gameId: null });
+  it('counts up while a question is open', () => {
+    let state = started();
     state = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
-    for (let i = 0; i < 60; i++) state = gameReducer(state, { type: 'tick' });
-    expect(state.secondsLeft).toBe(0);
+    for (let i = 0; i < 75; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.elapsed).toBe(75);
   });
 
-  it('does not tick when the timer is turned off', () => {
-    let state = gameReducer(selected(), { type: 'setTimer', seconds: 0 });
-    state = gameReducer(state, { type: 'startGame', cells: fixtureCells(), gameId: null });
+  it('has no upper bound', () => {
+    let state = started();
     state = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
-    expect(gameReducer(state, { type: 'tick' }).secondsLeft).toBe(state.secondsLeft);
+    for (let i = 0; i < 4000; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.elapsed).toBe(4000);
+  });
+
+  it('does not run on the board', () => {
+    const state = started();
+    expect(gameReducer(state, { type: 'tick' }).elapsed).toBe(state.elapsed);
+  });
+
+  it('resets for the next question', () => {
+    let state = started();
+    state = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
+    for (let i = 0; i < 30; i++) state = gameReducer(state, { type: 'tick' });
+    state = run(state, { type: 'reveal' }, { type: 'award', team: 0 });
+    state = gameReducer(state, { type: 'pickCell', key: state.cells[1]!.key });
+    expect(state.elapsed).toBe(0);
   });
 });
 

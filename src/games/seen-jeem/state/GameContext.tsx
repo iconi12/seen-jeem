@@ -30,12 +30,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveGame(state);
   }, [state]);
 
-  // Timer: one interval for the whole game, guarded inside the reducer.
+  // Stopwatch: runs for as long as a question is open.
   useEffect(() => {
-    if (state.phase !== 'question' || !state.settings.timerSeconds) return;
+    if (state.phase !== 'question') return;
     const id = window.setInterval(() => dispatch({ type: 'tick' }), 1000);
     return () => window.clearInterval(id);
-  }, [state.phase, state.settings.timerSeconds]);
+  }, [state.phase]);
 
   // Score count-up animation.
   useEffect(() => {

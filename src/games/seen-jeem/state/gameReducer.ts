@@ -1,17 +1,15 @@
 import { emptyCategoryPoints } from '../lib/board';
-import type {
-  Cell,
-  GameState,
-  LifelineKey,
-  Settings,
-  Team,
-  TeamIndex,
-  TimerSeconds,
-} from '../types';
-import { CATEGORIES_PER_GAME, EXTRA_TIME_SECONDS, LIFELINE_LABELS } from '../types';
+import type { Cell, GameState, LifelineKey, Settings, Team, TeamIndex } from '../types';
+import { CATEGORIES_PER_GAME, DEFAULT_TEAM_NAMES, LIFELINE_LABELS } from '../types';
 
-export const TEAM_COLORS = ['#4B0082', '#6D83E8', '#1FA97A', '#E0A21B', '#D64550', '#35005C'] as const;
-export const TEAM_EMOJIS = ['🦅', '🦉', '🐆', '🦁', '🐺', '🐬'] as const;
+/**
+ * Teams no longer pick an emoji or colour — setup asks for names only —
+ * so these are fixed defaults rather than a palette to choose from.
+ */
+const TEAM_DEFAULTS = [
+  { emoji: '🦅', color: '#3F51B5' },
+  { emoji: '🦉', color: '#6D83E8' },
+] as const;
 
 function freshTeam(name: string, emoji: string, color: string): Team {
   return {
@@ -28,16 +26,18 @@ export function initialState(): GameState {
   return {
     phase: 'setup',
     gameId: null,
+    // Blank by default: setup shows the names as placeholders, and
+    // startFrom() substitutes the defaults for whatever is left empty.
     teams: [
-      freshTeam('فريق الصقور', '🦅', '#4B0082'),
-      freshTeam('فريق النسور', '🦉', '#6D83E8'),
+      freshTeam('', TEAM_DEFAULTS[0].emoji, TEAM_DEFAULTS[0].color),
+      freshTeam('', TEAM_DEFAULTS[1].emoji, TEAM_DEFAULTS[1].color),
     ],
     activeTeam: 0,
     selectedCategoryIds: [],
-    settings: { timerSeconds: 30, stealEnabled: true, lifelinesEnabled: true },
+    settings: { lifelinesEnabled: true },
     cells: [],
     currentCellKey: null,
-    secondsLeft: 30,
+    elapsed: 0,
     doubleActive: false,
     categoryPoints: {},
     toast: '',
@@ -51,10 +51,11 @@ export type Action =
   | { type: 'setTeamColor'; team: TeamIndex; color: string }
   | { type: 'toggleCategory'; id: string }
   | { type: 'setCategories'; ids: string[] }
-  | { type: 'setTimer'; seconds: TimerSeconds }
   | { type: 'setSetting'; key: keyof Omit<Settings, 'timerSeconds'>; value: boolean }
   | { type: 'startGame'; cells: Cell[]; gameId: string | null }
   | { type: 'pickCell'; key: string }
+  /** Reopen an answered question read-only. Awards nothing. */
+  | { type: 'reviewCell'; key: string }
   | { type: 'useLifeline'; key: LifelineKey }
   | { type: 'tick' }
   | { type: 'reveal' }
@@ -88,15 +89,16 @@ function startFrom(state: GameState, cells: Cell[], gameId: string | null): Game
     gameId,
     cells,
     categoryPoints: emptyCategoryPoints(state.selectedCategoryIds),
-    teams: state.teams.map((t) => ({
+    teams: state.teams.map((t, i) => ({
       ...t,
+      name: t.name.trim() || DEFAULT_TEAM_NAMES[i] || `الفريق ${i + 1}`,
       score: 0,
       shown: 0,
       lifelines: { double: false, twoAnswers: false, extraTime: false },
     })) as [Team, Team],
     activeTeam: 0,
     currentCellKey: null,
-    secondsLeft: state.settings.timerSeconds || 0,
+    elapsed: 0,
     doubleActive: false,
     floating: null,
     toast: '',
@@ -131,13 +133,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'setCategories':
       return { ...state, selectedCategoryIds: action.ids.slice(0, CATEGORIES_PER_GAME) };
 
-    case 'setTimer':
-      return {
-        ...state,
-        settings: { ...state.settings, timerSeconds: action.seconds },
-        secondsLeft: action.seconds,
-      };
-
     case 'setSetting':
       return { ...state, settings: { ...state.settings, [action.key]: action.value } };
 
@@ -152,9 +147,19 @@ export function gameReducer(state: GameState, action: Action): GameState {
         ...state,
         phase: 'question',
         currentCellKey: cell.key,
-        secondsLeft: state.settings.timerSeconds,
-        doubleActive: false,
+        elapsed: 0,
+        // doubleActive is deliberately preserved: دبل is declared on the
+        // board before the question is opened, so resetting it here would
+        // discard the choice the moment it is acted on.
       };
+    }
+
+    case 'reviewCell': {
+      const cell = state.cells.find((c) => c.key === action.key);
+      if (!cell || !cell.used) return state;
+      // Straight to the answer, and never as the "current" question a
+      // later award could pay out on.
+      return { ...state, phase: 'reveal', currentCellKey: cell.key };
     }
 
     case 'useLifeline': {
@@ -175,30 +180,32 @@ export function gameReducer(state: GameState, action: Action): GameState {
         case 'twoAnswers':
           return { ...base, toast: `${LIFELINE_LABELS.twoAnswers} — لكم محاولتان لهذه الإجابة` };
         case 'extraTime':
-          return {
-            ...base,
-            secondsLeft: state.secondsLeft + EXTRA_TIME_SECONDS,
-            toast: `${LIFELINE_LABELS.extraTime} — أُضيفت ١٥ ثانية`,
-          };
+          // Nothing to extend now that the clock counts up with no limit.
+          // The lifeline still records that it was spent; how much longer
+          // the team actually gets is the host's call.
+          return { ...base, toast: `${LIFELINE_LABELS.extraTime} — وقت إضافي للفريق` };
       }
       return base;
     }
 
     case 'tick': {
-      if (state.phase !== 'question' || !state.settings.timerSeconds) return state;
-      if (state.secondsLeft <= 0) return state;
-      return { ...state, secondsLeft: state.secondsLeft - 1 };
+      if (state.phase !== 'question') return state;
+      return { ...state, elapsed: state.elapsed + 1 };
     }
 
     case 'reveal':
       return state.phase === 'question' ? { ...state, phase: 'reveal' } : state;
 
     case 'backToBoard':
-      return { ...state, phase: 'board', currentCellKey: null, doubleActive: false };
+      // doubleActive survives: backing out of a question does not spend
+      // the lifeline, so it stays armed for the next pick.
+      return { ...state, phase: 'board', currentCellKey: null };
 
     case 'award': {
       const cell = currentCell(state);
-      if (!cell) return state;
+      // An already-answered cell is open for review only; awarding again
+      // would pay the points twice.
+      if (!cell || cell.used) return state;
 
       const points = cell.value * (state.doubleActive ? 2 : 1);
       const winner = action.team;

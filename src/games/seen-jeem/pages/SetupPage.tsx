@@ -1,33 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Pill, SegmentedControl, TextField, Toggle } from '@platform/components';
+import { Button, Card, Pill, TextField, Toggle } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { Footer, TopBar } from '@platform/components/Shell';
-import { useAuth } from '@platform/auth/AuthProvider';
+import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
 import {
   ApiError,
   ERROR_MESSAGES_AR,
-  buildBoard,
+  createGame,
   listCategories,
-  startGame,
   type CategoryOption,
 } from '../data/api';
 import { useGame } from '../state/GameContext';
-import { TEAM_COLORS, TEAM_EMOJIS } from '../state/gameReducer';
-import { CATEGORIES_PER_GAME, type TeamIndex, type TimerSeconds } from '../types';
+import { CATEGORIES_PER_GAME, DEFAULT_TEAM_NAMES, type TeamIndex } from '../types';
 import '../components/game.css';
-
-const TIME_OPTIONS: ReadonlyArray<{ value: TimerSeconds; label: string }> = [
-  { value: 30, label: ar(30) },
-  { value: 60, label: ar(60) },
-  { value: 90, label: ar(90) },
-  { value: 0, label: 'بدون' },
-];
 
 export function SetupPage() {
   const { state, dispatch } = useGame();
-  const { signOut, user } = useAuth();
   const navigate = useNavigate();
 
   const [categories, setCategories] = useState<CategoryOption[] | null>(null);
@@ -86,15 +76,14 @@ export function SetupPage() {
     setStarting(true);
     setStartError('');
     try {
-      // The board is built server-side so the player's history decides
-      // which questions appear; the client never filters.
-      const [cells, gameId] = await Promise.all([
-        buildBoard(selected),
-        startGame(selected, state.teams[0].name, state.teams[1].name, state.settings).catch(
-          // A missing session row must not block play.
-          () => null,
-        ),
-      ]);
+      // One call: the server picks the questions from this player's
+      // history and records the board, so the two can never disagree.
+      const { cells, gameId } = await createGame(
+        selected,
+        state.teams[0].name,
+        state.teams[1].name,
+        state.settings,
+      );
       dispatch({ type: 'startGame', cells, gameId });
       navigate('/seen-jeem/play');
     } catch (err) {
@@ -108,10 +97,7 @@ export function SetupPage() {
   return (
     <div className="sj-screen sj-screen--alt">
       <TopBar>
-        {user?.email && <span className="ptopbar__link">{user.email}</span>}
-        <button className="ptopbar__link" type="button" onClick={() => void signOut()}>
-          خروج
-        </button>
+        <AccountNav />
       </TopBar>
 
       <main className="sj-setup">
@@ -168,11 +154,6 @@ export function SetupPage() {
                             {cat.letter}
                           </span>
                           <span className="sj-catcard__name">{cat.name}</span>
-                          {cat.isRunningLow && (
-                            <span className="sj-catcard__low">
-                              بقي {ar(cat.unseenCount)} سؤال جديد
-                            </span>
-                          )}
                         </button>
                       );
                     })}
@@ -185,58 +166,27 @@ export function SetupPage() {
 
         <Card>
           <h2 className="sj-setup__title">الفرق</h2>
-          <p className="sj-setup__sub">سمّوا الفريقين واختاروا رمزاً ولوناً لكل فريق</p>
+          <p className="sj-setup__sub">سمّوا الفريقين قبل البدء</p>
 
           <div className="sj-teams">
             {state.teams.map((team, i) => {
               const index = i as TeamIndex;
-              const ordinal = index === 0 ? 'الفريق الأول' : 'الفريق الثاني';
+              const ordinal = DEFAULT_TEAM_NAMES[index] ?? `الفريق ${index + 1}`;
               return (
                 <div className="sj-team" key={index}>
+                  {/* No label and no pre-filled value: the name shows as
+                      placeholder text inside the box and clears the moment
+                      they type. Left blank, it falls back to this default
+                      when the game starts. */}
                   <TextField
-                    label={ordinal}
                     value={team.name}
                     maxLength={20}
                     placeholder={ordinal}
+                    aria-label={ordinal}
                     onChange={(e) =>
                       dispatch({ type: 'setTeamName', team: index, name: e.target.value })
                     }
                   />
-
-                  <p className="plabel" style={{ marginTop: 18 }}>
-                    الرمز
-                  </p>
-                  <div className="sj-swatches" role="group" aria-label={`رمز ${ordinal}`}>
-                    {TEAM_EMOJIS.map((emoji) => (
-                      <button
-                        type="button"
-                        key={emoji}
-                        className="sj-emoji"
-                        aria-pressed={team.emoji === emoji}
-                        aria-label={emoji}
-                        onClick={() => dispatch({ type: 'setTeamEmoji', team: index, emoji })}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-
-                  <p className="plabel" style={{ marginTop: 18 }}>
-                    اللون
-                  </p>
-                  <div className="sj-colors" role="group" aria-label={`لون ${ordinal}`}>
-                    {TEAM_COLORS.map((color) => (
-                      <button
-                        type="button"
-                        key={color}
-                        className="sj-color"
-                        style={{ background: color, color }}
-                        aria-pressed={team.color === color}
-                        aria-label={color}
-                        onClick={() => dispatch({ type: 'setTeamColor', team: index, color })}
-                      />
-                    ))}
-                  </div>
                 </div>
               );
             })}
@@ -246,33 +196,6 @@ export function SetupPage() {
 
           <h2 className="sj-subtitle">الإعدادات</h2>
           <div className="sj-settings">
-            <div className="sj-setting">
-              <div>
-                <div className="sj-setting__name">وقت السؤال</div>
-                <div className="sj-setting__note">بالثواني</div>
-              </div>
-              <SegmentedControl
-                ariaLabel="وقت السؤال"
-                value={state.settings.timerSeconds}
-                options={TIME_OPTIONS}
-                onChange={(seconds) => dispatch({ type: 'setTimer', seconds })}
-              />
-            </div>
-
-            <div className="sj-setting">
-              <div>
-                <div className="sj-setting__name">السرقة</div>
-                <div className="sj-setting__note">يجيب الفريق الآخر إذا أخطأ صاحب الدور</div>
-              </div>
-              <Toggle
-                ariaLabel="السرقة"
-                on={state.settings.stealEnabled}
-                onLabel="مفعّلة"
-                offLabel="معطّلة"
-                onChange={(value) => dispatch({ type: 'setSetting', key: 'stealEnabled', value })}
-              />
-            </div>
-
             <div className="sj-setting">
               <div>
                 <div className="sj-setting__name">وسائل المساعدة</div>

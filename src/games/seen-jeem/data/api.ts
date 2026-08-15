@@ -106,10 +106,7 @@ export async function listCategories(): Promise<CategoryOption[]> {
  * recycling, entitlement) all happens server-side; this only reshapes the
  * rows into the Cell type the reducer already understands.
  */
-export async function buildBoard(categoryIds: string[]): Promise<Cell[]> {
-  const rows = await rpc<BuildBoardRow[]>('build_board', {
-    p_category_ids: categoryIds,
-  });
+function toCells(rows: BuildBoardRow[]): Cell[] {
   if (rows.length !== 36) {
     throw new ApiError('unknown', `Expected 36 cells, received ${rows.length}`);
   }
@@ -136,25 +133,42 @@ export async function buildBoard(categoryIds: string[]): Promise<Cell[]> {
     }));
 }
 
-export async function startGame(
+export interface NewGame {
+  gameId: string;
+  cells: Cell[];
+}
+
+interface GameEnvelope {
+  game_id: string;
+  cells: BuildBoardRow[];
+}
+
+/**
+ * Builds the board and creates the game row in one call. Doing both
+ * server-side means the stored board can never drift from the board the
+ * players are actually dealt.
+ */
+export async function createGame(
   categoryIds: string[],
   teamA: string,
   teamB: string,
   settings: Settings,
-): Promise<string> {
-  return rpc<string>('start_game', {
+): Promise<NewGame> {
+  const data = await rpc<GameEnvelope>('create_game', {
     p_category_ids: categoryIds,
     p_team_a: teamA,
     p_team_b: teamB,
     p_settings: settings,
   });
+  return { gameId: data.game_id, cells: toCells(data.cells) };
 }
 
-/**
- * Fire-and-forget: called when the answer is revealed. A failure here must
- * never interrupt a game in progress — the worst case is that a question
- * can reappear later.
- */
+/** Deals a past game's exact board again as a new match. */
+export async function replayGame(sourceGameId: string): Promise<NewGame> {
+  const data = await rpc<GameEnvelope>('replay_game', { p_game_id: sourceGameId });
+  return { gameId: data.game_id, cells: toCells(data.cells) };
+}
+
 export function markQuestionSeen(questionId: string, gameId: string | null): void {
   void rpc('mark_question_seen', {
     p_question_id: questionId,

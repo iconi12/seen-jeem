@@ -1,24 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
 import { ar } from '@platform/lib/arabic';
-import { getCategory } from '../data/categories';
 import { ScoreCard } from '../components/ScoreCard';
+import { toCategoryTiles } from '../lib/layout';
 import { useGame } from '../state/GameContext';
 import { usedCount } from '../state/gameReducer';
-import { CELLS_PER_GAME, type TeamIndex } from '../types';
+import { CELLS_PER_GAME, type Cell } from '../types';
 import '../components/game.css';
+
+function CellButton({ cell, onOpen }: { cell: Cell; onOpen: (cell: Cell) => void }) {
+  // An answered cell stays clickable so the question and answer can be
+  // re-read; it just cannot score again.
+  return (
+    <button
+      type="button"
+      className={`sj-cell${cell.used ? ' sj-cell--used' : ''}`}
+      aria-label={
+        cell.used
+          ? `${cell.categoryName} ${cell.value} — أُجيب عنه، اضغط للمراجعة`
+          : `${cell.categoryName} ${cell.value}`
+      }
+      onClick={() => onOpen(cell)}
+    >
+      {cell.used ? (
+        <span className="sj-cell__done" aria-hidden="true">
+          ✓
+        </span>
+      ) : (
+        ar(cell.value)
+      )}
+    </button>
+  );
+}
 
 export function BoardPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const done = usedCount(state);
-  const columns = state.selectedCategoryIds;
+  const tiles = toCategoryTiles(state.cells);
 
   // Route guard: no board without a game, and jump to the result when finished.
   useEffect(() => {
@@ -28,16 +51,10 @@ export function BoardPage() {
     else if (state.phase === 'reveal') navigate('/seen-jeem/reveal', { replace: true });
   }, [state.cells.length, state.phase, navigate]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onClick = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    window.addEventListener('mousedown', onClick);
-    return () => window.removeEventListener('mousedown', onClick);
-  }, [menuOpen]);
-
   const activeTeam = state.teams[state.activeTeam];
+
+  const openCell = (cell: Cell) =>
+    dispatch(cell.used ? { type: 'reviewCell', key: cell.key } : { type: 'pickCell', key: cell.key });
 
   return (
     <div className="sj-screen">
@@ -51,6 +68,9 @@ export function BoardPage() {
           active={state.activeTeam === 0}
           floating={state.floating}
           showLifelines={state.settings.lifelinesEnabled}
+          doubleArmed={state.doubleActive}
+          onAdjust={(delta) => dispatch({ type: 'adjustScore', team: 0, delta })}
+          onArmDouble={() => dispatch({ type: 'useLifeline', key: 'double' })}
         />
 
         <div className="sj-bar__center">
@@ -66,46 +86,11 @@ export function BoardPage() {
           active={state.activeTeam === 1}
           floating={state.floating}
           showLifelines={state.settings.lifelinesEnabled}
+          doubleArmed={state.doubleActive}
+          onAdjust={(delta) => dispatch({ type: 'adjustScore', team: 1, delta })}
+          onArmDouble={() => dispatch({ type: 'useLifeline', key: 'double' })}
         />
 
-        <div className="sj-menu" ref={menuRef}>
-          <button
-            type="button"
-            className="picon-btn"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label="خيارات اللعبة"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            ⋯
-          </button>
-          {menuOpen && (
-            <div className="sj-menu__list" role="menu">
-              {([0, 1] as TeamIndex[]).map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  role="menuitem"
-                  className="sj-menu__item"
-                  onClick={() => dispatch({ type: 'adjustScore', team: i, delta: -100 })}
-                >
-                  −١٠٠ لـ{state.teams[i].name}
-                </button>
-              ))}
-              <button
-                type="button"
-                role="menuitem"
-                className="sj-menu__item sj-menu__item--danger"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setConfirmEnd(true);
-                }}
-              >
-                إنهاء اللعبة
-              </button>
-            </div>
-          )}
-        </div>
       </div>
 
       <div className="sj-boardwrap">
@@ -127,31 +112,29 @@ export function BoardPage() {
             />
           </div>
           <span className="sj-progress__label">سؤالاً أُجيب عنه</span>
+          <span className="sj-progress__spacer" />
+          <button type="button" className="sj-endgame" onClick={() => setConfirmEnd(true)}>
+            إنهاء اللعبة
+          </button>
         </div>
 
         <div className="sj-board">
-          {columns.map((id) => (
-            <div className="sj-colhead" key={id}>
-              {getCategory(id)?.name ?? id}
-            </div>
-          ))}
+          {tiles.map((tile) => (
+            <section className="sj-cat" key={tile.categoryId} aria-label={tile.categoryName}>
+              <div className="sj-cat__side">
+                {tile.start.map((cell) => (
+                  <CellButton key={cell.key} cell={cell} onOpen={openCell} />
+                ))}
+              </div>
 
-          {state.cells.map((cell) => (
-            <button
-              type="button"
-              key={cell.key}
-              className={`sj-cell${cell.used ? ' sj-cell--used' : ''}`}
-              disabled={cell.used}
-              aria-label={`${cell.categoryName} ${cell.value}${cell.used ? ' — أُجيب عنه' : ''}`}
-              onClick={() => dispatch({ type: 'pickCell', key: cell.key })}
-            >
-              {ar(cell.value)}
-              {cell.used && (
-                <span className="sj-cell__check" aria-hidden="true">
-                  ✓
-                </span>
-              )}
-            </button>
+              <h2 className="sj-cat__name">{tile.categoryName}</h2>
+
+              <div className="sj-cat__side">
+                {tile.end.map((cell) => (
+                  <CellButton key={cell.key} cell={cell} onOpen={openCell} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </div>

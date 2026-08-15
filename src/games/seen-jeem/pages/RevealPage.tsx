@@ -14,13 +14,17 @@ export function RevealPage() {
   const cell = currentCell(state);
   const recorded = useRef<Set<string>>(new Set());
 
+  // Re-opening an answered question is a review: show it, score nothing.
+  const isReview = !!cell?.used;
+
   // Recorded on reveal, not on board build: abandoning a game must not
-  // burn 36 questions out of the player's bank.
+  // burn 36 questions out of the player's bank. A review re-opens a
+  // question already recorded, so it is skipped.
   useEffect(() => {
-    if (!cell || recorded.current.has(cell.questionId)) return;
+    if (!cell || isReview || recorded.current.has(cell.questionId)) return;
     recorded.current.add(cell.questionId);
     markQuestionSeen(cell.questionId, state.gameId);
-  }, [cell, state.gameId]);
+  }, [cell, isReview, state.gameId]);
 
   useEffect(() => {
     if (!cell) navigate('/seen-jeem/play', { replace: true });
@@ -47,7 +51,7 @@ export function RevealPage() {
             </span>
             <bdi>{ar(value)}</bdi>
           </Pill>
-          {cell.isRepeat && <span className="sj-repeat">سؤال مكرّر</span>}
+          {isReview && <span className="sj-review">مراجعة — بدون نقاط</span>}
           <p className="sj-reveal__q">{cell.text}</p>
         </div>
 
@@ -61,22 +65,30 @@ export function RevealPage() {
           </div>
         </div>
 
-        <p className="sj-reveal__prompt">من يستحقّ النقاط؟</p>
-        <div className="sj-awards">
-          <button type="button" className="sj-award" onClick={() => award(0)}>
-            {state.teams[0].name}
-          </button>
-          <button type="button" className="sj-award sj-award--none" onClick={() => award(null)}>
-            لا أحد
-          </button>
-          <button type="button" className="sj-award" onClick={() => award(1)}>
-            {state.teams[1].name}
-          </button>
-        </div>
+        {!isReview && (
+          <>
+            <p className="sj-reveal__prompt">من يستحقّ النقاط؟</p>
+            <div className="sj-awards">
+              <button type="button" className="sj-award" onClick={() => award(0)}>
+                {state.teams[0].name}
+              </button>
+              <button
+                type="button"
+                className="sj-award sj-award--none"
+                onClick={() => award(null)}
+              >
+                لا أحد
+              </button>
+              <button type="button" className="sj-award" onClick={() => award(1)}>
+                {state.teams[1].name}
+              </button>
+            </div>
+          </>
+        )}
 
         <Button
-          variant="ghost"
-          size="sm"
+          variant={isReview ? 'primary' : 'ghost'}
+          size={isReview ? 'lg' : 'sm'}
           className="sj-backlink"
           onClick={() => dispatch({ type: 'backToBoard' })}
         >

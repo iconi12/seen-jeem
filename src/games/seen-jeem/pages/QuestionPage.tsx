@@ -2,13 +2,18 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
-import { TimerRing } from '../components/TimerRing';
+import { Stopwatch } from '../components/Stopwatch';
 import { useGame } from '../state/GameContext';
 import { currentCell } from '../state/gameReducer';
 import { LIFELINE_LABELS, type LifelineKey } from '../types';
 import '../components/game.css';
 
-const KEYS: readonly LifelineKey[] = ['double', 'twoAnswers', 'extraTime'];
+/**
+ * دبل is missing on purpose: it has to be declared on the board before the
+ * question is opened, so offering it here would let a team see the question
+ * first and then double it.
+ */
+const IN_QUESTION_LIFELINES: readonly LifelineKey[] = ['twoAnswers', 'extraTime'];
 
 export function QuestionPage() {
   const { state, dispatch } = useGame();
@@ -29,37 +34,42 @@ export function QuestionPage() {
   return (
     <div className="sj-screen sj-screen--tint sj-enter">
       <div className="sj-question">
-        <Pill solid glow={state.doubleActive}>
-          <bdi>{cell.categoryName}</bdi>
-          <span className="ppill__sep" aria-hidden="true">
-            ·
-          </span>
-          <bdi>{ar(value)}</bdi>
-          {state.doubleActive && (
-            <>
-              <span className="ppill__sep" aria-hidden="true">
-                ·
-              </span>
-              <bdi>
-                دبل <span dir="ltr">×٢</span>
-              </bdi>
-            </>
-          )}
-        </Pill>
+        {/* Clock first so a question with an image keeps the image directly
+            under its text, rather than pushed off-screen by the clock. */}
+        <Stopwatch elapsed={state.elapsed} />
 
-        <div className="sj-question__mid">
-          <h1 className="sj-question__text">{cell.text}</h1>
+        <div className="sj-question__pill">
+          <Pill solid glow={state.doubleActive}>
+            <bdi>{cell.categoryName}</bdi>
+            <span className="ppill__sep" aria-hidden="true">
+              ·
+            </span>
+            <bdi>{ar(value)}</bdi>
+            {state.doubleActive && (
+              <>
+                <span className="ppill__sep" aria-hidden="true">
+                  ·
+                </span>
+                <bdi>
+                  دبل <span dir="ltr">×٢</span>
+                </bdi>
+              </>
+            )}
+          </Pill>
         </div>
 
-        {state.settings.timerSeconds > 0 && (
-          <TimerRing secondsLeft={state.secondsLeft} total={state.settings.timerSeconds} />
-        )}
+        <div className="sj-question__mid">
+          <div className="sj-question__body">
+            <h1 className="sj-question__text">{cell.text}</h1>
+            {/* Media slot: images sit here, directly beneath the question. */}
+          </div>
+        </div>
 
         <p className="sj-question__turn">دور {team.name}</p>
 
         {state.settings.lifelinesEnabled && (
           <div className="sj-question__lifelines" role="group" aria-label="وسائل المساعدة">
-            {KEYS.map((k) => (
+            {IN_QUESTION_LIFELINES.map((k) => (
               <button
                 key={k}
                 type="button"

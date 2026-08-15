@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ar } from '../lib/arabic';
+import { BRAND_NAME } from '../brand';
 import './ui.css';
 
 export function Logo({ to }: { to?: string }) {
   const inner = (
     <span className="plogo">
-      <span className="plogo__mark" aria-hidden="true">
-        س
-      </span>
-      <span className="plogo__text">سين جيم</span>
+      <span className="plogo__text">{BRAND_NAME}</span>
     </span>
   );
   return to ? (
@@ -30,10 +28,11 @@ export function SoundIcon() {
   );
 }
 
-export function TopBar({ children }: { children?: ReactNode }) {
+export function TopBar({ lead, children }: { lead?: ReactNode; children?: ReactNode }) {
   return (
     <header className="ptopbar">
       <Logo to="/" />
+      {lead}
       <span className="ptopbar__spacer" />
       {children}
     </header>
@@ -43,7 +42,9 @@ export function TopBar({ children }: { children?: ReactNode }) {
 export function Footer() {
   return (
     <footer className="pfooter">
-      <span>سين جيم · {ar(new Date().getFullYear())}</span>
+      <span>
+        {BRAND_NAME} · {ar(new Date().getFullYear())}
+      </span>
       <span className="pfooter__spacer" />
       <span>الشروط</span>
       <span>الخصوصية</span>

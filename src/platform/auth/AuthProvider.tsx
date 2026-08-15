@@ -9,11 +9,14 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
-import type { EntitlementRow } from '../types/database';
+import type { EntitlementRow, ProfileRow } from '../types/database';
 
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
+  profile: ProfileRow | null;
+  /** Name to show in the UI. Falls back to the email local part, never the raw email. */
+  displayName: string;
   entitlement: EntitlementRow | null;
   /** True while the initial session is being restored. */
   loading: boolean;
@@ -38,25 +41,30 @@ function entitlementAllows(e: EntitlementRow | null): boolean {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementRow | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadEntitlement = useCallback(async (userId: string | undefined) => {
+  /**
+   * The profile row is the source of truth for the display name. Reading it
+   * from user_metadata instead would miss names set after signup, and shows
+   * the raw email whenever the metadata is absent.
+   */
+  const loadAccount = useCallback(async (userId: string | undefined) => {
     if (!userId) {
       setEntitlement(null);
+      setProfile(null);
       return;
     }
-    const { data, error } = await getSupabase()
-      .from('entitlements')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (error) {
-      console.warn('entitlement lookup failed', error.message);
-      setEntitlement(null);
-      return;
-    }
-    setEntitlement(data);
+    const supabase = getSupabase();
+    const [ent, prof] = await Promise.all([
+      supabase.from('entitlements').select('*').eq('user_id', userId).maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    ]);
+    if (ent.error) console.warn('entitlement lookup failed', ent.error.message);
+    if (prof.error) console.warn('profile lookup failed', prof.error.message);
+    setEntitlement(ent.data ?? null);
+    setProfile(prof.data ?? null);
   }, []);
 
   useEffect(() => {
@@ -68,16 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     void supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      void loadEntitlement(data.session?.user.id).finally(() => setLoading(false));
+      void loadAccount(data.session?.user.id).finally(() => setLoading(false));
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      void loadEntitlement(next?.user.id);
+      void loadAccount(next?.user.id);
     });
 
     return () => sub.subscription.unsubscribe();
-  }, [loadEntitlement]);
+  }, [loadAccount]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await getSupabase().auth.signInWithPassword({ email, password });
@@ -99,17 +107,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await getSupabase().auth.signOut();
     setEntitlement(null);
+    setProfile(null);
   }, []);
 
   const refreshEntitlement = useCallback(
-    () => loadEntitlement(session?.user.id),
-    [loadEntitlement, session],
+    () => loadAccount(session?.user.id),
+    [loadAccount, session],
   );
+
+  // Never fall through to the raw email: use the part before the @ instead.
+  const displayName =
+    profile?.display_name?.trim() ||
+    (session?.user.user_metadata?.display_name as string | undefined)?.trim() ||
+    session?.user.email?.split('@')[0] ||
+    'حسابي';
 
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       user: session?.user ?? null,
+      profile,
+      displayName,
       entitlement,
       loading,
       canPlay: entitlementAllows(entitlement),
@@ -118,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshEntitlement,
     }),
-    [session, entitlement, loading, signIn, signUp, signOut, refreshEntitlement],
+    [session, profile, displayName, entitlement, loading, signIn, signUp, signOut, refreshEntitlement],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

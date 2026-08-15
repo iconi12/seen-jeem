@@ -24,11 +24,40 @@ cp .env.example .env     # fill in your Supabase URL + anon key
 npm run dev              # http://localhost:5173
 ```
 
-Then apply the database schema. In the Supabase SQL editor, run in order:
+Then apply the database schema. **Easiest: no CLI needed** — open the
+Supabase SQL editor and paste the whole of `supabase/db-setup.sql`. That
+file is every migration plus the seed, concatenated in order.
 
-1. `supabase/migrations/20260815000100_init.sql`
-2. `supabase/migrations/20260815000200_functions.sql`
-3. `supabase/seed.sql`
+<details>
+<summary>Or use the Supabase CLI</summary>
+
+The CLI is not installed by default, and `.\supabase` only works if
+`supabase.exe` sits in the current folder. Install it as a project
+dependency instead:
+
+```powershell
+npm install supabase --save-dev
+npx supabase init          # creates supabase/config.toml — back up seed.sql first
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push
+```
+
+`supabase init` is required: without `supabase/config.toml` the CLI does
+not recognise the project, even though `supabase/migrations/` exists. It
+may also overwrite `supabase/seed.sql`, so copy it aside first.
+
+**`db push` applies migrations only.** It does not run `seed.sql` against
+a remote project — that file is used by local `supabase db reset`. Run the
+seed separately in the SQL editor, or just use `db-setup.sql`.
+
+</details>
+
+To remove everything again — say the schema landed on the wrong project —
+run `supabase/uninstall.sql`. It drops the `auth.users` trigger first,
+which matters: left behind it fires on every signup and writes to a
+`public.profiles` that no longer exists, breaking signup on that project
+long after the tables are gone. Accounts in `auth.users` are not touched.
 
 Without a `.env` the app still builds and the hub renders; the game routes
 show a setup notice explaining exactly what is missing.

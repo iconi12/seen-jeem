@@ -89,7 +89,7 @@
   height: 24px;
   border-radius: var(--r-pill);
   background: #fff;
-  box-shadow: 0 1px 3px rgba(28, 19, 48, 0.2);
+  box-shadow: 0 1px 3px rgba(27, 28, 48, 0.2);
 }
 
 /* ── Segmented control ───────────────────── */
@@ -149,14 +149,14 @@
 .ppill--glow {
   box-shadow:
     0 0 0 5px rgba(109, 131, 232, 0.35),
-    0 8px 28px rgba(75, 0, 130, 0.28);
+    0 8px 28px rgba(63, 81, 181, 0.28);
 }
 
 /* ── Modal ───────────────────────────────── */
 .pmodal__backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(28, 19, 48, 0.42);
+  background: rgba(27, 28, 48, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -203,7 +203,7 @@
   color: #fff;
   border-radius: 14px;
   padding: 14px 22px;
-  box-shadow: 0 12px 32px rgba(28, 19, 48, 0.3);
+  box-shadow: 0 12px 32px rgba(27, 28, 48, 0.3);
   z-index: 120;
   animation: sj-in 0.2s ease-out;
 }
@@ -254,8 +254,32 @@
   flex: none;
 }
 .plogo__text {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 800;
+}
+
+/* The primary call to action, sitting right beside the wordmark so it is
+   the first thing after the brand rather than lost among the nav links. */
+.ptopbar__play {
+  display: inline-flex;
+  align-items: center;
+  background: var(--btn);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  padding: 10px 24px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  transition:
+    background var(--t-fast),
+    transform 0.12s ease-out;
+}
+.ptopbar__play:hover {
+  background: var(--btn-hover);
+  color: #fff;
+}
+.ptopbar__play:active {
+  transform: translateY(1px);
 }
 .ptopbar__spacer {
   flex: 1;
@@ -318,7 +342,11 @@
     font-size: 15px;
   }
   .plogo__text {
-    font-size: 19px;
+    font-size: 22px;
+  }
+  .ptopbar__play {
+    font-size: 15px;
+    padding: 8px 16px;
   }
   .plogo__mark {
     width: 32px;

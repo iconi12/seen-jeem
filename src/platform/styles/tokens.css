@@ -6,32 +6,38 @@
    ============================================================ */
 
 :root {
+  /* The app is designed light. Declaring this stops browsers with
+     dark mode (Chrome auto-dark, iOS Safari) from force-inverting
+     form controls, scrollbars and autofill against a white page —
+     which is what made it look broken in dark mode. */
+  color-scheme: light;
+
   /* ── Surfaces ───────────────────────────── */
   --surface: #ffffff;
-  --surface-alt: #fdfcfe;
+  --surface-alt: #fbfbfe;
 
   /* ── Brand ──────────────────────────────── */
-  --brand: #4b0082;
-  --brand-deep: #35005c;
-  --brand-tint: #f4effa;
-  --brand-border: #dccbec;
+  --brand: #3f51b5;
+  --brand-deep: #303f9f;
+  --brand-tint: #eef1fb;
+  --brand-border: #c8d0ee;
 
   /* ── Interactive (light blue) ───────────── */
   --btn: #6d83e8;
   --btn-hover: #5a70dc;
   --btn-soft: #dde4fb;
   --btn-soft-hover: #ccd6f9;
-  --btn-soft-ink: #3c4ca8;
+  --btn-soft-ink: #34459e;
   --btn-disabled-ink: #9aa6d8;
 
   /* ── Text ───────────────────────────────── */
-  --ink: #1c1330;
-  --ink-muted: #6b6480;
-  --ink-faint: #9e98ae;
+  --ink: #1b1c30;
+  --ink-muted: #64657d;
+  --ink-faint: #9a9bb0;
 
   /* ── States ─────────────────────────────── */
-  --grey-used: #efedf3;
-  --grey-used-ink: #b9b4c4;
+  --grey-used: #edeef4;
+  --grey-used-ink: #b4b6c6;
   --ok: #1fa97a;
   --warn: #e0a21b;
   --danger: #d64550;
@@ -43,10 +49,10 @@
   --r-xl: 20px;
   --r-pill: 999px;
 
-  --shadow-card: 0 4px 16px rgba(75, 0, 130, 0.08);
-  --shadow-lift: 0 8px 22px rgba(75, 0, 130, 0.18);
-  --shadow-menu: 0 8px 28px rgba(75, 0, 130, 0.14);
-  --shadow-modal: 0 24px 60px rgba(28, 19, 48, 0.28);
+  --shadow-card: 0 4px 16px rgba(63, 81, 181, 0.09);
+  --shadow-lift: 0 8px 22px rgba(63, 81, 181, 0.2);
+  --shadow-menu: 0 8px 28px rgba(63, 81, 181, 0.16);
+  --shadow-modal: 0 24px 60px rgba(27, 28, 48, 0.28);
 
   /* ── Type ───────────────────────────────── */
   --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;

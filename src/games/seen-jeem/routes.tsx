@@ -6,6 +6,7 @@ import { BoardPage } from './pages/BoardPage';
 import { QuestionPage } from './pages/QuestionPage';
 import { RevealPage } from './pages/RevealPage';
 import { ResultPage } from './pages/ResultPage';
+import { ReplayPage } from './pages/ReplayPage';
 
 /**
  * Seen Jeem owns the /seen-jeem/* namespace. Nothing in this module is
@@ -29,5 +30,6 @@ export const seenJeemRoutes = (
     <Route path="question" element={<QuestionPage />} />
     <Route path="reveal" element={<RevealPage />} />
     <Route path="result" element={<ResultPage />} />
+    <Route path="replay/:gameId" element={<ReplayPage />} />
   </Route>
 );

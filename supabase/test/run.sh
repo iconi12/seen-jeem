@@ -34,3 +34,9 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/board.test.sql"
 
 echo "▸ tests: authoring"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/authoring.test.sql"
+
+echo "▸ tests: replay"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/replay.test.sql"
+
+echo "▸ tests: admin"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/admin.test.sql"

@@ -21,7 +21,14 @@ export const LIFELINE_LABELS: Record<LifelineKey, string> = {
   extraTime: 'وقت إضافي',
 };
 
-export const EXTRA_TIME_SECONDS = 15;
+/** Manual score correction step, used by the +/- controls on the board. */
+export const SCORE_STEP = 50;
+
+/**
+ * Shown as placeholder text in setup and substituted at game start when a
+ * team name is left blank, so a team is never nameless on the board.
+ */
+export const DEFAULT_TEAM_NAMES = ['الفريق الأول', 'الفريق الثاني'] as const;
 
 export interface Question {
   id: string;
@@ -72,11 +79,15 @@ export interface Cell {
   isRepeat?: boolean;
 }
 
-export type TimerSeconds = 0 | 30 | 60 | 90;
-
+/**
+ * Stealing is always enabled and is therefore not a setting: it was never
+ * read by the reducer, only stored, so keeping a toggle for it meant
+ * offering players a switch that changed nothing.
+ *
+ * There is no timer duration either — the clock counts up from 00:00 with
+ * no limit, so there is nothing to configure.
+ */
 export interface Settings {
-  timerSeconds: TimerSeconds;
-  stealEnabled: boolean;
   lifelinesEnabled: boolean;
 }
 
@@ -98,7 +109,8 @@ export interface GameState {
   cells: Cell[];
   /** Key of the cell currently open in the question/reveal view. */
   currentCellKey: string | null;
-  secondsLeft: number;
+  /** Seconds the current question has been open. Counts up from 0. */
+  elapsed: number;
   /** Whether the "double" lifeline is active on the current question. */
   doubleActive: boolean;
   /** Per-category points, [teamA, teamB]. */

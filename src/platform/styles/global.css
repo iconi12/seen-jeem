@@ -12,6 +12,12 @@ body,
   height: 100%;
 }
 
+/* Repeated from tokens.css on the element itself: some browsers apply
+   forced-dark heuristics before custom properties resolve. */
+html {
+  color-scheme: light;
+}
+
 body {
   margin: 0;
   background: var(--surface);
@@ -58,13 +64,13 @@ a:hover {
 /* ── Shared keyframes ────────────────────── */
 @keyframes sj-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(75, 0, 130, 0.35);
+    box-shadow: 0 0 0 0 rgba(63, 81, 181, 0.35);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(75, 0, 130, 0);
+    box-shadow: 0 0 0 8px rgba(63, 81, 181, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(75, 0, 130, 0);
+    box-shadow: 0 0 0 0 rgba(63, 81, 181, 0);
   }
 }
 

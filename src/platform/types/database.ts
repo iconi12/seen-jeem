@@ -55,6 +55,7 @@ export interface ProfileRow {
   id: string;
   display_name: string | null;
   locale: string;
+  is_admin: boolean;
 }
 
 export interface Database {
@@ -86,14 +87,22 @@ export interface Database {
         Args: { p_category_ids: string[] };
         Returns: BuildBoardRow[];
       };
-      start_game: {
+      create_game: {
         Args: {
           p_category_ids: string[];
           p_team_a?: string;
           p_team_b?: string;
           p_settings?: Record<string, unknown>;
         };
-        Returns: string;
+        Returns: { game_id: string; cells: BuildBoardRow[] };
+      };
+      replay_game: {
+        Args: { p_game_id: string };
+        Returns: { game_id: string; cells: BuildBoardRow[] };
+      };
+      list_games: {
+        Args: { p_limit?: number };
+        Returns: unknown[];
       };
       mark_question_seen: {
         Args: { p_question_id: string; p_game_id?: string | null };

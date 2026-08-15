@@ -434,9 +434,9 @@ $$;
 do $$
 declare v_game uuid;
 begin
-  v_game := public.start_game(current_setting('test.cats')::uuid[], 'الصقور', 'النسور',
-                              '{"timerSeconds":30}'::jsonb);
-  perform test_assert(v_game is not null, 'start_game returns a game id');
+  v_game := (public.create_game(current_setting('test.cats')::uuid[], 'الصقور', 'النسور',
+                                '{"timerSeconds":30}'::jsonb) ->> 'game_id')::uuid;
+  perform test_assert(v_game is not null, 'create_game returns a game id');
   perform test_assert(
     (select status from public.games where id = v_game) = 'active',
     'new game is active');

@@ -12,3 +12,26 @@ coverage
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+# Claude design-tool artifacts — kept locally as reference, not source.
+# The repo root doubles as the working folder, so these land beside src/.
+_ds/
+support.js
+*.dc.html
+.thumbnail
+
+# scratch
+smoke.mjs
+darkcheck.mjs
+fp.mjs
+# root-level copy only — scripts/questions-template.csv is tracked
+/questions-template.csv
+ui/
+ui-review.html
+
+# Files removed from the project. The Cowork device bridge cannot delete on
+# your disk, so retired files are parked here for you to remove by hand.
+_to_delete/
+
+# Vercel CLI, if you ever run it locally.
+.vercel

@@ -4,6 +4,9 @@
  * The hub renders straight from this list. Adding game #2 means adding one
  * entry here plus a folder under `src/games/<id>/` — the hub, the shell and
  * the design tokens do not change.
+ *
+ * `status: 'soon'` is still supported for placeholder tiles, but none are
+ * shown today: a game is added when it is ready, not announced early.
  */
 
 export type GameStatus = 'live' | 'soon';
@@ -22,27 +25,11 @@ export interface GameEntry {
 export const GAMES: readonly GameEntry[] = [
   {
     id: 'seen-jeem',
-    nameAr: 'سين جيم',
-    markAr: 'س',
+    nameAr: 'فطنة',
+    markAr: 'ف',
     descriptionAr: 'ستّ فئات، ٣٦ سؤالاً، ووسائل مساعدة تقلب النتيجة في اللحظة الأخيرة.',
     status: 'live',
     route: '/seen-jeem',
-  },
-  {
-    id: 'placeholder-1',
-    nameAr: 'قريباً',
-    markAr: '؟',
-    descriptionAr: '',
-    status: 'soon',
-    route: '',
-  },
-  {
-    id: 'placeholder-2',
-    nameAr: 'قريباً',
-    markAr: '؟',
-    descriptionAr: '',
-    status: 'soon',
-    route: '',
   },
 ];
 
