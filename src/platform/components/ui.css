@@ -343,7 +343,12 @@
   }
   .ptopbar {
     height: 62px;
-    gap: 14px;
+    gap: 10px;
+    /* Tighter than the footer's: the bar carries the logo, the play chip
+       and the account nav, and at 320px those add up to more than the
+       screen. Everything in it is nowrap, so it overflows rather than
+       wrapping, and an RTL overflow drags the whole page sideways. */
+    padding-inline: 16px;
   }
   .ptopbar__link {
     font-size: 15px;

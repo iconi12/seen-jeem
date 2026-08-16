@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildBank,
   buildBoard,
+  cellsFromLetters,
   coverage,
   missingLetters,
   MissingLettersError,
@@ -9,7 +10,7 @@ import {
 } from './bank';
 import { BOARD_LETTERS, answerLetter } from './letters';
 import { BOARD_SIZE } from '../types';
-import { SEED_QUESTIONS } from '../data/questions';
+import { DEMO_QUESTIONS } from './demoBank';
 
 /** Deterministic PRNG, so a failing board is reproducible. */
 function prng(seed = 12345) {
@@ -22,7 +23,7 @@ function prng(seed = 12345) {
   };
 }
 
-describe('the seed bank', () => {
+describe('the demo bank', () => {
   const bank = buildBank();
 
   it('files every question under a real board letter', () => {
@@ -37,7 +38,7 @@ describe('the seed bank', () => {
     }
   });
 
-  it('rejects nothing — every seeded answer is usable', () => {
+  it('rejects nothing — every demo answer is usable', () => {
     expect(bank.rejected).toEqual([]);
   });
 
@@ -53,8 +54,8 @@ describe('the seed bank', () => {
     for (const l of BOARD_LETTERS) expect(cov[l]).toBeGreaterThan(0);
   });
 
-  it('holds every seeded question', () => {
-    expect(bank.byId.size).toBe(SEED_QUESTIONS.length);
+  it('holds every demo question', () => {
+    expect(bank.byId.size).toBe(DEMO_QUESTIONS.length);
   });
 
   it('has no duplicate question text', () => {
@@ -145,5 +146,38 @@ describe('buildBoard', () => {
       expect((e as MissingLettersError).letters).toContain('ب');
       expect((e as Error).message).toContain('لا توجد أسئلة');
     }
+  });
+});
+
+describe('cellsFromLetters', () => {
+  const letters = [...BOARD_LETTERS];
+
+  it('fills the board in the order the database gave', () => {
+    const cells = cellsFromLetters(letters);
+    expect(cells).toHaveLength(BOARD_SIZE * BOARD_SIZE);
+    expect(cells.map((c) => c.letter)).toEqual(letters);
+  });
+
+  it('lays them out row by row, so index i is board index i', () => {
+    // huroof_host_cell(token, i) reads games.board[i]. If this mapping ever
+    // stopped matching, the host's phone would quietly serve the questions
+    // of a different hexagon — which is the kind of bug nobody notices until
+    // somebody is asked for a ب word under م.
+    const cells = cellsFromLetters(letters);
+    expect(cells[0]).toMatchObject({ c: 0, r: 0 });
+    expect(cells[BOARD_SIZE]).toMatchObject({ c: 0, r: 1 });
+    expect(cells.at(-1)).toMatchObject({ c: BOARD_SIZE - 1, r: BOARD_SIZE - 1 });
+  });
+
+  it('carries no question ids — the browser is not told them', () => {
+    expect(cellsFromLetters(letters).every((c) => c.questionIds.length === 0)).toBe(true);
+  });
+
+  it('starts every hexagon unclaimed', () => {
+    expect(cellsFromLetters(letters).every((c) => c.owner === null)).toBe(true);
+  });
+
+  it('refuses a board that is not 25 letters', () => {
+    expect(() => cellsFromLetters(letters.slice(0, 24))).toThrow(/expected 25/);
   });
 });

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRoomGuest } from '../room/useRoom';
-import { buildBank } from '../lib/bank';
+import { useHostQuestions } from '../room/useHostQuestions';
 import '../components/game.css';
 
 /**
  * The host's phone.
  *
- * This is the only screen in the room that ever shows a question or an answer.
- * It mirrors the main screen's state over the room channel and sends back a
- * single decision: who got it.
+ * This is the only screen in the room that ever shows a question or an
+ * answer, and now the only device that can even ask for one: the questions
+ * arrive from `huroof_host_cell`, which refuses anyone without the token in
+ * this page's URL. The main screen mirrors the game state; it never carries
+ * a word of text.
  */
 export function HostPage() {
   const { code = '', token = '' } = useParams();
@@ -17,18 +19,26 @@ export function HostPage() {
   const [cursor, setCursor] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
-  // The bank is local for now; it moves behind an authenticated fetch when
-  // questions come from the database.
-  const [bank] = useState(() => buildBank());
-
   const state = snapshot?.state ?? null;
-  const cell = state && state.active !== null ? (state.cells[state.active] ?? null) : null;
+  const hex = state && state.phase === 'open' ? state.active : null;
+  const cell = hex === null ? null : (state?.cells[hex] ?? null);
+
+  const { questions, loading, error, markSeen } = useHostQuestions(token, hex, cell);
 
   // Every new hexagon starts on its first question with the answer hidden.
   useEffect(() => {
     setCursor(0);
     setRevealed(false);
-  }, [state?.active]);
+  }, [hex]);
+
+  const current = questions[cursor] ?? null;
+
+  // The moment the answer is spoken is the moment the question is spent —
+  // not when the hexagon opens, so flicking through candidates costs nothing.
+  function reveal() {
+    setRevealed(true);
+    if (current) markSeen(current.id);
+  }
 
   if (!state) {
     return (
@@ -36,7 +46,7 @@ export function HostPage() {
         <p className="hf-host__idle">
           جاري الاتصال باللوحة…
           <br />
-          تأكّدوا أن الشاشة الرئيسية مفتوحة.
+          تأكّدوا أن الشاشة الرئيسية مفتوحة وأن اللعبة بدأت.
         </p>
       </div>
     );
@@ -64,11 +74,6 @@ export function HostPage() {
     );
   }
 
-  const questions = cell.questionIds
-    .map((id) => bank.byId.get(id))
-    .filter((q): q is NonNullable<typeof q> => !!q);
-  const current = questions[cursor % Math.max(questions.length, 1)] ?? null;
-
   return (
     <div className="hf-host">
       <div className="hf-host__head">
@@ -79,7 +84,10 @@ export function HostPage() {
         </span>
       </div>
 
-      {current ? (
+      {loading && <p className="hf-host__q">جاري جلب الأسئلة…</p>}
+      {error && <p className="hf-setup__error">{error}</p>}
+
+      {!loading && !error && current && (
         <>
           <p className="hf-host__q">{current.textAr}</p>
           {revealed ? (
@@ -89,7 +97,7 @@ export function HostPage() {
               type="button"
               className="hf-award hf-award--a"
               style={{ background: 'var(--btn)' }}
-              onClick={() => setRevealed(true)}
+              onClick={reveal}
             >
               أظهر الإجابة
             </button>
@@ -108,12 +116,17 @@ export function HostPage() {
                   }}
                 >
                   {q.textAr}
+                  {/* The bank is finite. Saying which ones have come round
+                      again lets the host skip rather than repeat. */}
+                  {q.isRepeat && ' ↻'}
                 </button>
               </li>
             ))}
           </ul>
         </>
-      ) : (
+      )}
+
+      {!loading && !error && !current && (
         <p className="hf-host__q">لا يوجد سؤال لهذا الحرف.</p>
       )}
 

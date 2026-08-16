@@ -1,0 +1,501 @@
+-- ============================================================
+-- حروف — behaviour tests, run against a real Postgres.
+--
+--   supabase/test/run.sh
+--
+-- The room's ids are kept in a table rather than psql variables:
+-- psql does not interpolate :vars inside dollar-quoted blocks, so a
+-- DO block has to read them back out of SQL.
+-- ============================================================
+
+\set ON_ERROR_STOP on
+\pset footer off
+
+create or replace function test_assert(p_condition boolean, p_label text)
+returns void language plpgsql as $$
+begin
+  if p_condition then raise notice '  PASS  %', p_label;
+  else raise exception 'FAIL  %', p_label;
+  end if;
+end $$;
+
+create table if not exists hf_ctx (k text primary key, v text);
+
+-- Start from a known state so the file can be re-run against the same
+-- database. Deleting the questions cascades their history rows.
+delete from public.seen_questions
+ where question_id in (select id from public.questions where game = 'huroof');
+delete from public.huroof_rooms;
+delete from public.games where game = 'huroof';
+delete from public.questions where game = 'huroof';
+
+\echo
+\echo '-- the letter rule --------------------------------------'
+
+do $$
+declare
+  cases text[][] := array[
+    ['مراكش','م'], ['الرباط','ر'], ['الفلك','ف'],
+    ['الف','ا'],   ['الله','ا'],   ['الذي','ا'],
+    ['أسد','ا'],   ['إيران','ا'],  ['آدم','ا'], ['ءامن','ا'],
+    ['الأردن','ا'],['ىسار','ي'],   ['ؤلئك','و'],
+    ['الْقَاهِرَة','ق'], ['مـــصر','م'],
+    ['المملكة العربية السعودية','م']
+  ];
+  i int;
+begin
+  for i in 1 .. array_length(cases, 1) loop
+    perform test_assert(
+      public.huroof_letter(cases[i][1]) = cases[i][2],
+      format('%s -> %s', cases[i][1], cases[i][2]));
+  end loop;
+end $$;
+
+do $$
+declare bad text;
+begin
+  foreach bad in array array['ثعلب','ذئب','ظبي','الثلج','الذهب','Paris','12','','   ']
+  loop
+    perform test_assert(
+      public.huroof_letter(bad) is null,
+      format('refused: %s', coalesce(nullif(btrim(bad), ''), '(empty)')));
+  end loop;
+  perform test_assert(public.huroof_letter(null) is null, 'refused: null');
+end $$;
+
+\echo
+\echo '-- the generated column ---------------------------------'
+
+do $$
+declare v_id uuid; v_letter text;
+begin
+  insert into public.questions (game, text_ar, answer_ar)
+  values ('huroof', 'ما عاصمة المغرب؟', 'الرباط')
+  returning id into v_id;
+
+  select answer_letter into v_letter from public.questions where id = v_id;
+  perform test_assert(v_letter = 'ر', 'the letter is derived, not supplied');
+
+  update public.questions set answer_ar = 'مراكش' where id = v_id;
+  select answer_letter into v_letter from public.questions where id = v_id;
+  perform test_assert(v_letter = 'م', 'the letter follows a corrected answer');
+
+  begin
+    insert into public.questions (game, text_ar, answer_ar) values ('huroof', 'س', 'ثعلب');
+    perform test_assert(false, 'an unplayable answer is refused');
+  exception when check_violation then
+    perform test_assert(true, 'an unplayable answer is refused');
+  end;
+
+  begin
+    insert into public.questions (game, text_ar, answer_ar, level)
+    values ('huroof', 'س', 'مصر', 1);
+    perform test_assert(false, 'a حروف row cannot carry a level');
+  exception when check_violation then
+    perform test_assert(true, 'a حروف row cannot carry a level');
+  end;
+
+  perform test_assert(
+    (select count(*) from public.questions
+      where game = 'seen-jeem' and answer_letter is not null) = 0,
+    'سين جيم rows keep a null letter');
+
+  delete from public.questions where id = v_id;
+end $$;
+
+\echo
+\echo '-- a full bank -----------------------------------------'
+
+do $$
+declare l text; i int;
+begin
+  foreach l in array public.huroof_letters() loop
+    for i in 1 .. 3 loop
+      insert into public.questions (game, text_ar, answer_ar)
+      values ('huroof', format('سؤال %s رقم %s', l, i), l || format('كلمة%s', i))
+      on conflict do nothing;
+    end loop;
+  end loop;
+  perform test_assert(
+    (select count(*) from public.huroof_coverage() where question_count = 0) = 0,
+    'every one of the 25 letters is covered');
+end $$;
+
+\echo
+\echo '-- huroof_start ----------------------------------------'
+
+-- Each psql file is its own session, so this file cannot rely on rows
+-- another test created; it makes its own host.
+insert into auth.users (id, email)
+values ('11111111-1111-1111-1111-111111111111', 'a@test.local')
+on conflict do nothing;
+
+-- The host needs an entitlement, exactly as سين جيم does: حروف costs a
+-- credit too, and goes through the same can_play() gate.
+insert into public.entitlements (user_id, plan)
+values ('11111111-1111-1111-1111-111111111111', 'free')
+on conflict (user_id) do update set plan = 'free';
+
+select set_config('test.user_id', '11111111-1111-1111-1111-111111111111', false);
+
+do $$
+begin
+  perform test_assert(
+    public.can_play('11111111-1111-1111-1111-111111111111'),
+    'حروف uses the same can_play() gate as سين جيم');
+end $$;
+
+do $$
+declare r jsonb; v_game uuid;
+begin
+  r := public.huroof_start('ABCDEF', 'AAAAAAAAAAAAAAAAAAAAAA', 'النمور', 'الصقور');
+
+  perform test_assert((r ->> 'game_id') is not null,      'returns a game id');
+  perform test_assert(length(r ->> 'code') = 6,           'returns a 6-character room code');
+  perform test_assert(length(r ->> 'host_token') >= 20,   'returns a long host token');
+  perform test_assert(jsonb_array_length(r -> 'letters') = 25, 'returns 25 letters');
+  perform test_assert(
+    (select count(distinct e #>> '{}') from jsonb_array_elements(r -> 'letters') e) = 25,
+    'every letter appears exactly once');
+
+  -- The main screen is on a wall. Nothing it receives may carry an answer.
+  perform test_assert(r::text not like '%سؤال%', 'no question text reaches the main screen');
+  perform test_assert(r::text not like '%كلمة%', 'no answer reaches the main screen');
+
+  v_game := (r ->> 'game_id')::uuid;
+  perform test_assert(
+    (select jsonb_array_length(board) from public.games where id = v_game) = 25,
+    'the board is stored for later');
+  perform test_assert(
+    (select bool_and(jsonb_array_length(e -> 'question_ids') between 1 and 5)
+       from public.games g, jsonb_array_elements(g.board) e where g.id = v_game),
+    'each hexagon carries its candidates');
+end $$;
+
+\echo
+\echo '-- the ids the browser mints are checked ----------------'
+
+do $$
+begin
+  -- Shape. The browser mints these, so the database does not trust them.
+  begin
+    perform public.huroof_start('abc', 'AAAAAAAAAAAAAAAAAAAAAB');
+    perform test_assert(false, 'a malformed room code is refused');
+  exception when others then
+    perform test_assert(sqlerrm like '%bad_room_code%', 'a malformed room code is refused');
+  end;
+
+  begin
+    perform public.huroof_start('ZZZZZZ', 'SHORT');
+    perform test_assert(false, 'a short host token is refused');
+  exception when others then
+    perform test_assert(sqlerrm like '%bad_host_token%', 'a short host token is refused');
+  end;
+
+  -- Uniqueness. Two rooms on one code would send a host phone to the
+  -- wrong game, so the browser is told to mint again.
+  begin
+    perform public.huroof_start('ABCDEF', 'EEEEEEEEEEEEEEEEEEEEEE');
+    perform test_assert(false, 'a code already in use is refused');
+  exception when others then
+    perform test_assert(sqlerrm like '%room_code_taken%', 'a code already in use is refused');
+  end;
+
+  -- A refused start must leave nothing behind: no half-made game.
+  perform test_assert(
+    (select count(*) from public.games where game = 'huroof') = 1,
+    'a refused start creates no game');
+end $$;
+
+\echo
+\echo '-- the host token is the only way to an answer ----------'
+
+insert into hf_ctx (k, v)
+select 'started', public.huroof_start('BCDEFG', 'BBBBBBBBBBBBBBBBBBBBBB',
+                                       'النمور', 'الصقور')::text
+on conflict (k) do update set v = excluded.v;
+
+do $$
+declare
+  v_token text := (select (v::jsonb ->> 'host_token') from hf_ctx where k = 'started');
+  n int;
+begin
+  select count(*) into n from public.huroof_host_cell(v_token, 0::smallint);
+  perform test_assert(n between 1 and 5, 'the right token gets its questions');
+
+  perform test_assert(
+    (select bool_and(answer_ar is not null and answer_ar <> '')
+       from public.huroof_host_cell(v_token, 0::smallint)),
+    'and they carry real answers');
+
+  begin
+    perform public.huroof_host_cell('WRONGTOKENWRONGTOKENWR', 0::smallint);
+    perform test_assert(false, 'a wrong token gets nothing');
+  exception when others then
+    perform test_assert(sqlerrm like '%bad_or_expired%', 'a wrong token gets nothing');
+  end;
+
+  begin
+    perform public.huroof_host_cell(v_token, 99::smallint);
+    perform test_assert(false, 'a hexagon off the board is refused');
+  exception when others then
+    perform test_assert(sqlerrm like '%out_of_range%', 'a hexagon off the board is refused');
+  end;
+end $$;
+
+\echo
+\echo '-- hexagon i really is letter i -------------------------'
+
+-- The main screen sends the host phone one number and nothing else. The
+-- phone turns that number back into questions. If the two ever disagreed
+-- about what board index i means, the room would be asked for a ب word
+-- under م — and nobody would notice until somebody argued about it.
+do $$
+declare
+  v_token  text := (select (v::jsonb ->> 'host_token') from hf_ctx where k = 'started');
+  v_board  jsonb;
+  v_letter text;
+  i        int;
+  n        int;
+  wrong    int := 0;
+  empty    int := 0;
+begin
+  select g.board into v_board
+    from public.huroof_rooms r
+    join public.games g on g.id = r.game_id
+   where r.host_token = v_token;
+
+  for i in 0 .. 24 loop
+    v_letter := v_board -> i ->> 'letter';
+
+    select count(*) into n
+      from public.huroof_host_cell(v_token, i::smallint) hc
+      join public.questions hq on hq.id = hc.question_id
+     where hq.answer_letter is distinct from v_letter;
+    if n > 0 then wrong := wrong + 1; end if;
+
+    select count(*) into n from public.huroof_host_cell(v_token, i::smallint);
+    if n = 0 then empty := empty + 1; end if;
+  end loop;
+
+  perform test_assert(wrong = 0,
+    'every hexagon serves only questions whose answer starts with its own letter');
+  perform test_assert(empty = 0,
+    'no hexagon is left with nothing to ask');
+end $$;
+
+\echo
+\echo '-- never-repeat ----------------------------------------'
+
+do $$
+declare
+  v_token text := (select (v::jsonb ->> 'host_token') from hf_ctx where k = 'started');
+  v_owner uuid := '11111111-1111-1111-1111-111111111111';
+  q record;
+begin
+  for q in select question_id from public.huroof_host_cell(v_token, 0::smallint) limit 2 loop
+    perform public.huroof_host_seen(v_token, q.question_id);
+  end loop;
+
+  -- Count only حروف history: this user already has سين جيم rows from the
+  -- board tests, and counting everything would measure the wrong thing.
+  -- The alias is hq, not q: q is the record variable declared above, and
+  -- plpgsql resolves a bare q.id against the variable, not the table.
+  perform test_assert(
+    (select count(*) from public.seen_questions sq
+       join public.questions hq on hq.id = sq.question_id
+      where sq.user_id = v_owner and hq.game = 'huroof') = 2,
+    'the host records what was played');
+
+  for q in select question_id from public.huroof_host_cell(v_token, 0::smallint) limit 1 loop
+    perform public.huroof_host_seen(v_token, q.question_id);
+    insert into hf_ctx (k, v) values ('replayed', q.question_id::text)
+      on conflict (k) do update set v = excluded.v;
+  end loop;
+  perform test_assert(
+    (select count(*) from public.seen_questions sq
+       join public.questions hq on hq.id = sq.question_id
+      where sq.user_id = v_owner and hq.game = 'huroof') = 2,
+    'recording the same question twice adds no second row');
+
+  insert into hf_ctx (k, v)
+  select 'replayed_at', seen_at::text from public.seen_questions
+   where user_id = v_owner and question_id = (select v from hf_ctx where k = 'replayed')::uuid
+  on conflict (k) do update set v = excluded.v;
+end $$;
+
+-- A separate statement, and therefore a separate transaction: now() is
+-- frozen for the whole of a DO block, so a re-record inside the block above
+-- could not have been seen to move.
+do $$
+declare
+  v_token text := (select (v::jsonb ->> 'host_token') from hf_ctx where k = 'started');
+  v_owner uuid := '11111111-1111-1111-1111-111111111111';
+  v_q     uuid := (select v from hf_ctx where k = 'replayed')::uuid;
+  v_was   timestamptz := (select v from hf_ctx where k = 'replayed_at')::timestamptz;
+begin
+  perform public.huroof_host_seen(v_token, v_q);
+
+  -- The whole never-repeat guarantee rests on this. huroof_start orders by
+  -- seen_at nulls first, so a question whose timestamp never moved would sit
+  -- at the front of the queue for ever and come back every single game once
+  -- the bank had wrapped around. `on conflict do nothing` would do exactly
+  -- that, silently, and nothing else in the suite would have noticed.
+  perform test_assert(
+    (select seen_at from public.seen_questions
+      where user_id = v_owner and question_id = v_q) > v_was,
+    'a repeated question is pushed back to the end of the rotation');
+end $$;
+
+do $$
+declare
+  r2 jsonb;
+  v_owner uuid := '11111111-1111-1111-1111-111111111111';
+  seen_on_board int;
+  first_slot int;
+begin
+  r2 := public.huroof_start('CDEFGH', 'CCCCCCCCCCCCCCCCCCCCCC', 'النمور', 'الصقور');
+
+  -- Of the questions already played, how many did the new board put
+  -- first in their hexagon? Least-recently-seen ordering should push
+  -- them to the back, so: none.
+  select count(*) into first_slot
+  from public.games g,
+       jsonb_array_elements(g.board) e
+  where g.id = (r2 ->> 'game_id')::uuid
+    and ((e -> 'question_ids' -> 0) #>> '{}')::uuid
+        in (select sq.question_id from public.seen_questions sq
+                    join public.questions hq on hq.id = sq.question_id
+                   where sq.user_id = v_owner and hq.game = 'huroof');
+
+  perform test_assert(first_slot = 0,
+    'a seen question is never the first candidate on the next board');
+
+  select count(*) into seen_on_board
+  from public.games g,
+       jsonb_array_elements(g.board) e,
+       jsonb_array_elements(e -> 'question_ids') qid
+  where g.id = (r2 ->> 'game_id')::uuid
+    and (qid #>> '{}')::uuid
+        in (select sq.question_id from public.seen_questions sq
+                    join public.questions hq on hq.id = sq.question_id
+                   where sq.user_id = v_owner and hq.game = 'huroof');
+
+  perform test_assert(seen_on_board <= 2,
+    'the bank is small, so seen questions can reappear — but only behind the fresh ones');
+end $$;
+
+\echo
+\echo '-- a starved bank fails by name ------------------------'
+
+begin;
+delete from public.questions where game = 'huroof' and answer_letter = 'ض';
+
+do $$
+begin
+  begin
+    perform public.huroof_start('DEFGHJ', 'DDDDDDDDDDDDDDDDDDDDDD');
+    perform test_assert(false, 'a missing letter stops the game, by name');
+  exception when others then
+    perform test_assert(
+      sqlerrm like '%missing_letters%' and sqlerrm like '%ض%',
+      'a missing letter stops the game, and names ض');
+  end;
+end $$;
+rollback;
+
+\echo
+\echo '-- the importer ----------------------------------------'
+
+do $$
+begin
+  update public.profiles set is_admin = false
+   where id = '11111111-1111-1111-1111-111111111111';
+
+  begin
+    perform public.admin_import_huroof('[]'::jsonb);
+    perform test_assert(false, 'a non-admin cannot import');
+  exception when sqlstate '42501' then
+    perform test_assert(true, 'a non-admin cannot import');
+  end;
+
+  begin
+    perform public.admin_huroof_overview();
+    perform test_assert(false, 'a non-admin cannot read the coverage grid');
+  exception when sqlstate '42501' then
+    perform test_assert(true, 'a non-admin cannot read the coverage grid');
+  end;
+
+  update public.profiles set is_admin = true
+   where id = '11111111-1111-1111-1111-111111111111';
+end $$;
+
+do $$
+declare
+  rows jsonb := jsonb_build_array(
+    jsonb_build_object('text_ar', 'ما عاصمة المغرب؟',   'answer_ar', 'الرباط'),
+    jsonb_build_object('text_ar', 'أطول نهر في العالم', 'answer_ar', 'النيل'),
+    jsonb_build_object('text_ar', 'حيوان ينام شتاءً',   'answer_ar', 'ثعلب'),
+    jsonb_build_object('text_ar', '',                    'answer_ar', 'مصر'),
+    jsonb_build_object('text_ar', 'عاصمة فرنسا',        'answer_ar', 'Paris')
+  );
+  r record;
+  got jsonb := '{}'::jsonb;
+begin
+  for r in select * from public.admin_import_huroof(rows) loop
+    got := got || jsonb_build_object(r.row_index::text,
+                    jsonb_build_array(r.outcome, r.letter, r.detail));
+  end loop;
+
+  perform test_assert(got #>> '{1,0}' = 'inserted', 'a good row is inserted');
+  -- ال is stripped, so الرباط lives under ر. The importer never sees a
+  -- letter column; this is the database's own reading of the answer.
+  perform test_assert(got #>> '{1,1}' = 'ر',        'and filed under the derived letter');
+  perform test_assert(got #>> '{2,1}' = 'ن',        'النيل is filed under ن');
+
+  perform test_assert(got #>> '{3,0}' = 'error',    'a ث answer is refused');
+  perform test_assert(got #>> '{3,2}' like '%ثعلب%','and the refusal names the answer');
+  perform test_assert(got #>> '{4,0}' = 'error',    'a blank question is refused');
+  perform test_assert(got #>> '{5,0}' = 'error',    'a Latin answer is refused');
+
+  -- A bad row must not take its neighbours down with it.
+  perform test_assert(
+    (select count(*) from public.questions
+      where game = 'huroof' and text_ar in ('ما عاصمة المغرب؟', 'أطول نهر في العالم')) = 2,
+    'the good rows survive the bad ones');
+end $$;
+
+do $$
+declare r record; n int := 0;
+begin
+  -- Re-importing the same spreadsheet is how a correction actually reaches
+  -- production, so it has to be safe and it has to be quiet.
+  for r in select * from public.admin_import_huroof(jsonb_build_array(
+             jsonb_build_object('text_ar', 'ما عاصمة المغرب؟', 'answer_ar', 'الرباط')))
+  loop
+    perform test_assert(r.outcome = 'unchanged', 'importing the same row twice changes nothing');
+  end loop;
+
+  for r in select * from public.admin_import_huroof(jsonb_build_array(
+             jsonb_build_object('text_ar', 'ما عاصمة المغرب؟', 'answer_ar', 'مراكش')))
+  loop
+    perform test_assert(r.outcome = 'updated', 'a corrected answer updates in place');
+  end loop;
+
+  perform test_assert(
+    (select answer_letter from public.questions
+      where game = 'huroof' and text_ar = 'ما عاصمة المغرب؟') = 'م',
+    'and the hexagon follows the correction, from ر to م');
+
+  select count(*) into n from public.admin_huroof_overview();
+  perform test_assert(n = 25, 'the coverage grid has a row for every letter');
+
+  perform test_assert(
+    (select bool_and(total >= active) from public.admin_huroof_overview()),
+    'the grid never reports more playable questions than it holds');
+end $$;
+
+drop table if exists hf_ctx;
+
+\echo
+\echo 'HUROOF CHECKS PASSED'

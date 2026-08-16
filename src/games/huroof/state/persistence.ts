@@ -48,6 +48,12 @@ const ROOM_KEY = 'room';
 export interface StoredRoom {
   code: string;
   hostToken: string;
+  /**
+   * The row in `public.games`, once the game has actually started. Null on
+   * the local transport, which has no database behind it, and null in the
+   * moment between the QR codes appearing and ابدأوا being pressed.
+   */
+  gameId: string | null;
 }
 
 export function saveRoom(room: StoredRoom): void {
@@ -59,7 +65,9 @@ export function loadRoom(): StoredRoom | null {
   if (!room || typeof room.code !== 'string' || typeof room.hostToken !== 'string') {
     return null;
   }
-  return room;
+  // gameId was added after the first saves existed; an older one is a room
+  // with no database game, which is exactly what null means.
+  return { ...room, gameId: typeof room.gameId === 'string' ? room.gameId : null };
 }
 
 export function hasSavedGame(): boolean {

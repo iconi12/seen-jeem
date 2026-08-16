@@ -40,3 +40,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/replay.test.sql"
 
 echo "▸ tests: admin"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/admin.test.sql"
+
+echo "▸ tests: huroof"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/huroof.test.sql"

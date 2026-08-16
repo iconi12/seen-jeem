@@ -9,19 +9,14 @@ import {
   type ReactNode,
 } from 'react';
 import { EMPTY, gameReducer, type Action } from './gameReducer';
-import { loadGame, loadRoom, saveGame, saveRoom } from './persistence';
-import { buildBank, type Bank } from '../lib/bank';
+import { loadGame, loadRoom, saveGame, saveRoom, type StoredRoom } from './persistence';
 import type { HuroofState } from '../types';
 
-export interface RoomIds {
-  code: string;
-  hostToken: string;
-}
+export type RoomIds = StoredRoom;
 
 interface GameContextValue {
   state: HuroofState;
   dispatch: Dispatch<Action>;
-  bank: Bank;
   room: RoomIds | null;
   setRoom: (room: RoomIds) => void;
 }
@@ -31,10 +26,6 @@ const GameContext = createContext<GameContextValue | null>(null);
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(gameReducer, undefined, () => loadGame() ?? EMPTY);
   const [room, setRoomState] = useState<RoomIds | null>(() => loadRoom());
-
-  // The bank is derived once. It will come from Supabase in a later phase;
-  // keeping it behind the context means the screens do not change when it does.
-  const bank = useMemo(() => buildBank(), []);
 
   useEffect(() => {
     if (state.cells.length) saveGame(state);
@@ -49,8 +40,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ state, dispatch, bank, room, setRoom }),
-    [state, bank, room, setRoom],
+    () => ({ state, dispatch, room, setRoom }),
+    [state, room, setRoom],
   );
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

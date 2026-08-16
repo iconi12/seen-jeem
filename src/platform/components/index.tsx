@@ -5,6 +5,7 @@ import './ui.css';
 
 export { Button } from './Button';
 export type { ButtonVariant, ButtonSize } from './Button';
+export { Stat, StatRow } from './Stat';
 
 /* ── Card ────────────────────────────────── */
 export function Card({

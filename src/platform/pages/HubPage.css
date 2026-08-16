@@ -102,41 +102,86 @@
   margin: 16px 0 0;
 }
 
-/* ── Hero artwork: a miniature of the board ── */
+/* ── Artwork ──────────────────────────────
+   Miniatures of the real boards.
+
+   Everything inside is sized in `em`, and the single pixel value is the
+   font-size on the wrapper. That is the whole responsive strategy: the
+   phone gets the same picture at a smaller scale, not a different layout
+   with re-tuned paddings. Change the clamp and the whole thing follows.  */
+.heroart {
+  font-size: clamp(8.4px, 2.7vw, 14px);
+  position: relative;
+  width: 30em;
+  /* Explicit, because both cards are absolutely positioned and would
+     otherwise collapse the box to nothing. In em like everything else, so
+     the whole stack still scales from the one font-size above. */
+  height: 33em;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* سين جيم behind, to the inline-start — the right, in RTL. */
+.heroart .boardart {
+  position: absolute;
+  z-index: 1;
+  top: 1em;
+  inset-inline-start: 1em;
+  width: 19em;
+  margin: 0;
+  transform: rotate(2.5deg);
+}
+
+/* حروف in front, to the left and lower. */
+.heroart .hexart {
+  position: absolute;
+  z-index: 2;
+  bottom: 1em;
+  inset-inline-end: 0;
+  width: 21em;
+  margin: 0;
+  transform: rotate(-3deg);
+  box-shadow: 0 20px 46px rgba(31, 41, 71, 0.2);
+}
+
 .boardart {
+  width: 26em;
+  max-width: 100%;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 20px;
+  gap: 0.54em;
+  padding: 1.34em;
   background: var(--surface);
   border: 1px solid var(--brand-border);
   border-radius: var(--r-xl);
-  box-shadow: 0 18px 44px rgba(63, 81, 181, 0.14);
+  box-shadow: 0 18px 44px rgba(63, 81, 181, 0.16);
   transform: rotate(-1.5deg);
 }
 
 .boardart__row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 0.54em;
 }
 
 .boardart__head {
   background: var(--brand);
   color: #fff;
-  border-radius: 10px;
-  padding: 10px 4px;
+  border-radius: 0.67em;
+  padding: 0.67em 0.27em;
   text-align: center;
-  font-size: 15px;
+  font-size: 1em;
   font-weight: 700;
 }
 
 .boardart__cell {
-  border: 2px solid var(--brand-border);
-  border-radius: 10px;
-  padding: 12px 4px;
+  /* Its own font-size, so its padding and radius are in its own em. */
+  font-size: 1.2em;
+  border: max(1px, 0.11em) solid var(--brand-border);
+  border-radius: 0.56em;
+  padding: 0.67em 0.22em;
   text-align: center;
-  font-size: 18px;
   font-weight: 800;
   color: var(--brand);
   background: var(--surface);
@@ -145,6 +190,133 @@
   background: var(--grey-used);
   border-color: var(--grey-used);
   color: var(--grey-used-ink);
+}
+
+/* The حروف board draws itself as one SVG, so it only needs a frame. */
+.hexart {
+  width: 26em;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.9em 1.1em;
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  box-shadow: 0 18px 44px rgba(63, 81, 181, 0.16);
+  transform: rotate(1.5deg);
+}
+.hexart .hf-board {
+  width: 100%;
+}
+
+/* ── The games ───────────────────────────── */
+.hubgames {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.hubgame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  overflow: hidden; /* so the art banner can bleed to the rounded corners */
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.hubgame__art {
+  /* A banner bled to the card's top edge, so the miniature reads as the
+     card's face rather than as a stray picture floating above the text.
+     Deliberately small: at this scale the letters are texture, and the
+     card stays short enough to scan on a phone. */
+  /* Flat, not a clamp: the card is about half the page on a desktop and
+     the full width on a phone, so viewport units would have shrunk this
+     exactly where there was more room for it. */
+  font-size: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -24px -24px 6px;
+  /* A fixed height, not one that follows the art: the two miniatures have
+     different proportions, and without this the two cards' text would
+     start at different heights side by side. */
+  height: 190px;
+  padding: 16px;
+  background: var(--brand-tint);
+}
+.hubgame--huroof .hubgame__art {
+  background: #eaf7f2;
+}
+.hubgame__art .boardart,
+.hubgame__art .hexart {
+  box-shadow: 0 8px 20px rgba(31, 41, 71, 0.12);
+}
+
+.hubgame__mark {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 26px;
+  font-weight: 800;
+}
+.hubgame--huroof .hubgame__mark {
+  background: #e4f6ef;
+  color: #17805c;
+}
+
+.hubgame__name {
+  margin: 2px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.hubgame__desc {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+.hubgame__facts {
+  margin: 4px 0 18px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--ink-muted);
+}
+.hubgame__facts li {
+  position: relative;
+  padding-inline-start: 20px;
+  line-height: 1.7;
+}
+.hubgame__facts li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.hubgame--huroof .hubgame__facts li::before {
+  background: #1fa97a;
+}
+
+.hubgame .pbtn {
+  margin-top: auto;
 }
 
 /* ── Steps ───────────────────────────────── */
@@ -315,10 +487,8 @@
     gap: 40px;
     padding-top: 48px;
   }
-  .boardart {
-    max-width: 420px;
-    transform: none;
-  }
+  /* No .heroart rule here on purpose: the clamp() font-size already
+     scales it, so there is nothing left to override. */
   .steps,
   .packages {
     grid-template-columns: 1fr;
@@ -350,7 +520,8 @@
   .section__title {
     font-size: 26px;
   }
-  .features {
+  .features,
+  .hubgames {
     grid-template-columns: 1fr;
   }
 }

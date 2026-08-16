@@ -115,6 +115,13 @@
   .anav__name {
     display: none;
   }
+  /* Dropped on phones, not shrunk: the top bar cannot fit the logo, the
+     play chip, a sign-in link and a sign-up button at 320px. Signing in is
+     still one tap away — the hero carries a «لدي حساب» button, and the
+     sign-up page links back. The account CTA is the one that has to stay. */
+  .anav__link {
+    display: none;
+  }
   .anav__ghost {
     width: 90px;
   }

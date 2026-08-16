@@ -1,52 +1,116 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
 import { ar } from '@platform/lib/arabic';
 import { QrPanel } from '../components/QrPanel';
 import { useGame } from '../state/GameContext';
-import { buildBoard, coverage, MissingLettersError } from '../lib/bank';
+import { buildBank, buildBoard, cellsFromLetters, MissingLettersError } from '../lib/bank';
+import { HuroofError, startGame } from '../lib/api';
 import { makeHostToken, makeRoomCode } from '../room/channel';
 import { withTransport } from '../room/transport';
+import { isSupabaseConfigured } from '@platform/lib/supabase';
 import { BOARD_LETTERS } from '../lib/letters';
-import { DEFAULT_TEAM_NAMES, type Team } from '../types';
+import { DEFAULT_TEAM_NAMES, type Cell, type Team } from '../types';
 import '../components/game.css';
 
+/**
+ * Naming the teams and handing out the two QR codes.
+ *
+ * The codes are minted here, in the browser, and only *then* handed to
+ * `huroof_start`. That ordering is the point: the codes have to be on screen
+ * while people are still typing, but no game — no board, no row in `games`,
+ * no credit — should exist until somebody presses ابدأوا. A phone that scans
+ * early simply waits.
+ */
 export function SetupPage() {
-  const { dispatch, bank, setRoom } = useGame();
+  const { dispatch, setRoom } = useGame();
   const navigate = useNavigate();
   const [names, setNames] = useState({ A: '', B: '' });
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const named = names.A.trim() !== '' && names.B.trim() !== '';
 
-  // The codes are minted once, the moment both teams have a name — so the QR
-  // images stay still while people are scanning rather than being regenerated
-  // on every keystroke.
-  const codes = useMemo(
-    () => (named ? { code: makeRoomCode(), host: makeHostToken() } : null),
-    [named],
+  // Minted once, the moment both teams have a name, so the QR images stay
+  // still while people are scanning rather than being redrawn on every
+  // keystroke. `mint` bumps them again only if the database says the code is
+  // already taken.
+  const [codes, setCodes] = useState<{ code: string; host: string } | null>(null);
+  const mint = useCallback(
+    () => setCodes({ code: makeRoomCode(), host: makeHostToken() }),
+    [],
   );
+  useEffect(() => {
+    if (named) setCodes((c) => c ?? { code: makeRoomCode(), host: makeHostToken() });
+  }, [named]);
 
+  // Where the *questions* come from, which is a different question from how
+  // the three screens talk to each other. `?transport=local` only moves the
+  // room onto BroadcastChannel; it must not quietly swap a real bank for the
+  // demo one, or a bug in the database path would hide behind the flag.
+  const useDatabase = isSupabaseConfigured;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const total = Object.values(coverage(bank)).reduce((a, b) => a + b, 0);
 
-  function start() {
-    if (!codes) return;
+  async function start() {
+    if (!codes || busy) return;
+    setBusy(true);
+    setError(null);
+
+    const teamA = names.A.trim() || DEFAULT_TEAM_NAMES.A;
+    const teamB = names.B.trim() || DEFAULT_TEAM_NAMES.B;
+
     try {
-      const cells = buildBoard(bank);
+      let cells: Cell[];
+      let gameId: string | null = null;
+      let ids = codes;
+
+      if (!useDatabase) {
+        // No project configured at all: the board is built from the demo
+        // bank and the questions travel with the cells.
+        cells = buildBoard(buildBank());
+      } else {
+        let started;
+        try {
+          started = await startGame({
+            code: ids.code,
+            hostToken: ids.host,
+            teamA,
+            teamB,
+          });
+        } catch (e) {
+          // One code in a billion collides with a room that is still live.
+          // Mint another and try once more; the QR codes redraw, and anyone
+          // who scanned the old one lands on the waiting screen.
+          if (!(e instanceof HuroofError) || !e.codeTaken) throw e;
+          ids = { code: makeRoomCode(), host: makeHostToken() };
+          setCodes(ids);
+          started = await startGame({
+            code: ids.code,
+            hostToken: ids.host,
+            teamA,
+            teamB,
+          });
+        }
+        cells = cellsFromLetters(started.letters);
+        gameId = started.gameId;
+      }
+
       // The coin flip lives here, not in the reducer, so the reducer stays
       // deterministic and testable.
       const first: Team = Math.random() < 0.5 ? 'A' : 'B';
-      setRoom({ code: codes.code, hostToken: codes.host });
+      setRoom({ code: ids.code, hostToken: ids.host, gameId });
       dispatch({ type: 'start', cells, names, first });
       navigate('/huroof/play');
     } catch (e) {
       setError(
-        e instanceof MissingLettersError
-          ? `${e.message}. لا يمكن بناء اللوحة قبل تغطية الحروف الخمسة والعشرين كلها.`
-          : 'تعذّر بناء اللوحة.',
+        e instanceof HuroofError
+          ? e.arabic
+          : e instanceof MissingLettersError
+            ? `${e.message}. لا يمكن بناء اللوحة قبل تغطية الحروف الخمسة والعشرين كلها.`
+            : 'تعذّر بناء اللوحة.',
       );
+      setBusy(false);
     }
   }
 
@@ -110,14 +174,24 @@ export function SetupPage() {
             <p className="hf-setup__sub">الرموز تظهر بعد تسمية الفريقين.</p>
           )}
 
-          {error && <p className="hf-setup__error">{error}</p>}
+          {error && (
+            <p className="hf-setup__error">
+              {error}
+              {/* A fresh code costs nothing and clears the commonest wedge. */}
+              <br />
+              <Button variant="ghost" size="sm" onClick={mint}>
+                رمز جديد
+              </Button>
+            </p>
+          )}
 
-          <Button size="lg" block disabled={!named} onClick={start}>
-            ابدأوا
+          <Button size="lg" block disabled={!named || busy} onClick={start}>
+            {busy ? 'جاري التجهيز…' : 'ابدأوا'}
           </Button>
 
           <p className="hf-setup__sub">
-            بنك الأسئلة الحالي: {ar(total)} سؤالاً تغطي {ar(BOARD_LETTERS.length)} حرفاً.
+            اللوحة {ar(BOARD_LETTERS.length)} حرفاً، والأسئلة تصل إلى جوال مقدّم الأسئلة
+            وحده.
           </p>
         </div>
       </main>

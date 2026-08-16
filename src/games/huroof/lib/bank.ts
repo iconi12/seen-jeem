@@ -1,16 +1,20 @@
 /**
- * Turns the raw question list into a bank indexed by board letter, and
- * builds a board out of it.
+ * Laying letters onto the board.
  *
- * The letter is always derived, never declared — the same rule the importer
- * will apply — so a question can never be filed under a letter its answer
- * does not actually start with.
+ * Two routes arrive here. A real game gets its 25 letters from
+ * `huroof_start`, already shuffled and already backed by questions the
+ * browser never sees — `cellsFromLetters` just places them. The local
+ * transport has no database, so it builds a bank out of the demo questions
+ * and shuffles the letters itself.
+ *
+ * On both routes the letter is derived from the answer, never declared, so a
+ * question cannot be filed under a letter its answer does not start with.
  */
 
 import { BOARD_LETTERS, answerLetter } from './letters';
 import { allCoords } from './hex';
 import type { Cell, Question } from '../types';
-import { SEED_QUESTIONS, type SeedQuestion } from '../data/questions';
+import { DEMO_QUESTIONS, type SeedQuestion } from './demoBank';
 
 export interface Bank {
   /** Every accepted question, by id. */
@@ -24,7 +28,7 @@ export interface Bank {
 /** How many candidate questions each hexagon carries. */
 export const CANDIDATES_PER_HEX = 5;
 
-export function buildBank(source: readonly SeedQuestion[] = SEED_QUESTIONS): Bank {
+export function buildBank(source: readonly SeedQuestion[] = DEMO_QUESTIONS): Bank {
   const byId = new Map<string, Question>();
   const byLetter = new Map<string, string[]>(BOARD_LETTERS.map((l) => [l, []]));
   const rejected: Bank['rejected'] = [];
@@ -101,4 +105,28 @@ export function buildBoard(bank: Bank, rnd: () => number = Math.random): Cell[] 
       questionIds: pool.slice(0, CANDIDATES_PER_HEX),
     };
   });
+}
+
+/**
+ * Places letters the database already chose and shuffled.
+ *
+ * `letters[i]` becomes the hexagon at board index i, which is the same index
+ * `huroof_host_cell` expects — the main screen sends nothing but that number,
+ * and the host's phone turns it back into questions. Keeping the two orders
+ * identical is the whole contract between the screen and the phone.
+ */
+export function cellsFromLetters(letters: readonly string[]): Cell[] {
+  const coords = allCoords();
+  if (letters.length !== coords.length) {
+    throw new Error(`expected ${coords.length} letters, got ${letters.length}`);
+  }
+  return coords.map(({ c, r }, i) => ({
+    c,
+    r,
+    letter: letters[i]!,
+    owner: null,
+    // Deliberately empty: on a database game the candidates live in
+    // `games.board` and only the host's token can reach them.
+    questionIds: [],
+  }));
 }

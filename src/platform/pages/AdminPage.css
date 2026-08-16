@@ -16,11 +16,7 @@
 }
 
 .admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  margin-bottom: 2px;
 }
 
 .admin__title {
@@ -38,8 +34,100 @@
 
 .admin__actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+/* ── Tabs ────────────────────────────────── */
+.admin__tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.admin__tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  padding: 11px 20px;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast);
+}
+.admin__tab:hover {
+  color: var(--brand);
+}
+.admin__tab.is-on {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--shadow-card);
+}
+
+.admin__tabmark {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 16px;
+  font-weight: 800;
+}
+.admin__tab.is-on .admin__tabmark {
+  background: var(--brand);
+  color: #fff;
+}
+
+.admin__panelwrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Section bar ─────────────────────────── */
+.admin__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.admin__barTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.admin__panel {
+  border-color: var(--btn);
+}
+
+.admin__chip {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .admin__notice {
@@ -103,27 +191,52 @@ select.pfield {
   background: var(--surface);
 }
 
-.admin__file {
-  display: block;
-  width: 100%;
-  font-family: inherit;
-  font-size: 15px;
-  color: var(--ink-muted);
+/* The native file input renders its own button, whose label the browser
+   supplies in the browser's language — "Choose File" in the middle of an
+   Arabic page. It is hidden (not display:none, so it stays focusable) and a
+   real label is styled in its place. */
+.admin__fileinput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
-.admin__file::file-selector-button {
+
+.admin__filerow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin__filebtn {
+  display: inline-flex;
+  align-items: center;
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   color: var(--btn-soft-ink);
   background: var(--btn-soft);
-  border: none;
   border-radius: var(--r-md);
   padding: 10px 18px;
-  margin-inline-end: 12px;
   cursor: pointer;
+  transition: background var(--t-fast);
 }
-.admin__file::file-selector-button:hover {
+.admin__filebtn:hover {
   background: var(--btn-soft-hover);
+}
+.admin__fileinput:focus-visible + .admin__filebtn {
+  outline: 2px solid var(--btn);
+  outline-offset: 2px;
+}
+
+.admin__filename {
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+.admin__filename.is-empty {
+  color: var(--ink-faint);
 }
 
 .admin__hint {
@@ -199,7 +312,15 @@ select.pfield {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--brand-tint);
+}
+.admin__sectionid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .admin__sectiontitle {
   font-size: 22px;
@@ -213,9 +334,18 @@ select.pfield {
   margin: 4px 0 0;
 }
 
+/* Horizontal scroll rather than a squeezed six-column table on a phone. */
+.admin__tablewrap {
+  overflow-x: auto;
+}
+
 .admin__table {
   width: 100%;
+  min-width: 460px;
   border-collapse: collapse;
+  /* Columns of numbers, so tabular figures — the opposite choice from the
+     big standalone values in the KPI row above. */
+  font-variant-numeric: tabular-nums;
 }
 .admin__table th {
   font-size: 14px;
@@ -228,6 +358,12 @@ select.pfield {
 .admin__table th:first-child,
 .admin__table td:first-child {
   text-align: start;
+}
+.admin__table tbody tr {
+  transition: background var(--t-fast);
+}
+.admin__table tbody tr:hover {
+  background: var(--brand-tint);
 }
 .admin__table td {
   padding: 12px;
@@ -279,6 +415,15 @@ select.pfield {
   }
   .admin__title {
     font-size: 28px;
+  }
+  .admin__tabs {
+    align-self: stretch;
+  }
+  .admin__tab {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 12px;
+    font-size: 16px;
   }
   .admin__grid {
     grid-template-columns: 1fr;

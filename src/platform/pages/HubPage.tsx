@@ -7,50 +7,26 @@ import { ar } from '../lib/arabic';
 import { BRAND_NAME, BRAND_TAGLINE, PACKAGES } from '../brand';
 import { LIVE_GAMES } from '../games/registry';
 import { hasSavedGame } from '@games/seen-jeem/state/persistence';
+import { GameArt, HeroArt } from './HeroArt';
 import './HubPage.css';
 
+// Platform-level on purpose. What is true of سين جيم only — six categories,
+// thirty-six questions — now lives in the registry and is said once, on that
+// game's card, instead of being repeated as if it described the whole product.
 const STEPS = [
-  { n: '١', title: 'اختاروا ٦ فئات', body: 'من التاريخ إلى الألغاز، الفئات لكم.' },
+  { n: '١', title: 'اختاروا اللعبة', body: 'لعبتان اليوم، وكل واحدة بطريقتها.' },
   { n: '٢', title: 'قسّموا الفريقين', body: 'اكتبوا اسم كل فريق وابدأوا — لا إعدادات معقّدة.' },
-  { n: '٣', title: 'ابدأوا التنافس', body: '٣٦ سؤالاً، والفريق الأعلى نقاطاً يفوز.' },
+  { n: '٣', title: 'ابدأوا التنافس', body: 'شاشة واحدة أمام الجميع، والباقي بينكم.' },
 ] as const;
 
 const FEATURES = [
-  { title: 'ستّ فئات مختلفة', body: 'اختاروا ما يناسب جلستكم من فئات متنوعة تناسب الجميع.' },
-  { title: '٣٦ سؤالاً في كل لعبة', body: 'ثلاثة مستويات: ١٠٠ و٣٠٠ و٥٠٠ نقطة حسب الصعوبة.' },
-  { title: 'ثلاث وسائل مساعدة', body: 'دبل، جاوب جوابين، ووقت إضافي — لكل فريق مرة واحدة.' },
+  { title: 'لعبتان في مكان واحد', body: 'سين جيم وحروف، ورصيدكم يشتغل على الاثنتين.' },
   { title: 'أسئلة لا تتكرّر', body: 'نتذكّر ما لعبتموه، فلا يعود السؤال نفسه في مباراة جديدة.' },
+  { title: 'جوالكم جزء من اللعبة', body: 'في حروف يمسح مقدّم الأسئلة رمزاً، فتظهر الأسئلة عنده وحده.' },
   { title: 'بلا ضغط وقت', body: 'الساعة تحسب ولا تحاسب — خذوا راحتكم في التفكير والنقاش.' },
-  { title: 'أعيدوا أي مباراة', body: 'كل مبارياتكم محفوظة، وتقدرون تعيدونها بنفس الفئات والأسئلة.' },
+  { title: 'بلا تحميل تطبيق', body: 'افتحوا الصفحة على أي شاشة وابدأوا — تلفاز أو لابتوب أو جوال.' },
+  { title: 'مبارياتكم محفوظة', body: 'كل مباراة تبقى في حسابكم، وتقدرون تعيدونها متى ما حبيتم.' },
 ] as const;
-
-/** A miniature of the real board, used as the hero artwork. */
-function BoardArt() {
-  const values = ['١٠٠', '١٠٠', '٣٠٠', '٣٠٠', '٥٠٠', '٥٠٠'];
-  return (
-    <div className="boardart" aria-hidden="true">
-      <div className="boardart__row boardart__row--head">
-        {['تاريخ', 'علوم', 'رياضة'].map((c) => (
-          <span className="boardart__head" key={c}>
-            {c}
-          </span>
-        ))}
-      </div>
-      {values.map((v, row) => (
-        <div className="boardart__row" key={row}>
-          {[0, 1, 2].map((col) => {
-            const used = (row + col) % 5 === 1;
-            return (
-              <span className={`boardart__cell${used ? ' is-used' : ''}`} key={col}>
-                {used ? '✓' : v}
-              </span>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function HubPage() {
   const navigate = useNavigate();
@@ -79,11 +55,12 @@ export function HubPage() {
         {/* ── Hero ── */}
         <section className="hero">
           <div className="hero__text">
-            <span className="hero__eyebrow">لعبة أسئلة جماعية</span>
+            <span className="hero__eyebrow">ألعاب جماعية</span>
             <h1 className="hero__title">{BRAND_TAGLINE}</h1>
             <p className="hero__sub">
-              فريقان يتنافسان على جهاز واحد. اختاروا فئاتكم، وزّعوا الأدوار، ودعوا الأسئلة
-              تحسم من يفوز. مناسبة للجمعات والدواوين وأي سهرة تحتاج شيئاً يجمع الجميع.
+              فريقان يتنافسان على شاشة واحدة. اختاروا لعبتكم، وزّعوا الأدوار، ودعوا
+              الأسئلة تحسم من يفوز. مناسبة للجمعات والدواوين وأي سهرة تحتاج شيئاً يجمع
+              الجميع.
             </p>
             <div className="hero__actions">
               <Button size="lg" onClick={() => navigate(startPath)}>
@@ -106,7 +83,45 @@ export function HubPage() {
             </div>
             <p className="hero__note">لا حاجة لتحميل تطبيق — افتحوا الصفحة وابدأوا.</p>
           </div>
-          <BoardArt />
+          <HeroArt />
+        </section>
+
+        {/* ── The games ── */}
+        <section className="section" aria-labelledby="games">
+          <h2 className="section__title" id="games">
+            الألعاب
+          </h2>
+          <p className="section__sub">
+            كل لعبة بقواعدها، ونفس الرصيد يفتحهما.
+          </p>
+          {/* Straight from the registry, so a third game is one entry there
+              and nothing at all on this page. */}
+          <div className="hubgames">
+            {LIVE_GAMES.map((g) => (
+              <article className={`hubgame hubgame--${g.id}`} key={g.id}>
+                <div className="hubgame__art">
+                  <GameArt gameId={g.id} />
+                </div>
+                <span className="hubgame__mark" aria-hidden="true">
+                  {g.markAr}
+                </span>
+                <h3 className="hubgame__name">{g.nameAr}</h3>
+                <p className="hubgame__desc">{g.descriptionAr}</p>
+                <ul className="hubgame__facts">
+                  {g.factsAr.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+                <Button
+                  variant="secondary"
+                  block
+                  onClick={() => navigate(session ? `${g.route}/setup` : '/signup')}
+                >
+                  العبوا {g.nameAr}
+                </Button>
+              </article>
+            ))}
+          </div>
         </section>
 
         {/* ── How it works ── */}

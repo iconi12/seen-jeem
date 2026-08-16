@@ -123,3 +123,65 @@ export async function importQuestions(
 
   return summary;
 }
+
+/* ── حروف ────────────────────────────────────────────────
+   A separate importer because a حروف row has no category and
+   no level: two columns go in, and the hexagon is the
+   database's own reading of the answer.                     */
+
+export interface HuroofImportOutcome {
+  row_index: number;
+  letter: string | null;
+  outcome: 'inserted' | 'updated' | 'unchanged' | 'error';
+  detail: string | null;
+}
+
+export interface HuroofImportSummary {
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  errors: HuroofImportOutcome[];
+}
+
+export async function importHuroofQuestions(
+  rows: ReadonlyArray<{ text_ar: string; answer_ar: string }>,
+): Promise<HuroofImportSummary> {
+  const summary: HuroofImportSummary = {
+    inserted: 0,
+    updated: 0,
+    unchanged: 0,
+    errors: [],
+  };
+
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH).map((r) => ({
+      text_ar: r.text_ar,
+      answer_ar: r.answer_ar,
+    }));
+    const result = await rpc<HuroofImportOutcome[]>('admin_import_huroof', {
+      p_rows: batch,
+    });
+
+    for (const row of result) {
+      if (row.outcome === 'inserted') summary.inserted++;
+      else if (row.outcome === 'updated') summary.updated++;
+      else if (row.outcome === 'unchanged') summary.unchanged++;
+      // Row numbers are reported against the whole file, not the batch —
+      // "row 7 failed" is useless when there were four batches of 200.
+      else summary.errors.push({ ...row, row_index: i + row.row_index });
+    }
+  }
+
+  return summary;
+}
+
+export interface HuroofLetterRow {
+  letter: string;
+  total: number;
+  active: number;
+  in_games: number;
+}
+
+export function huroofOverview(): Promise<HuroofLetterRow[]> {
+  return rpc<HuroofLetterRow[] | null>('admin_huroof_overview').then((r) => r ?? []);
+}

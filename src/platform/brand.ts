@@ -29,7 +29,7 @@ export const PACKAGES: readonly Package[] = [
     games: 1,
     price: 10,
     currency: CURRENCY,
-    perks: ['٦ فئات من اختياركم', '٣٦ سؤالاً', '٣ وسائل مساعدة لكل فريق'],
+    perks: ['تصلح لأي لعبة', 'سين جيم أو حروف', 'بلا اشتراك ولا تجديد'],
   },
   {
     id: 'double',
@@ -37,7 +37,7 @@ export const PACKAGES: readonly Package[] = [
     price: 15,
     currency: CURRENCY,
     badge: 'الأكثر طلباً',
-    perks: ['كل ما في الباقة الأولى', 'أسئلة جديدة في كل لعبة', 'وفّر ٥ ريالات'],
+    perks: ['كل ما في الباقة الأولى', 'أسئلة جديدة في كل مباراة', 'وفّر ٥ ريالات'],
   },
   {
     id: 'five',

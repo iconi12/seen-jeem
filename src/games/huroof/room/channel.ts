@@ -45,7 +45,13 @@ export interface RoomOptions {
   onMessage: (message: RoomMessage) => void;
 }
 
-/** Short, unambiguous room code — no 0/O or 1/I to mistype. */
+/**
+ * Short, unambiguous room code — no 0/O or 1/I to mistype.
+ *
+ * The database checks incoming codes and tokens against exactly this
+ * alphabet, so it is not only a readability choice; changing it here means
+ * changing the regexes in `huroof_start`.
+ */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function makeRoomCode(random: () => number = Math.random, length = 6): string {
@@ -57,16 +63,25 @@ export function makeRoomCode(random: () => number = Math.random, length = 6): st
 }
 
 /**
- * The host link is a capability: whoever opens it controls the game. It is
- * therefore much longer than the room code and never shown as text.
+ * The host link is a capability: whoever opens it is the only person in the
+ * room who can see an answer, because `huroof_host_cell` will not hand one
+ * over without it. That makes it a real secret, not just a control gate — so
+ * unlike the room code it is drawn from the platform's CSPRNG rather than
+ * Math.random, whose output a determined player could in principle predict
+ * from codes they have already seen.
  *
- * Note what it does *not* yet protect. The question bank currently ships
- * inside the JavaScript bundle, so a determined player can read answers from
- * the bundle no matter what this token says — the same caveat the schema has
- * carried since day one. The token becomes a real boundary once questions come
- * from the database and only the host's request can fetch them (spec §7).
- * Until then it gates control, not secrecy.
+ * 22 characters of a 32-symbol alphabet is 110 bits.
+ *
+ * Falls back to Math.random only where crypto is unavailable, which in
+ * practice means an old test runner rather than a browser.
  */
-export function makeHostToken(random: () => number = Math.random): string {
-  return makeRoomCode(random, 22);
+export function makeHostToken(random?: () => number): string {
+  if (!random && typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const bytes = new Uint8Array(22);
+    crypto.getRandomValues(bytes);
+    // Rejection-free and unbiased: 256 is a multiple of the 32-symbol
+    // alphabet, so a plain modulo is uniform here.
+    return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
+  }
+  return makeRoomCode(random ?? Math.random, 22);
 }

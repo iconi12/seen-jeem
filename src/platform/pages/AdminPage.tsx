@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { Button, Card, TextField, Toggle } from '../components';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { Button, Card, Stat, StatRow, TextField, Toggle } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { AccountNav } from '../components/AccountNav';
 import { Footer, TopBar } from '../components/Shell';
@@ -15,18 +15,105 @@ import {
   type AdminSection,
   type ImportSummary,
 } from '../lib/admin';
+import { LIVE_GAMES } from '../games/registry';
 import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
+import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
 import './AdminPage.css';
 
 type Panel = 'none' | 'class' | 'category';
 
+/**
+ * The admin screen, one tab per game.
+ *
+ * The two games have genuinely different content shapes — سين جيم nests
+ * questions under categories under sections, حروف has a single bank indexed
+ * by a derived letter — so they get their own tabs rather than being forced
+ * into one list. The tab lives in the URL, which means a reload keeps you
+ * where you were and a link can point at either one.
+ */
 export function AdminPage() {
   const { profile, loading } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const [notice, setNotice] = useState('');
 
+  const tab = params.get('tab') === 'huroof' ? 'huroof' : 'seen-jeem';
+
+  function selectTab(id: string) {
+    setNotice('');
+    setParams(id === 'seen-jeem' ? {} : { tab: id }, { replace: true });
+  }
+
+  if (loading) return <Spinner label="جارٍ التحقّق…" />;
+  // The RPCs enforce this too; this only avoids showing a page that would
+  // fail on every call.
+  if (!profile?.is_admin) return <Navigate to="/" replace />;
+
+  return (
+    <div className="admin">
+      <TopBar>
+        <AccountNav />
+      </TopBar>
+
+      <main className="admin__main">
+        <header className="admin__head">
+          <h1 className="admin__title">لوحة التحكّم</h1>
+          <p className="admin__sub">
+            بنك الأسئلة لكل لعبة — أضِف، ارفع من CSV، وشوف ما ينقص قبل ما يوقف اللاعبين.
+          </p>
+        </header>
+
+        {/* Straight from the registry, so a third game is one entry there. */}
+        <div className="admin__tabs" role="tablist" aria-label="الألعاب">
+          {LIVE_GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              role="tab"
+              id={`admintab-${g.id}`}
+              aria-selected={tab === g.id}
+              aria-controls={`adminpanel-${g.id}`}
+              className={`admin__tab${tab === g.id ? ' is-on' : ''}`}
+              onClick={() => selectTab(g.id)}
+            >
+              <span className="admin__tabmark" aria-hidden="true">
+                {g.markAr}
+              </span>
+              {g.nameAr}
+            </button>
+          ))}
+        </div>
+
+        {notice && (
+          <p className="admin__notice" role="status">
+            {notice}
+          </p>
+        )}
+
+        <div
+          role="tabpanel"
+          id={`adminpanel-${tab}`}
+          aria-labelledby={`admintab-${tab}`}
+          className="admin__panelwrap"
+        >
+          {tab === 'huroof' ? (
+            <AdminHuroofPanel onNotice={setNotice} />
+          ) : (
+            <SeenJeemAdmin onNotice={setNotice} />
+          )}
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+
+/* ── سين جيم ─────────────────────────────── */
+
+function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const [sections, setSections] = useState<AdminSection[] | null>(null);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>('none');
-  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -41,95 +128,113 @@ export function AdminPage() {
     void load();
   }, [load]);
 
-  if (loading) return <Spinner label="جارٍ التحقّق…" />;
-  // The RPCs enforce this too; this only avoids showing a page that would
-  // fail on every call.
-  if (!profile?.is_admin) return <Navigate to="/" replace />;
-
   async function togglePublished(section: AdminSection) {
     await setSectionPublished(section.id, !section.is_published);
     await load();
   }
 
+  // The binding number is the weakest category, not the total: a game needs
+  // six categories that can each fill all three levels, so one thin category
+  // is what actually stops a match from being dealt.
+  const totals = useMemo(() => {
+    const cats = (sections ?? []).flatMap((s) => s.categories);
+    return {
+      sections: (sections ?? []).length,
+      categories: cats.length,
+      questions: cats.reduce((n, c) => n + c.total, 0),
+      thin: cats.filter((c) => c.games === 0).length,
+    };
+  }, [sections]);
+
   return (
-    <div className="admin">
-      <TopBar>
-        <AccountNav />
-      </TopBar>
-
-      <main className="admin__main">
-        <header className="admin__head">
-          <div>
-            <h1 className="admin__title">لوحة التحكّم</h1>
-            <p className="admin__sub">أضف الأقسام والفئات، وارفع الأسئلة من ملف CSV.</p>
-          </div>
-          <div className="admin__actions">
-            <Button variant="secondary" onClick={() => setPanel(panel === 'class' ? 'none' : 'class')}>
-              قسم جديد
-            </Button>
-            <Button onClick={() => setPanel(panel === 'category' ? 'none' : 'category')}>
-              فئة جديدة
-            </Button>
-          </div>
-        </header>
-
-        {notice && (
-          <p className="admin__notice" role="status">
-            {notice}
-          </p>
-        )}
-
-        {panel === 'class' && (
-          <NewClassPanel
-            onDone={async (msg) => {
-              setPanel('none');
-              setNotice(msg);
-              await load();
-            }}
+    <>
+      {sections && (
+        <StatRow>
+          <Stat label="الأقسام" value={ar(totals.sections)} />
+          <Stat label="الفئات" value={ar(totals.categories)} />
+          <Stat label="الأسئلة" value={ar(totals.questions)} />
+          <Stat
+            label="فئات ناقصة"
+            value={ar(totals.thin)}
+            tone={totals.thin > 0 ? 'bad' : 'good'}
+            hint={
+              totals.thin > 0
+                ? 'لا تكفي لمباراة كاملة بعد'
+                : 'كل فئة تكفي مباراة على الأقل'
+            }
           />
-        )}
+        </StatRow>
+      )}
 
-        {panel === 'category' && (
-          <NewCategoryPanel
-            sections={sections ?? []}
-            onDone={async (msg) => {
-              setPanel('none');
-              setNotice(msg);
-              await load();
-            }}
-          />
-        )}
+      <div className="admin__bar">
+        <h2 className="admin__barTitle">الأقسام والفئات</h2>
+        <div className="admin__actions">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setPanel(panel === 'class' ? 'none' : 'class')}
+          >
+            {panel === 'class' ? 'إلغاء' : 'قسم جديد'}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setPanel(panel === 'category' ? 'none' : 'category')}
+          >
+            {panel === 'category' ? 'إلغاء' : 'فئة جديدة'}
+          </Button>
+        </div>
+      </div>
 
-        {error && <ErrorState message={error} onRetry={() => void load()} />}
-        {!error && !sections && <Spinner label="جارٍ تحميل المحتوى…" />}
+      {panel === 'class' && (
+        <NewClassPanel
+          onDone={async (msg) => {
+            setPanel('none');
+            onNotice(msg);
+            await load();
+          }}
+        />
+      )}
 
-        {sections?.length === 0 && (
-          <Card>
-            <p className="admin__empty">لا توجد أقسام بعد. ابدأ بإضافة قسم جديد.</p>
-          </Card>
-        )}
+      {panel === 'category' && (
+        <NewCategoryPanel
+          sections={sections ?? []}
+          onDone={async (msg) => {
+            setPanel('none');
+            onNotice(msg);
+            await load();
+          }}
+        />
+      )}
 
-        {sections?.map((section) => (
-          <Card key={section.id}>
-            <div className="admin__sectionhead">
-              <div>
-                <h2 className="admin__sectiontitle">{section.title_ar}</h2>
-                <p className="admin__sectionmeta">
-                  {ar(section.categories.length)} فئة
-                </p>
-              </div>
-              <Toggle
-                ariaLabel={`نشر ${section.title_ar}`}
-                on={section.is_published}
-                onLabel="منشور"
-                offLabel="غير منشور"
-                onChange={() => void togglePublished(section)}
-              />
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
+      {!error && !sections && <Spinner label="جارٍ تحميل المحتوى…" />}
+
+      {sections?.length === 0 && (
+        <Card>
+          <p className="admin__empty">لا توجد أقسام بعد. ابدأ بإضافة قسم جديد.</p>
+        </Card>
+      )}
+
+      {sections?.map((section) => (
+        <Card key={section.id}>
+          <div className="admin__sectionhead">
+            <div className="admin__sectionid">
+              <h3 className="admin__sectiontitle">{section.title_ar}</h3>
+              <span className="admin__chip">{ar(section.categories.length)} فئة</span>
             </div>
+            <Toggle
+              ariaLabel={`نشر ${section.title_ar}`}
+              on={section.is_published}
+              onLabel="منشور"
+              offLabel="غير منشور"
+              onChange={() => void togglePublished(section)}
+            />
+          </div>
 
-            {section.categories.length === 0 ? (
-              <p className="admin__empty">لا توجد فئات في هذا القسم.</p>
-            ) : (
+          {section.categories.length === 0 ? (
+            <p className="admin__empty">لا توجد فئات في هذا القسم.</p>
+          ) : (
+            <div className="admin__tablewrap">
               <table className="admin__table">
                 <thead>
                   <tr>
@@ -152,7 +257,9 @@ export function AdminPage() {
                       <td>{ar(cat.level_3)}</td>
                       <td>{ar(cat.total)}</td>
                       <td>
-                        <span className={`admin__games${cat.games === 0 ? ' is-zero' : ''}`}>
+                        <span
+                          className={`admin__games${cat.games === 0 ? ' is-zero' : ''}`}
+                        >
                           {ar(cat.games)}
                         </span>
                       </td>
@@ -160,18 +267,16 @@ export function AdminPage() {
                   ))}
                 </tbody>
               </table>
-            )}
-          </Card>
-        ))}
+            </div>
+          )}
+        </Card>
+      ))}
 
-        <p className="admin__foot">
-          «ألعاب» = عدد المباريات التي تكفيها الفئة قبل تكرار الأسئلة. كل مباراة تأخذ
-          سؤالين من كل قيمة، فالقيمة الأقل هي التي تحدّد العدد.
-        </p>
-      </main>
-
-      <Footer />
-    </div>
+      <p className="admin__foot">
+        «ألعاب» = عدد المباريات التي تكفيها الفئة قبل تكرار الأسئلة. كل مباراة تأخذ سؤالين
+        من كل قيمة، فالقيمة الأقل هي التي تحدّد العدد.
+      </p>
+    </>
   );
 }
 
@@ -198,8 +303,8 @@ function NewClassPanel({ onDone }: { onDone: (msg: string) => void | Promise<voi
   }
 
   return (
-    <Card>
-      <h2 className="admin__paneltitle">قسم جديد</h2>
+    <Card className="admin__panel">
+      <h3 className="admin__paneltitle">قسم جديد</h3>
       <div className="admin__form">
         <TextField
           label="اسم القسم"
@@ -294,8 +399,8 @@ function NewCategoryPanel({
   }
 
   return (
-    <Card>
-      <h2 className="admin__paneltitle">فئة جديدة</h2>
+    <Card className="admin__panel">
+      <h3 className="admin__paneltitle">فئة جديدة</h3>
       <div className="admin__form">
         <div className="admin__grid">
           <TextField
@@ -337,17 +442,25 @@ function NewCategoryPanel({
           <label className="plabel" htmlFor="admin-csv">
             ملف الأسئلة (CSV)
           </label>
-          <input
-            id="admin-csv"
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="admin__file"
-            onChange={(e) => void onFile(e.target.files?.[0])}
-          />
+          <div className="admin__filerow">
+            <input
+              id="admin-csv"
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="admin__fileinput"
+              onChange={(e) => void onFile(e.target.files?.[0])}
+            />
+            <label className="admin__filebtn" htmlFor="admin-csv">
+              اختر ملفاً
+            </label>
+            <span className={`admin__filename${fileName ? '' : ' is-empty'}`}>
+              {fileName || 'لم يُختر ملف بعد'}
+            </span>
+          </div>
           <p className="admin__hint">
-            الأعمدة المطلوبة: <code>question</code>، <code>answer</code>، <code>points</code>.
-            النقاط ١٠٠ أو ٣٠٠ أو ٥٠٠.
+            الأعمدة المطلوبة: <code>question</code>، <code>answer</code>،{' '}
+            <code>points</code>. النقاط ١٠٠ أو ٣٠٠ أو ٥٠٠.
           </p>
         </div>
 
@@ -408,7 +521,11 @@ function NewCategoryPanel({
         )}
 
         <Button disabled={!name.trim() || busy || blocked} onClick={() => void submit()}>
-          {busy ? 'جارٍ الحفظ…' : parsed?.rows.length ? 'أضف الفئة واستورد الأسئلة' : 'أضف الفئة'}
+          {busy
+            ? 'جارٍ الحفظ…'
+            : parsed?.rows.length
+              ? 'أضف الفئة واستورد الأسئلة'
+              : 'أضف الفئة'}
         </Button>
         {blocked && (
           <p className="admin__hint">

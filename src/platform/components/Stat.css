@@ -1,0 +1,71 @@
+/* ============================================================
+   KPI row — a few headline numbers, no plot.
+   ============================================================ */
+
+.astats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.astat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+}
+
+.astat__label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.astat__value {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--brand);
+  /* Proportional figures on purpose: tabular-nums gives every digit the width
+     of a zero, which makes a standalone number at this size read loose. The
+     table columns further down use tabular-nums, where alignment is the point. */
+}
+
+.astat__hint {
+  font-size: 13px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+
+/* Status, not decoration — and the words always say it too. */
+.astat--good {
+  border-color: rgba(31, 169, 122, 0.4);
+  background: rgba(31, 169, 122, 0.06);
+}
+.astat--good .astat__value {
+  color: var(--ok);
+}
+
+.astat--bad {
+  border-color: rgba(214, 69, 80, 0.4);
+  background: rgba(214, 69, 80, 0.06);
+}
+.astat--bad .astat__value {
+  color: var(--danger);
+}
+
+@media (max-width: 767px) {
+  .astats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .astat {
+    padding: 13px 14px;
+  }
+  .astat__value {
+    font-size: 24px;
+  }
+}

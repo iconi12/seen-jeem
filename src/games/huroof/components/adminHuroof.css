@@ -1,0 +1,202 @@
+/* ============================================================
+   The 25-letter coverage grid.
+
+   A heatmap, so the colour job is magnitude: ONE hue, four steps,
+   light → dark. Not a rainbow, and not red-vs-green — those spend
+   the identity channel on something a number already says.
+
+   The ramp is the product's own brand blue. It was checked with the
+   validator rather than eyeballed: lightness is monotone, every
+   adjacent step clears the ΔL floor, and the hue spread is 2°. The
+   one check it does not pass is light-end-vs-surface — no light tint
+   can reach 2:1 against white — so the obligation that comes with
+   that is discharged here: every cell carries its count in ink at
+   ≥4.8:1 and a 1px border, so the palest cell is still findable and
+   still readable without seeing the colour at all.
+   ============================================================ */
+
+/* Grid on one side, the reading of it on the other — the grid is only
+   460px wide and would otherwise leave a dead column across the card. */
+.hfa-cover {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.hfa-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.hfa-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink-muted);
+  max-width: 42ch;
+}
+
+.hfa-grid {
+  display: grid;
+  /* Five columns, not auto-fill. 25 letters in an auto grid wraps to 11+11+3,
+     which reads as an accident; five rows of five is the shape of the board
+     these letters actually sit on. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: min(460px, 100%);
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hfa-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 12px 6px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--brand-border);
+  /* Ink on every step: the darkest is 4.83:1, so the count never depends
+     on the cell being light. */
+  color: var(--ink);
+  transition: transform var(--t-fast);
+}
+.hfa-cell:hover {
+  transform: translateY(-2px);
+}
+
+/* The ramp — brand hue, more questions is darker. */
+.hfa-cell--1 {
+  background: #e3e9fb;
+}
+.hfa-cell--2 {
+  background: #c2cff7;
+}
+.hfa-cell--3 {
+  background: #9db0ee;
+}
+.hfa-cell--4 {
+  background: #6d83e8;
+}
+
+/* Empty is a status, not the bottom of the ramp: it means the board cannot
+   be built at all, which is a different kind of fact from "few questions". */
+.hfa-cell--0 {
+  background: rgba(214, 69, 80, 0.1);
+  border-color: var(--danger);
+  color: #8f2b34;
+}
+
+.hfa-cell__letter {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.hfa-cell__count {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+  /* Tabular here, unlike the big stat values: these sit in a grid of
+     numbers that should line up column to column. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* The symbol, so an empty letter is never signalled by colour alone. */
+.hfa-cell__flag {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 6px;
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.hfa-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Legend ──────────────────────────────── */
+.hfa-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.hfa-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hfa-key {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--brand-border);
+}
+.hfa-key--0 {
+  background: rgba(214, 69, 80, 0.1);
+  border-color: var(--danger);
+}
+.hfa-key--1 {
+  background: #e3e9fb;
+}
+.hfa-key--2 {
+  background: #c2cff7;
+}
+.hfa-key--3 {
+  background: #9db0ee;
+}
+.hfa-key--4 {
+  background: #6d83e8;
+}
+
+@media (max-width: 900px) {
+  .hfa-cover {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  /* The reading comes first when it is stacked, not after the picture. */
+  .hfa-aside {
+    order: -1;
+  }
+  .hfa-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hfa-grid {
+    gap: 6px;
+  }
+  .hfa-cell {
+    padding: 9px 4px 8px;
+  }
+  .hfa-cell__letter {
+    font-size: 19px;
+  }
+}
