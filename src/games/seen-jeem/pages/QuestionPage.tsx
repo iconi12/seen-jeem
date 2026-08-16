@@ -41,15 +41,11 @@ export function QuestionPage() {
         <div className="sj-question__pill">
           <Pill solid glow={state.doubleActive}>
             <bdi>{cell.categoryName}</bdi>
-            <span className="ppill__sep" aria-hidden="true">
-              ·
-            </span>
+            <span className="ppill__sep" aria-hidden="true" />
             <bdi>{ar(value)}</bdi>
             {state.doubleActive && (
               <>
-                <span className="ppill__sep" aria-hidden="true">
-                  ·
-                </span>
+                <span className="ppill__sep" aria-hidden="true" />
                 <bdi>
                   دبل <span dir="ltr">×٢</span>
                 </bdi>

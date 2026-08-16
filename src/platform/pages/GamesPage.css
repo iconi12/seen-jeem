@@ -1,0 +1,128 @@
+.games {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.games__main {
+  flex: 1;
+  width: min(1000px, 100%);
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+}
+
+.games__title {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 800;
+  color: var(--brand);
+  text-align: center;
+}
+
+.games__sub {
+  margin: 10px auto 40px;
+  max-width: 560px;
+  font-size: 18px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.games__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+/* ── Card ────────────────────────────────── */
+.gcard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 30px 28px;
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.gcard__mark {
+  width: 62px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 32px;
+  font-weight: 800;
+  flex: none;
+}
+
+/* حروف carries its own colour so the two games are told apart at a glance. */
+.gcard--huroof .gcard__mark {
+  background: linear-gradient(135deg, #1fa97a 0%, #1fa97a 50%, #e8833a 50%, #e8833a 100%);
+}
+
+.gcard__name {
+  margin: 6px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.gcard__desc {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+.gcard__facts {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.gcard__facts li {
+  position: relative;
+  padding-inline-start: 22px;
+  font-size: 16px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.gcard__facts li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.55em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--btn);
+}
+
+.gcard__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 767px) {
+  .games__main {
+    padding: 36px 18px 52px;
+  }
+  .games__title {
+    font-size: 30px;
+  }
+  .games__grid {
+    grid-template-columns: 1fr;
+  }
+}

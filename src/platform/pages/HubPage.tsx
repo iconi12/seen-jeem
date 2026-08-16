@@ -58,9 +58,10 @@ export function HubPage() {
   const resumable = hasSavedGame();
   const game = LIVE_GAMES[0];
 
-  // Playing requires an account, so an unauthenticated visitor goes to
-  // sign up rather than being bounced off the guard a click later.
-  const startPath = session ? `${game?.route ?? '/seen-jeem'}/setup` : '/signup';
+  // Play now opens the picker rather than one game. Playing requires an
+  // account, so an unauthenticated visitor goes to sign up rather than being
+  // bounced off the guard a click later.
+  const startPath = session ? '/games' : '/signup';
 
   return (
     <div className="hub">

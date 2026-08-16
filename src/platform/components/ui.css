@@ -143,8 +143,15 @@
   padding: 11px 26px;
   font-size: 20px;
 }
+/* A drawn rule, not a character. The middle dot · is the same glyph as the
+   Arabic-Indic zero ٠, so beside a number it reads as an extra digit —
+   "تاريخ · ٣٠٠" becomes ٣٠٠٠. */
 .ppill__sep {
-  opacity: 0.45;
+  width: 1px;
+  height: 15px;
+  background: currentColor;
+  opacity: 0.4;
+  flex: none;
 }
 .ppill--glow {
   box-shadow:

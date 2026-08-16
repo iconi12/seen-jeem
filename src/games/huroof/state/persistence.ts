@@ -1,0 +1,68 @@
+import { clear, load, save } from '@platform/lib/storage';
+import { BOARD_SIZE, type HuroofState } from '../types';
+
+const GAME_ID = 'huroof';
+const KEY = 'state';
+const VERSION = 1;
+
+interface Envelope {
+  version: number;
+  state: HuroofState;
+}
+
+/** Shape check, so a stale or hand-edited save cannot crash the board. */
+function isValid(state: unknown): state is HuroofState {
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<HuroofState>;
+  return (
+    Array.isArray(s.cells) &&
+    s.cells.length === BOARD_SIZE * BOARD_SIZE &&
+    typeof s.phase === 'string' &&
+    (s.turn === 'A' || s.turn === 'B') &&
+    !!s.names
+  );
+}
+
+export function saveGame(state: HuroofState): void {
+  if (state.cells.length !== BOARD_SIZE * BOARD_SIZE) return;
+  save<Envelope>(GAME_ID, KEY, { version: VERSION, state });
+}
+
+export function loadGame(): HuroofState | null {
+  const envelope = load<Envelope>(GAME_ID, KEY);
+  if (!envelope || envelope.version !== VERSION) return null;
+  return isValid(envelope.state) ? envelope.state : null;
+}
+
+export function clearGame(): void {
+  clear(GAME_ID, KEY);
+}
+
+/* ── Room ids ────────────────────────────────────────────
+   Kept beside the game so a refresh of the main screen keeps
+   the same room, and the QR codes people already scanned
+   carry on working.                                        */
+
+const ROOM_KEY = 'room';
+
+export interface StoredRoom {
+  code: string;
+  hostToken: string;
+}
+
+export function saveRoom(room: StoredRoom): void {
+  save<StoredRoom>(GAME_ID, ROOM_KEY, room);
+}
+
+export function loadRoom(): StoredRoom | null {
+  const room = load<StoredRoom>(GAME_ID, ROOM_KEY);
+  if (!room || typeof room.code !== 'string' || typeof room.hostToken !== 'string') {
+    return null;
+  }
+  return room;
+}
+
+export function hasSavedGame(): boolean {
+  const state = loadGame();
+  return !!state && !state.winner;
+}

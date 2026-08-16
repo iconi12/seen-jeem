@@ -46,9 +46,7 @@ export function RevealPage() {
         <div className="sj-reveal__head">
           <Pill>
             <bdi>{cell.categoryName}</bdi>
-            <span className="ppill__sep" aria-hidden="true">
-              ·
-            </span>
+            <span className="ppill__sep" aria-hidden="true" />
             <bdi>{ar(value)}</bdi>
           </Pill>
           {isReview && <span className="sj-review">مراجعة — بدون نقاط</span>}

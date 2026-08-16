@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@platform/components';
+import { Logo } from '@platform/components/Shell';
+import { ar } from '@platform/lib/arabic';
+import { HexBoard } from '../components/HexBoard';
+import { QrPanel } from '../components/QrPanel';
+import { useGame } from '../state/GameContext';
+import { useRoomHost } from '../room/useRoom';
+import type { RoomMessage } from '../room/channel';
+import { withTransport } from '../room/transport';
+import { BOARD_SIZE } from '../types';
+import '../components/game.css';
+
+/**
+ * The main screen — the one everybody can see.
+ *
+ * It shows the board and nothing else that matters: no question, no answer,
+ * no list of candidates. Tapping a hexagon only highlights it; the questions
+ * live on the host's phone. That separation is the whole reason the game works
+ * in a living room, so it is worth stating plainly here.
+ */
+export function BoardPage() {
+  const { state, dispatch, room } = useGame();
+  const navigate = useNavigate();
+  const [buzzedName, setBuzzedName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!state.cells.length) navigate('/huroof/setup', { replace: true });
+    else if (state.phase === 'done') navigate('/huroof/result');
+  }, [state.cells.length, state.phase, navigate]);
+
+  // A fresh hexagon starts a fresh race.
+  useEffect(() => {
+    setBuzzedName(null);
+  }, [state.active]);
+
+  const onCommand = useCallback(
+    (m: RoomMessage) => {
+      switch (m.kind) {
+        case 'award':
+          if (m.token !== room?.hostToken) return;
+          dispatch({ type: 'award', team: m.team });
+          return;
+        case 'clearBuzz':
+          if (m.token !== room?.hostToken) return;
+          setBuzzedName(null);
+          return;
+        case 'buzz':
+          // First one in wins. Only the winner is ever shown — a ranked list
+          // invites arguing about places that never mattered.
+          setBuzzedName((current) => current ?? m.name);
+          return;
+        default:
+      }
+    },
+    [dispatch, room?.hostToken],
+  );
+
+  const snapshot = useMemo(() => ({ state, buzzedName }), [state, buzzedName]);
+  useRoomHost(room?.code ?? null, snapshot, onCommand);
+
+  if (!state.cells.length) return null;
+
+  const remaining = BOARD_SIZE * BOARD_SIZE - state.claimed;
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+
+  return (
+    <div className="hf">
+      <header className="hf__bar">
+        <Logo to="/" />
+        <span className="hf__spacer" />
+        <span className="hf-q__hint">بقي {ar(remaining)} سداسية</span>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/games')}>
+          خروج
+        </Button>
+      </header>
+
+      <main className="hf__main">
+        {buzzedName && (
+          <div className="hf-buzz">
+            <span className="hf-buzz__label">أسرع جرس</span>
+            <span className="hf-buzz__name">{buzzedName}</span>
+          </div>
+        )}
+
+        <HexBoard
+          cells={state.cells}
+          active={state.active}
+          onPick={(index) => dispatch({ type: 'pick', index })}
+        />
+
+        {/* Latecomers can still join, so the player code stays up all game. */}
+        {room && state.claimed === 0 && (
+          <QrPanel
+            tone="player"
+            title="للانضمام"
+            note="امسحوا الرمز ليصير الجرس في أيديكم."
+            value={withTransport(`${origin}/huroof/join/${room.code}`)}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

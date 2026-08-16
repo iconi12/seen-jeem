@@ -1,0 +1,460 @@
+/* ============================================================
+   حروف — board, question and result.
+   Only the two team colours are new; everything else reuses
+   the platform tokens.
+   ============================================================ */
+
+:root {
+  --hf-a: #1fa97a; /* الأخضر */
+  --hf-a-soft: #e4f6ef;
+  --hf-b: #e8833a; /* البرتقالي */
+  --hf-b-soft: #fdefe3;
+}
+
+.hf {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.hf__bar {
+  height: 72px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--brand-border);
+}
+.hf__spacer {
+  flex: 1;
+}
+
+.hf__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 20px 40px;
+}
+
+/* ── Board ───────────────────────────────── */
+.hf-board {
+  width: min(620px, 100%);
+  height: auto;
+  display: block;
+}
+
+.hf-hex polygon {
+  fill: var(--surface);
+  stroke: var(--brand-border);
+  stroke-width: 3;
+  transition:
+    fill var(--t-fast),
+    stroke var(--t-fast);
+}
+.hf-hex text {
+  font-size: 36px;
+  font-weight: 800;
+  fill: var(--brand);
+  pointer-events: none;
+  user-select: none;
+}
+
+.hf-hex--open {
+  cursor: pointer;
+}
+.hf-hex--open:hover polygon {
+  fill: var(--brand-tint);
+  stroke: var(--btn);
+}
+.hf-hex--open:focus-visible polygon {
+  stroke: var(--btn);
+  stroke-width: 5;
+}
+.hf-hex--open:focus {
+  outline: none;
+}
+
+.hf-hex--a polygon {
+  fill: var(--hf-a);
+  stroke: var(--hf-a);
+}
+.hf-hex--b polygon {
+  fill: var(--hf-b);
+  stroke: var(--hf-b);
+}
+.hf-hex--a text,
+.hf-hex--b text {
+  fill: #fff;
+}
+
+.hf-hex--active polygon {
+  stroke: var(--btn);
+  stroke-width: 6;
+}
+
+/* ── Painted edges: the board says which way each team runs ── */
+.hf-edge--a rect {
+  fill: var(--hf-a);
+}
+.hf-edge--b rect {
+  fill: var(--hf-b);
+}
+
+/* ── QR panels ───────────────────────────── */
+.hf-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 20px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.hf-qr--host {
+  border-color: var(--brand);
+  border-width: 2px;
+  padding: 21px 19px;
+}
+.hf-qr__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--brand);
+}
+.hf-qr__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.hf-qr__box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hf-qr__note {
+  margin: 0;
+  max-width: 230px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.hf-qrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+}
+
+/* ── Buzz winner, shown large on the main screen ── */
+.hf-buzz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hf-buzz__label {
+  font-size: 16px;
+  color: var(--ink-muted);
+}
+.hf-buzz__name {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--brand);
+  line-height: 1.2;
+}
+
+/* ── Host phone ──────────────────────────── */
+.hf-host {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 18px 34px;
+  background: var(--surface);
+}
+.hf-host__idle {
+  margin: auto;
+  max-width: 320px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+.hf-host__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hf-host__letter {
+  width: 62px;
+  height: 62px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+}
+.hf-host__turn {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.hf-host__q {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.hf-host__a {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--brand);
+}
+.hf-host__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hf-host__pick {
+  width: 100%;
+  text-align: start;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.hf-host__pick[aria-pressed='true'] {
+  border-color: var(--btn);
+  color: var(--ink);
+  font-weight: 700;
+}
+.hf-host__spacer {
+  flex: 1;
+}
+
+/* ── Player phone ────────────────────────── */
+.hf-player {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 20px;
+  background: var(--surface);
+  text-align: center;
+}
+.hf-buzzer {
+  width: min(280px, 74vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  font-family: inherit;
+  font-size: 34px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(63, 81, 181, 0.35);
+  transition: transform 0.08s ease-out, background var(--t-fast);
+}
+.hf-buzzer:active {
+  transform: scale(0.97);
+}
+.hf-buzzer:disabled {
+  background: var(--grey-used);
+  color: var(--ink-faint);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* ── Question screen ─────────────────────── */
+.hf-q {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+}
+
+.hf-q__letter {
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 52px;
+  font-weight: 800;
+  flex: none;
+}
+
+.hf-q__hint {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink-faint);
+}
+
+.hf-q__text {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.hf-q__answer {
+  margin: 0;
+  padding: 18px 34px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.hf-q__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.hf-award {
+  border: none;
+  border-radius: var(--r-md);
+  padding: 15px 34px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  transition: filter var(--t-fast);
+  font-family: inherit;
+}
+.hf-award:hover {
+  filter: brightness(1.07);
+}
+.hf-award:active {
+  transform: translateY(1px);
+}
+.hf-award--a {
+  background: var(--hf-a);
+}
+.hf-award--b {
+  background: var(--hf-b);
+}
+
+/* ── Result ──────────────────────────────── */
+.hf-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.hf-result__eyebrow {
+  margin: 0;
+  font-size: 18px;
+  color: var(--ink-muted);
+}
+.hf-result__winner {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 800;
+}
+.hf-result__winner--a {
+  color: var(--hf-a);
+}
+.hf-result__winner--b {
+  color: var(--hf-b);
+}
+
+/* ── Setup ───────────────────────────────── */
+.hf-setup {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hf-setup__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--brand);
+  text-align: center;
+}
+.hf-setup__sub {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.hf-setup__teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.hf-setup__error {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  background: #fdecee;
+  color: #8f2b34;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+@media (max-width: 767px) {
+  .hf__bar {
+    height: 60px;
+    padding-inline: 18px;
+    gap: 12px;
+  }
+  .hf-hex text {
+    font-size: 40px;
+  }
+  .hf-q__text {
+    font-size: 24px;
+  }
+  .hf-q__answer {
+    font-size: 24px;
+  }
+  .hf-setup__teams {
+    grid-template-columns: 1fr;
+  }
+}

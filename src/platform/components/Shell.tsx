@@ -43,7 +43,9 @@ export function Footer() {
   return (
     <footer className="pfooter">
       <span>
-        {BRAND_NAME} · {ar(new Date().getFullYear())}
+        {/* Not a · — next to Arabic-Indic digits it reads as ٠, turning
+            ٢٠٢٦ into ٢٠٢٦٠. See ppill__sep in ui.css. */}
+        {BRAND_NAME} — {ar(new Date().getFullYear())}
       </span>
       <span className="pfooter__spacer" />
       <span>الشروط</span>
