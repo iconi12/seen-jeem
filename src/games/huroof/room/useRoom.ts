@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { openRoomChannel } from './supabaseChannel';
-import type { RoomChannel, RoomMessage, RoomSnapshot } from './channel';
+import type { RoomChannel, RoomMessage, RoomSnapshot, RoomStatus } from './channel';
 
 /**
  * The main screen's side of the room: publish every change, answer `hello`,
@@ -12,6 +12,7 @@ export function useRoomHost(
   onCommand: (message: RoomMessage) => void,
 ) {
   const channelRef = useRef<RoomChannel | null>(null);
+  const [status, setStatus] = useState<RoomStatus>('connecting');
 
   // The callback and the snapshot change on nearly every render; holding them
   // in refs keeps the channel from being torn down and rebuilt each time.
@@ -24,6 +25,7 @@ export function useRoomHost(
     if (!roomCode) return;
     const channel = openRoomChannel({
       roomCode,
+      onStatus: setStatus,
       onMessage: (m) => {
         if (m.kind === 'hello') {
           channel.send({ kind: 'state', snapshot: snapshotRef.current });
@@ -43,6 +45,8 @@ export function useRoomHost(
   useEffect(() => {
     channelRef.current?.send({ kind: 'state', snapshot });
   }, [snapshot]);
+
+  return status;
 }
 
 /**
@@ -51,12 +55,14 @@ export function useRoomHost(
  */
 export function useRoomGuest(roomCode: string | null) {
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
+  const [status, setStatus] = useState<RoomStatus>('connecting');
   const channelRef = useRef<RoomChannel | null>(null);
 
   useEffect(() => {
     if (!roomCode) return;
     const channel = openRoomChannel({
       roomCode,
+      onStatus: setStatus,
       onMessage: (m) => {
         if (m.kind === 'state') setSnapshot(m.snapshot);
       },
@@ -82,5 +88,5 @@ export function useRoomGuest(roomCode: string | null) {
     [],
   );
 
-  return { snapshot, send };
+  return { snapshot, send, status };
 }

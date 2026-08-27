@@ -19,14 +19,23 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['ا','ب','ت','ج','ح','خ','د','ر','ز','س','ش','ص','ض','ط',
-               'ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
+  select array['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض',
+               'ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
 $$;
 
 comment on function public.huroof_letters is
-  $$The 25 hexagons. ث ذ ظ are real letters but are left off the board:
-    they are the rarest word-initially and the hardest to write answers
-    for. Change this array and the board changes with it.$$;
+  $$The whole alphabet — 28 letters, none excluded. The board is 5×5, so a
+    game shows 25 of them and picks which 25 at random; see huroof_start.
+    An earlier version dropped ث ذ ظ to make the counts line up, which
+    quietly made "ثعلب" an answer nobody could ever store.$$;
+
+-- The board's own size, named once. huroof_start deals this many letters
+-- and huroof_host_cell refuses a hexagon beyond it.
+create or replace function public.huroof_hex_count()
+returns integer
+language sql
+immutable
+as $$ select 25; $$;
 
 create or replace function public.huroof_letter(answer text)
 returns text
@@ -72,7 +81,7 @@ begin
     return ch;
   end if;
 
-  -- ث ذ ظ, latin, digits, punctuation: not playable.
+  -- Latin, digits, punctuation: not an Arabic letter, so not playable.
   return null;
 end;
 $$;
@@ -106,8 +115,8 @@ alter table public.questions
     case game
       when 'seen-jeem' then category_id is not null and level is not null
       when 'huroof'    then category_id is null and level is null
-                        -- a NULL letter means the answer starts with ث, ذ, ظ
-                        -- or is not Arabic at all: unusable on this board.
+                        -- a NULL letter means the answer does not begin with
+                        -- an Arabic letter at all: unusable on any board.
                         and answer_letter is not null
     end
   );

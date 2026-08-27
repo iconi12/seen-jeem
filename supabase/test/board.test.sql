@@ -93,8 +93,19 @@ select test_assert(
 
 -- The gate that actually matters at launch: a paid plan that is not
 -- active must be refused even though the row exists.
+--
+-- Free play is switched OFF for this, and that is not a workaround — it is
+-- what the assertion means. Free play is now an explicit switch rather
+-- than a `plan = 'free'` branch, and while it is on EVERY account plays by
+-- definition. The paid gate is what is being tested here, so the paid gate
+-- is what gets turned on.
 do $$
 begin
+  perform set_config('test.user_id', '11111111-1111-1111-1111-111111111111', false);
+  update public.profiles set is_admin = true
+   where id = '11111111-1111-1111-1111-111111111111';
+  perform public.admin_set_free_play(false);
+
   update public.entitlements
      set plan = 'monthly', status = 'inactive', current_period_end = null
    where user_id = '11111111-1111-1111-1111-111111111111';
@@ -144,6 +155,17 @@ update public.entitlements
 select test_assert(
   public.can_play('22222222-2222-2222-2222-222222222222'),
   'active subscription can play');
+
+-- Free play back on. Everything after this point expects the shareable
+-- default, and a switch left off would fail the rest by surprise.
+select public.admin_set_free_play(true);
+
+-- And the admin flag back off. It was granted only to reach
+-- admin_set_free_play; leaving it on made authoring.test's "a new account
+-- is not an admin" fail two files later, which is a horrible way to find
+-- out that a test leaked state.
+update public.profiles set is_admin = false
+ where id = '11111111-1111-1111-1111-111111111111';
 
 \echo ''
 \echo '── input validation ────────────────────────────────────'

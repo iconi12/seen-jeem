@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHuroofCsv } from './questionCsv';
-import { BOARD_LETTERS } from './letters';
+import { HEX_COUNT, PLAYABLE_LETTERS } from './letters';
 
 const header = 'question,answer\n';
 
@@ -26,14 +26,13 @@ describe('parseHuroofCsv', () => {
     expect(r.rows).toEqual([]);
   });
 
-  it('names the row and the answer when an answer has no hexagon', () => {
-    const r = parseHuroofCsv(`${header}حيوان,ثعلب\nعاصمة فرنسا,Paris\n`);
+  it('names the row and the answer when an answer is not Arabic at all', () => {
+    const r = parseHuroofCsv(`${header}عاصمة فرنسا,Paris\nرقم,12\n`);
     expect(r.rows).toEqual([]);
     expect(r.issues).toHaveLength(2);
     expect(r.issues[0]).toMatchObject({ line: 2 });
-    expect(r.issues[0]!.message).toContain('ثعلب');
-    expect(r.issues[0]!.message).toContain('ث');
-    expect(r.issues[1]!.message).toContain('لا تبدأ بحرف عربي');
+    expect(r.issues[0]!.message).toContain('Paris');
+    expect(r.issues[0]!.message).toContain('لا تبدأ بحرف عربي');
   });
 
   it('catches a duplicate question, which the database would silently absorb', () => {
@@ -53,20 +52,31 @@ describe('parseHuroofCsv', () => {
     expect(r.issues.map((i) => i.message)).toEqual(['الإجابة فارغة', 'السؤال فارغ']);
   });
 
-  it('lists the letters the file still leaves empty', () => {
-    // The important number in this whole screen. A file covering 24 letters
-    // builds no board at all, so "missing: ض" has to be impossible to miss.
+  it('reports how far short of a board the file falls', () => {
+    // The important number on this screen. The board needs 25 letters covered
+    // out of 28, so "covers 1" has to be impossible to misread as nearly done.
     const r = parseHuroofCsv(`${header}سؤال,مصر\n`);
-    expect(r.missing).toHaveLength(24);
+    expect(r.covered).toBe(1);
+    expect(r.enough).toBe(false);
+    expect(r.missing).toHaveLength(PLAYABLE_LETTERS.length - 1);
     expect(r.missing).not.toContain('م');
     expect(r.counts['م']).toBe(1);
   });
 
-  it('is happy when every letter is covered', () => {
-    const body = BOARD_LETTERS.map((l, i) => `سؤال رقم ${i},${l}كلمة`).join('\n');
+  it('is enough at 25 letters even with three still empty', () => {
+    const body = PLAYABLE_LETTERS.slice(0, HEX_COUNT)
+      .map((l, i) => `سؤال رقم ${i},${l}كلمة`)
+      .join('\n');
     const r = parseHuroofCsv(`${header}${body}\n`);
-    expect(r.missing).toEqual([]);
-    expect(r.rows).toHaveLength(25);
+    expect(r.covered).toBe(HEX_COUNT);
+    expect(r.enough).toBe(true);
+    expect(r.missing).toHaveLength(PLAYABLE_LETTERS.length - HEX_COUNT);
+  });
+
+  it('accepts a ث ذ ظ answer like any other', () => {
+    const r = parseHuroofCsv(`${header}س,ثعلب\nس٢,ذهب\nس٣,ظل\n`);
+    expect(r.issues).toEqual([]);
+    expect(r.rows.map((x) => x.letter)).toEqual(['ث', 'ذ', 'ظ']);
   });
 
   it('counts under the derived letter, not the answer letter as typed', () => {

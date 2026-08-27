@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { QuestionImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -7,6 +8,7 @@ import { useGame } from '../state/GameContext';
 import { currentCell } from '../state/gameReducer';
 import type { TeamIndex } from '../types';
 import '../components/game.css';
+import { ROUTE } from '../route';
 
 export function RevealPage() {
   const { state, dispatch } = useGame();
@@ -27,9 +29,9 @@ export function RevealPage() {
   }, [cell, isReview, state.gameId]);
 
   useEffect(() => {
-    if (!cell) navigate('/seen-jeem/play', { replace: true });
-    else if (state.phase === 'finished') navigate('/seen-jeem/result', { replace: true });
-    else if (state.phase === 'board') navigate('/seen-jeem/play', { replace: true });
+    if (!cell) navigate(`${ROUTE}/play`, { replace: true });
+    else if (state.phase === 'finished') navigate(`${ROUTE}/result`, { replace: true });
+    else if (state.phase === 'board') navigate(`${ROUTE}/play`, { replace: true });
   }, [cell, state.phase, navigate]);
 
   if (!cell) return null;
@@ -51,6 +53,10 @@ export function RevealPage() {
           </Pill>
           {isReview && <span className="sj-review">مراجعة — بدون نقاط</span>}
           <p className="sj-reveal__q">{cell.text}</p>
+          {/* The question's own picture stays up while the answer is read —
+              without it "من هذا؟" becomes unanswerable the moment the
+              screen changes. */}
+          <QuestionImage src={cell.imageUrl} kind="question" />
         </div>
 
         <div className="sj-reveal__mid">
@@ -59,6 +65,7 @@ export function RevealPage() {
             <div className="sj-answer__body">
               <p className="sj-answer__label">الإجابة الصحيحة</p>
               <p className="sj-answer__text">{cell.answer}</p>
+              <QuestionImage src={cell.answerImageUrl} kind="answer" />
             </div>
           </div>
         </div>

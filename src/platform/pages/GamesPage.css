@@ -48,24 +48,7 @@
   box-shadow: var(--shadow-card);
 }
 
-.gcard__mark {
-  width: 62px;
-  height: 62px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 18px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 32px;
-  font-weight: 800;
-  flex: none;
-}
 
-/* حروف carries its own colour so the two games are told apart at a glance. */
-.gcard--huroof .gcard__mark {
-  background: linear-gradient(135deg, #1fa97a 0%, #1fa97a 50%, #e8833a 50%, #e8833a 100%);
-}
 
 .gcard__name {
   margin: 6px 0 0;

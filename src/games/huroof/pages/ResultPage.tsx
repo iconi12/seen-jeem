@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { retryFinish } from '../lib/finishRetry';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
@@ -23,11 +24,23 @@ export function ResultPage() {
   // ref survives the re-render, and a refresh of a finished game re-runs it
   // harmlessly because huroof_finish is idempotent.
   useEffect(() => {
-    if (!state.winner || !room?.gameId || closed.current) return;
+    const winner = state.winner;
+    const gameId = room?.gameId;
+    // Read out of state before the async work starts, so the retry below
+    // cannot narrow to null between attempts.
+    if (!winner || !gameId || closed.current) return;
     closed.current = true;
-    // The match is over and the board on screen is the record of it. A
-    // failure here is worth nothing to the people in the room.
-    void finishGame(room.gameId, state.names[state.winner]).catch(() => {});
+    const winnerName = state.names[winner];
+    // Nothing here is allowed to interrupt the room — the match is over and
+    // the board on screen is the record of it. But swallowing the failure
+    // outright is not free either: huroof_finish is what EXPIRES THE ROOM,
+    // so a lost call leaves a photographed QR code working indefinitely,
+    // and leaves the match counted as still in progress on the dashboard.
+    void retryFinish(() => finishGame(gameId, winnerName)).then((r) => {
+      // Left open rather than marked done, so reopening this screen tries
+      // again instead of trusting a call that never succeeded.
+      if (!r.ok) closed.current = false;
+    });
   }, [state.winner, state.names, room?.gameId]);
 
   if (!state.winner) return null;
@@ -51,10 +64,10 @@ export function ResultPage() {
             {state.winner === 'A' ? 'من الأعلى إلى الأسفل' : 'من اليمين إلى اليسار'}
           </p>
           {/* On its own line, and with no dot separator: the middle dot · is
-              the same glyph as the Arabic-Indic zero ٠, so "٦ · سداسية" would
+              the same glyph as the Arabic-Indic zero ٠, so "٦ · خلية" would
               read as ٦٠. <bdi> keeps the number its own run either way. */}
           <p className="hf-q__hint">
-            <bdi>{ar(state.claimed)}</bdi> سداسية مأخوذة
+            <bdi>{ar(state.claimed)}</bdi> خلية مأخوذة
           </p>
 
           <HexBoard cells={state.cells} interactive={false} />

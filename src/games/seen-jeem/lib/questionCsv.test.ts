@@ -59,6 +59,44 @@ describe('parseQuestionCsv', () => {
     expect(r.rows).toHaveLength(1);
   });
 
+  // A picture category asks one prompt over and over and the picture is
+  // what changes. Keying the duplicate check on the prompt alone threw
+  // away every row after the first before the file left the browser.
+  it('keeps rows that share a question but answer it differently', () => {
+    const r = parseQuestionCsv(
+      HEAD +
+        'ما هو اسم هذي الشخصية؟,عنترة,100\n' +
+        'ما هو اسم هذي الشخصية؟,الخنساء,100\n' +
+        'ما هو اسم هذي الشخصية؟,المتنبي,300\n' +
+        'ما هو اسم هذي الشخصية؟,ابن بطوطة,500',
+    );
+    expect(r.issues).toEqual([]);
+    expect(r.rows).toHaveLength(4);
+    expect(r.rows.map((x) => x.answer_ar)).toEqual([
+      'عنترة',
+      'الخنساء',
+      'المتنبي',
+      'ابن بطوطة',
+    ]);
+  });
+
+  it('still refuses a row that repeats both the question and the answer', () => {
+    const r = parseQuestionCsv(
+      HEAD + 'من هذا؟,عنترة,100\nمن هذا؟,الخنساء,100\nمن هذا؟,عنترة,300',
+    );
+    expect(r.rows).toHaveLength(2);
+    expect(r.issues[0]?.message).toBe('مكرّر للسطر ٢');
+  });
+
+  // The two halves are joined to form the key, so the joiner has to be a
+  // character that cannot appear in either — otherwise ("a b", "c") and
+  // ("a", "b c") would key the same and one would be thrown away.
+  it('does not confuse a question ending in a word with an answer starting with it', () => {
+    const r = parseQuestionCsv(HEAD + 'س ص,ع,100\nس,ص ع,300');
+    expect(r.issues).toEqual([]);
+    expect(r.rows).toHaveLength(2);
+  });
+
   it('skips blank rows without complaining', () => {
     const r = parseQuestionCsv(HEAD + 'س,ج,100\n,,\n');
     expect(r.issues).toEqual([]);
@@ -113,5 +151,62 @@ describe('issue messages', () => {
       'question,answer,points\nنفس السؤال,ج,100\nنفس السؤال,ج,300',
     );
     expect(r.issues[0]?.message).toBe('مكرّر للسطر ٢');
+  });
+
+  describe('pictures', () => {
+    const head = 'question,answer,points,image,answer_image\n';
+
+    it('reads both picture columns when they are there', () => {
+      const r = parseQuestionCsv(
+        `${head}من هذا؟,زيد,100,https://x.test/q.png,https://x.test/a.png\n`,
+      );
+      expect(r.issues).toEqual([]);
+      expect(r.rows[0]).toMatchObject({
+        image_url: 'https://x.test/q.png',
+        answer_image_url: 'https://x.test/a.png',
+      });
+    });
+
+    it('leaves them off entirely when the columns are absent', () => {
+      // The old two-column files must import exactly as before, and must not
+      // start sending empty strings the database would store as a broken URL.
+      const r = parseQuestionCsv('question,answer,points\nس,ج,100\n');
+      expect(r.issues).toEqual([]);
+      expect(r.rows[0]).not.toHaveProperty('image_url');
+      expect(r.rows[0]).not.toHaveProperty('answer_image_url');
+    });
+
+    it('leaves them off when the cell is blank', () => {
+      const r = parseQuestionCsv(`${head}س,ج,100,,\n`);
+      expect(r.rows[0]).not.toHaveProperty('image_url');
+    });
+
+    it('refuses http, naming the line and which picture', () => {
+      const r = parseQuestionCsv(`${head}س,ج,100,http://x.test/q.png,\n`);
+      expect(r.rows).toEqual([]);
+      expect(r.issues[0]).toMatchObject({ line: 2 });
+      expect(r.issues[0]!.message).toContain('صورة السؤال');
+      expect(r.issues[0]!.message).toContain('https');
+    });
+
+    it('refuses a URL with a space', () => {
+      const r = parseQuestionCsv(`${head}س,ج,100,,"https://x.test/a b.png"\n`);
+      expect(r.rows).toEqual([]);
+      expect(r.issues[0]!.message).toContain('صورة الإجابة');
+    });
+
+    it('accepts the Arabic column headings', () => {
+      const r = parseQuestionCsv(
+        'السؤال,الإجابة,النقاط,صورة\nس,ج,100,https://x.test/q.png\n',
+      );
+      expect(r.issues).toEqual([]);
+      expect(r.rows[0]!.image_url).toBe('https://x.test/q.png');
+    });
+
+    it('still treats a wholly blank row as blank, not as an error', () => {
+      const r = parseQuestionCsv(`${head}س,ج,100,,\n,,,,\n`);
+      expect(r.issues).toEqual([]);
+      expect(r.rows).toHaveLength(1);
+    });
   });
 });

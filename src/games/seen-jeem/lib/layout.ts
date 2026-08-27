@@ -8,6 +8,7 @@ import type { Cell } from '../types';
 export interface CategoryTile {
   categoryId: string;
   categoryName: string;
+  categoryImageUrl?: string | null;
   /** Leading side (right in RTL). One cell per level. */
   start: Cell[];
   /** Trailing side (left in RTL). One cell per level. */
@@ -49,6 +50,7 @@ export function toCategoryTiles(cells: readonly Cell[]): CategoryTile[] {
     return {
       categoryId,
       categoryName: group[0]?.categoryName ?? '',
+      categoryImageUrl: group[0]?.categoryImageUrl ?? null,
       start,
       end,
     };

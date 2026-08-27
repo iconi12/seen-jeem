@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildCells } from './board';
 import { toCategoryTiles } from './layout';
-import { DEFAULT_SELECTION } from '../data/categories';
+import { DEFAULT_SELECTION, getCategory } from '../data/categories';
+import type { Category } from '../types';
 import { CATEGORIES_PER_GAME } from '../types';
 
 const rng = () => 0.5;
-const cells = () => buildCells(DEFAULT_SELECTION, rng);
+const cells = () => buildCells(
+    DEFAULT_SELECTION.map(getCategory).filter((c): c is Category => Boolean(c)),
+    rng,
+  );
 
 describe('toCategoryTiles', () => {
   it('produces one tile per category', () => {

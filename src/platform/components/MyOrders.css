@@ -1,0 +1,94 @@
+.orders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.orderrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 4px;
+  border-block-end: 1px solid var(--line);
+}
+.orderrow:last-child {
+  border-block-end: none;
+}
+
+.orderrow__main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.orderrow__status {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+/* Amber for money still owed, green for money received. The two states a
+   customer actually scans this list for. */
+.orderrow__status.is-pending_payment {
+  background: rgba(224, 162, 27, 0.16);
+  color: #7a5504;
+}
+.orderrow__status.is-paid {
+  background: rgba(20, 120, 70, 0.14);
+  color: #10603a;
+}
+
+.orderrow__date,
+.orderrow__games,
+.orderrow__coupon {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.orderrow__coupon {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.orderrow__total {
+  font-weight: 800;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.orderrow__action {
+  min-width: 104px;
+  display: flex;
+  justify-content: flex-end;
+}
+.orderrow__ref {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink-faint, var(--ink-muted));
+}
+
+.orders__bad {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #b42318;
+}
+
+@media (max-width: 640px) {
+  .orderrow {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .orderrow__main {
+    flex-basis: 100%;
+  }
+  .orderrow__action {
+    margin-inline-start: auto;
+  }
+}

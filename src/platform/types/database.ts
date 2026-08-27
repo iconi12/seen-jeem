@@ -21,6 +21,8 @@ export interface ListCategoriesRow {
   slug: string;
   name_ar: string;
   letter_ar: string;
+  /** Optional https URL shown on the picker card. */
+  image_url: string | null;
   section_id: string | null;
   section_title: string | null;
   sort_order: number;
@@ -34,10 +36,16 @@ export interface BuildBoardRow {
   category_id: string;
   category_slug: string;
   category_name_ar: string;
+  /** Optional https URL shown above the category's name on the board. */
+  category_image_url: string | null;
   level: 1 | 2 | 3;
   points: 100 | 300 | 500;
   text_ar: string;
   answer_ar: string;
+  /** Optional https URL shown with the question. */
+  image_url: string | null;
+  /** Optional https URL shown with the revealed answer. */
+  answer_image_url: string | null;
   column_index: number;
   row_index: number;
   is_repeat: boolean;

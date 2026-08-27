@@ -22,13 +22,24 @@
   --brand-tint: #eef1fb;
   --brand-border: #c8d0ee;
 
-  /* ── Interactive (light blue) ───────────── */
-  --btn: #6d83e8;
-  --btn-hover: #5a70dc;
-  --btn-soft: #dde4fb;
-  --btn-soft-hover: #ccd6f9;
-  --btn-soft-ink: #34459e;
-  --btn-disabled-ink: #9aa6d8;
+  /* ── Interactive (deep blue) ─────────────
+     Deliberately DARKER than --brand, which is the heading colour. Two
+     reasons, and the second is not cosmetic:
+
+       • When a button was the same blue as the text beside it, nothing
+         on the page announced itself as pressable.
+       • The old --btn (#6d83e8) carried white text at 3.46:1 — below
+         the 4.5:1 minimum for body-sized text. #2e3c96 is 9.53:1.
+
+     Every value here is measured against the surface it actually sits
+     on, not against white by default: --btn-soft-ink is checked on
+     --btn-soft, not on the page. */
+  --btn: #2e3c96;
+  --btn-hover: #242f78;
+  --btn-soft: #d3dcf9;
+  --btn-soft-hover: #c2cef5;
+  --btn-soft-ink: #2b3a93;
+  --btn-disabled-ink: #8f9bcf;
 
   /* ── Text ───────────────────────────────── */
   --ink: #1b1c30;

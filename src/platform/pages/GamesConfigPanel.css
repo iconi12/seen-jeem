@@ -1,0 +1,148 @@
+/* ============================================================
+   The games page, editable. Same shape as the packages editor:
+   closed rows, one open at a time.
+   ============================================================ */
+
+.gcfgs__note {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  max-width: 660px;
+}
+
+.gcfgs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gcfg {
+  padding: 14px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.gcfg.is-open {
+  padding: 18px 22px;
+  border-color: var(--btn);
+}
+
+/* A hidden game is being edited to come back, so it is marked with a stripe
+   and a word rather than dimmed into illegibility. */
+.gcfg--off {
+  background: var(--surface-alt);
+  border-inline-start: 4px solid var(--warn);
+}
+
+.gcfg__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gcfg__head .pbtn {
+  margin-inline-start: auto;
+}
+
+.gcfg__name {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* The id is what the code joins on; it is shown because renaming a game to
+   something unrecognisable would otherwise leave no way to tell which row
+   drives which board. */
+.gcfg__id {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-faint);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.gcfg__chip {
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(224, 162, 27, 0.16);
+  color: #7a5504;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.gcfg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--brand-tint);
+}
+
+.gcfg__grid {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  gap: 12px;
+}
+
+.gcfg__field {
+  min-width: 0;
+}
+
+.gcfg__facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 12px;
+  align-items: end;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+}
+.gcfg__facts > .plabel {
+  grid-column: 1 / -1;
+}
+
+.gcfg__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gcfg__rowlabel {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.gcfg__hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+  max-width: 460px;
+}
+
+.gcfg__bad {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+
+@media (max-width: 767px) {
+  .gcfg {
+    padding: 13px 14px;
+  }
+  .gcfg__grid,
+  .gcfg__facts {
+    grid-template-columns: 1fr;
+  }
+  .gcfg__row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

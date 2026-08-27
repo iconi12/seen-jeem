@@ -16,6 +16,23 @@
 .sj-screen--alt {
   background: var(--surface-alt);
 }
+
+/* ── The board screen fits, it does not merely fill ──────────
+   100dvh, not 100vh: on a phone, vh is the height WITHOUT the browser's
+   collapsing address bar, so a 100vh board is taller than what you can
+   actually see and the bottom row of cells hides behind the chrome.
+
+   --u is the one number the whole board is drawn from. It takes the
+   SMALLER of a width-derived and a height-derived value, so the board
+   shrinks to whichever dimension runs out first — that is what makes it
+   fit a short wide television and a tall narrow phone with the same rule.
+   Everything below is calc() on it; nothing on this screen is a fixed
+   pixel size. */
+.sj-screen--board {
+  block-size: 100dvh;
+  overflow: hidden;
+  --u: clamp(7px, min(0.95vw, 1.55vh), 16px);
+}
 /* Opacity only, no translate.
    sj-in used to shift the element down 10px, and on a min-height:100vh
    screen that pushed the page to 100vh + 10px for the duration of the
@@ -35,13 +52,209 @@
 }
 
 /* ── Setup ───────────────────────────────── */
+/* The rail sits in the first column, which in RTL is the visual right, and
+   spans every row so the cards stack beside it rather than under it. */
 .sj-setup {
-  width: min(1120px, 100%);
+  width: min(1240px, 100%);
   margin: 0 auto;
   padding: 44px 20px 52px;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.sj-setup > .pcard {
+  grid-column: 2;
+}
+
+/* ── The chosen rail ─────────────────────── */
+.sj-chosen {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  /* Sticky, because the reason it exists is that the picker scrolls past
+     what you already chose. */
+  position: sticky;
+  top: 16px;
+  padding: 16px 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.sj-chosen__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sj-chosen__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.sj-chosen__count {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--btn);
+  font-variant-numeric: tabular-nums;
+}
+
+.sj-chosen__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 8px;
+}
+
+.sj-chosen__slot {
+  display: block;
+}
+
+.sj-chosen__btn,
+.sj-chosen__slot--empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 6px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-family: inherit;
+  text-align: start;
+}
+
+.sj-chosen__btn {
+  cursor: pointer;
+  border-color: var(--btn);
+  background: var(--brand-tint);
+  transition: background var(--t-fast);
+}
+.sj-chosen__btn:hover {
+  background: var(--btn-soft);
+}
+
+/* An empty slot is a slot, not a missing one: the row keeps its height so
+   the rail does not jump as categories are picked and dropped. */
+.sj-chosen__slot--empty {
+  border-style: dashed;
+  color: var(--ink-faint);
+}
+
+.sj-chosen__pic {
+  flex: none;
+  position: relative;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--surface-alt);
+  display: block;
+}
+.sj-chosen__slot--empty .sj-chosen__pic {
+  background: transparent;
+  border: 1px dashed var(--brand-border);
+}
+
+/* Same reasoning as .sj-catcard__img: on phones .sj-chosen__pic gets its
+   height from `aspect-ratio: 1`, and a percentage height cannot resolve
+   against that — so a square or portrait upload would size the slot
+   itself. Absolute inset keeps the slot square whatever gets uploaded. */
+.sj-chosen__img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* The same "no picture" mark the cards use, at rail size. */
+.sj-chosen__pic .sj-catcard__blank svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.sj-chosen__name {
+  min-width: 0;
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sj-chosen__slot--empty .sj-chosen__name {
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.sj-chosen__x {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: var(--r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  font-size: 17px;
+  font-weight: 700;
+}
+.sj-chosen__btn:hover .sj-chosen__x {
+  color: var(--danger);
+}
+
+/* Below the two-column width the rail becomes a strip above the picker: a
+   232px column on a phone would eat most of the screen, and the names are
+   what matter least when the pictures are right there. */
+@media (max-width: 1023px) {
+  .sj-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sj-setup > .pcard {
+    grid-column: 1;
+  }
+  .sj-chosen {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+  }
+  .sj-chosen__list {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .sj-chosen__slot {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sj-chosen__btn,
+  .sj-chosen__slot--empty {
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 4px;
+    text-align: center;
+  }
+  .sj-chosen__pic {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+  .sj-chosen__name {
+    flex: none;
+    font-size: 12px;
+    inline-size: 100%;
+  }
+  .sj-chosen__x {
+    display: none;
+  }
 }
 .sj-setup__head {
   display: flex;
@@ -71,6 +284,9 @@
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
+  /* Centred. It is the one thing this screen exists to lead to, and pinned
+     against the edge it read as one more control in a row of them. */
+  justify-content: center;
 }
 .sj-setup__hint {
   font-size: 16px;
@@ -114,20 +330,46 @@
 }
 .sj-catgrid {
   display: grid;
-  /* auto-fit rather than a fixed 4 columns: a section with 2 or 3
-     categories stretches to fill the row instead of leaving a dead gap,
-     and more categories simply wrap onto more columns. */
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  /* Six per row, a fixed count rather than auto-fill. It matches the six a
+     game takes, and it stops a class of three from stretching its cards
+     across the whole row — which mattered once the card became a picture
+     and its height started following its width. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
   margin-top: 14px;
 }
 
+/* Stepping down rather than squeezing: below about 180px a card stops
+   reading as a picture. These sit after the base rule on purpose — put
+   before it, the later declaration wins and the media queries do nothing. */
+@media (max-width: 1200px) {
+  .sj-catgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1023px) {
+  .sj-catgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .sj-catgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The card is the picture with its name attached underneath — no padding
+   between them, so the two read as one object rather than a tile with a
+   caption floating below it. */
 .sj-catcard {
   position: relative;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--brand-border);
   border-radius: var(--r-lg);
   background: var(--surface);
-  padding: 20px;
+  padding: 0;
+  overflow: hidden;
   text-align: center;
   cursor: pointer;
   transition:
@@ -141,39 +383,86 @@
   transform: translateY(-2px);
   border-color: var(--brand);
 }
+/* Selection thickens the border without changing padding: with the picture
+   flush to the edge there is no padding left to shave, and re-laying the
+   card out on click made the whole grid twitch. An inset ring does the
+   work instead. */
 .sj-catcard[aria-pressed='true'] {
-  border: 2px solid var(--brand);
-  background: var(--brand-tint);
-  padding: 19px;
+  border-color: var(--btn);
+  box-shadow: inset 0 0 0 2px var(--btn);
 }
 .sj-catcard--dim {
   opacity: 0.42;
 }
-.sj-catcard__mono {
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 10px;
-  border-radius: 15px;
-  background: var(--brand-tint);
-  color: var(--brand);
-  font-size: 24px;
-  font-weight: 800;
+/* One fixed box whether or not there is a picture, so a category without
+   one does not make its card a different height from its neighbours. */
+.sj-catcard__pic {
+  display: block;
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+/* Positioned, not just sized. `block-size: 100%` cannot resolve against a
+   parent whose height comes from aspect-ratio — the percentage falls back
+   to auto and the picture's OWN proportions win. A 4:3 photo hides that; a
+   square or portrait one makes its card taller than every neighbour, which
+   is the exact thing the fixed box exists to prevent. Absolute inset makes
+   the box the authority and object-fit do the cropping. */
+.sj-catcard__img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Reads as a picture that did not load, on purpose: this card is the only
+   place a missing category picture is going to be noticed. */
+.sj-catcard__blank {
   display: flex;
   align-items: center;
   justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--surface-alt),
+    var(--surface-alt) 9px,
+    var(--brand-tint) 9px,
+    var(--brand-tint) 18px
+  );
+  color: var(--ink-faint);
 }
-.sj-catcard[aria-pressed='true'] .sj-catcard__mono {
-  background: var(--surface);
+.sj-catcard__blank svg {
+  inline-size: 34px;
+  block-size: 34px;
 }
+
 .sj-catcard__name {
-  font-size: 19px;
+  display: block;
+  padding: 12px 14px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--ink);
+  border-block-start: 1px solid var(--brand-border);
 }
+.sj-catcard[aria-pressed='true'] .sj-catcard__name {
+  background: var(--brand-tint);
+  color: var(--btn-soft-ink);
+  border-block-start-color: var(--btn);
+}
+/* Inside the card now: the card clips its own corners to keep the picture
+   flush, so a badge hanging outside would be cut in half. */
 .sj-catcard__check {
   position: absolute;
-  top: -9px;
-  inset-inline-start: -9px;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--surface);
   width: 28px;
   height: 28px;
   border-radius: var(--r-pill);
@@ -276,6 +565,44 @@
   padding: 0 28px;
   border-bottom: 1px solid var(--brand-border);
 }
+/* On the board screen the bar is part of the budget: a fixed 96px out of a
+   600px viewport is a sixth of the board gone. So it scales — but by AUTO
+   height with padding, never a fixed one. A fixed height here, combined
+   with the screen's overflow:hidden, silently cut the score cards in half
+   on a short screen; the board below is flex:1 and simply takes whatever
+   the bar leaves. */
+.sj-screen--board .sj-bar {
+  height: auto;
+  min-height: 0;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.7) calc(var(--u) * 1.8);
+}
+.sj-screen--board .sj-score {
+  border-radius: calc(var(--u) * 1);
+  padding: calc(var(--u) * 0.7) calc(var(--u) * 1.05);
+}
+.sj-screen--board .sj-score--active {
+  padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1);
+}
+.sj-screen--board .sj-lifelines {
+  gap: calc(var(--u) * 0.35);
+  margin-top: calc(var(--u) * 0.6);
+}
+.sj-screen--board .sj-life {
+  padding: calc(var(--u) * 0.28) calc(var(--u) * 0.7);
+  font-size: calc(var(--u) * 0.85);
+}
+.sj-screen--board .sj-adjust__btn {
+  width: calc(var(--u) * 2.2);
+  height: calc(var(--u) * 1.9);
+  font-size: calc(var(--u) * 1.1);
+}
+.sj-screen--board .sj-bar__divider {
+  height: calc(var(--u) * 3);
+}
+.sj-screen--board .sj-adjust__step {
+  font-size: calc(var(--u) * 0.9);
+}
 .sj-bar__divider {
   width: 1px;
   height: 44px;
@@ -349,6 +676,19 @@
 .sj-score--active .sj-score__name,
 .sj-score--active .sj-score__value {
   color: #fff;
+}
+
+/* The score card sizes with the board too, so a short screen does not spend
+   its height on a 32px number. Only inside --board: the same component is
+   used on screens that scroll normally. */
+.sj-screen--board .sj-score__name {
+  font-size: calc(var(--u) * 1.15);
+}
+.sj-screen--board .sj-score__value {
+  font-size: calc(var(--u) * 2);
+}
+.sj-screen--board .sj-turn__text {
+  font-size: calc(var(--u) * 1.3);
 }
 .sj-lifelines {
   display: flex;
@@ -504,17 +844,17 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 18px 28px 24px;
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.8) calc(var(--u) * 1.4);
 }
 .sj-progress {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: calc(var(--u) * 0.9);
+  margin-bottom: calc(var(--u) * 0.9);
 }
 .sj-progress__count {
-  font-size: 17px;
+  font-size: calc(var(--u) * 1.1);
   font-weight: 700;
   color: var(--brand);
 }
@@ -533,7 +873,7 @@
   transition: width var(--t-slow);
 }
 .sj-progress__label {
-  font-size: 16px;
+  font-size: calc(var(--u) * 1.05);
   color: var(--ink-muted);
 }
 .sj-progress__spacer {
@@ -543,9 +883,9 @@
   background: none;
   border: 1px solid var(--brand-border);
   border-radius: var(--r-pill);
-  padding: 7px 16px;
+  padding: calc(var(--u) * 0.45) calc(var(--u) * 1.05);
   font-family: inherit;
-  font-size: 15px;
+  font-size: calc(var(--u) * 1);
   font-weight: 700;
   color: var(--ink-muted);
   cursor: pointer;
@@ -564,19 +904,19 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 1);
 }
 
 /* One category: the name sits in the middle, its six questions flank it
    three per side, reading 100 / 300 / 500 downwards. */
 .sj-cat {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
+  gap: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 1);
   border: 1px solid var(--brand-border);
   border-radius: var(--r-xl);
   background: var(--surface);
@@ -586,16 +926,63 @@
 
 .sj-cat__side {
   display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.6);
   height: 100%;
   min-height: 0;
+}
+
+/* The middle column of a category tile. It holds either the picture, at
+   full bleed, or the name — never both.
+
+   `align-self: stretch` is load-bearing, not tidiness. `.sj-cat` centres
+   its items, and a grid item that is not stretched has an INDEFINITE
+   height — so the `block-size: 100%` that used to be here resolved to
+   `auto`, and the PICTURE'S OWN proportions sized this box. A 4:3 cover
+   hid it completely; a portrait one — what a phone camera produces — made
+   this box 592px tall inside a 300px tile, and with the tile's overflow
+   visible it covered its own 500-point cells and the tile below it.
+   Stretching makes the tile's height definite, which is what a percentage
+   height needs; `overflow: hidden` makes sure nothing can leave anyway. */
+.sj-cat__id {
+  min-width: 0;
+  min-block-size: 0;
+  align-self: stretch;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Positioned rather than merely sized, so the picture can never be what
+   decides how big anything is. The box is the authority; object-fit does
+   the cropping. Specificity beats `.sj-catimg` further down the file,
+   which carries the same class on the same element. */
+.sj-screen--board .sj-cat__pic {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  /* cover, not contain: the tile is the picture now, and letterboxing it
+     against the card would put grey bars where the category used to be. */
+  object-fit: cover;
+  border-radius: calc(var(--u) * 0.9);
+  display: block;
+}
+
+.sj-cat__pic {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--u) * 0.9);
+  display: block;
 }
 
 .sj-cat__name {
   margin: 0;
   text-align: center;
-  font-size: 26px;
+  font-size: calc(var(--u) * 1.6);
   font-weight: 800;
   color: var(--brand);
   line-height: 1.3;
@@ -604,15 +991,18 @@
 
 .sj-cell {
   position: relative;
-  width: 92px;
+  /* Width from the same unit, so a cell never outgrows its tile. The height
+     comes from the row track, which is what makes the six of them share
+     whatever vertical space the tile actually got. */
+  width: calc(var(--u) * 5.6);
   min-height: 0;
   border: 2px solid var(--brand-border);
-  border-radius: 12px;
+  border-radius: calc(var(--u) * 0.75);
   background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: calc(var(--u) * 1.6);
   font-weight: 800;
   color: var(--brand);
   cursor: pointer;
@@ -636,7 +1026,7 @@
   cursor: default;
 }
 .sj-cell__done {
-  font-size: 22px;
+  font-size: calc(var(--u, 16px) * 1.35);
   color: var(--ink-faint);
 }
 
@@ -999,19 +1389,40 @@
     order: 3;
     flex-basis: 100%;
   }
+  .sj-screen--board .sj-bar__center {
+    order: 0;
+    flex-basis: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .sj-screen--board .sj-scoreslot {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sj-screen--board .sj-lifelines {
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 0.25);
+    margin-top: calc(var(--u) * 0.4);
+  }
+  .sj-screen--board .sj-adjust {
+    margin-top: calc(var(--u) * 0.4);
+  }
+  .sj-screen--board .sj-life {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: calc(var(--u) * 0.25) calc(var(--u) * 0.35);
+    font-size: calc(var(--u) * 0.72);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .sj-boardwrap {
     padding: 14px 16px 20px;
   }
   .sj-board {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: none;
-  }
-  .sj-cat__name {
-    font-size: 20px;
-  }
-  .sj-cell {
-    width: 68px;
-    font-size: 21px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
   }
   .sj-teams,
   .sj-catgrid {
@@ -1020,6 +1431,9 @@
 }
 
 @media (max-width: 640px) {
+  .sj-screen--board {
+    --u: clamp(8px, min(3.2vw, 1.4vh), 15px);
+  }
   .sj-question,
   .sj-reveal,
   .sj-result {
@@ -1047,19 +1461,67 @@
     grid-template-columns: 1fr;
   }
   .sj-board {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(6, minmax(0, 1fr));
   }
+  /* The tile, turned on its side: a header line, then one row of six.
+     Both sides must be placed EXPLICITLY — with only `grid-row: 2` they
+     auto-place into the same column and sit on top of each other. */
   .sj-cat {
-    padding: 12px;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: calc(var(--u) * 0.8);
+    gap: calc(var(--u) * 0.5);
+  }
+  .sj-cat__side {
+    grid-template-rows: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-row: 2;
+    gap: calc(var(--u) * 0.5);
+  }
+  .sj-cat__side:first-child {
+    grid-column: 1;
+  }
+  .sj-cat__side:last-child {
+    grid-column: 2;
+  }
+  .sj-cat__id {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    block-size: auto;
+    min-block-size: 0;
+    max-block-size: calc(var(--u) * 3.2);
+    overflow: hidden;
+  }
+  /* The phone header is a fixed-height strip, so the picture goes back to
+     ordinary flow — `position: static` undoes the absolute fill above,
+     which would otherwise stretch it across the whole header row.
+
+     A fixed 4:3 thumbnail rather than `inline-size: auto` + `contain`:
+     letting the width follow the picture turned a portrait photo into a
+     one-character-wide red stripe. Cropping to a constant box makes every
+     category read the same, whatever shape was uploaded. */
+  .sj-screen--board .sj-cat__pic {
+    position: static;
+    inset: auto;
+    block-size: calc(var(--u) * 3.2);
+    inline-size: calc(var(--u) * 4.3);
+    max-inline-size: 100%;
+    object-fit: cover;
+  }
+  /* One line. A two-word category name wrapping inside the header turns a
+     70px tile into a 100px one, six times over. */
+  .sj-screen--board .sj-cat__name {
+    font-size: calc(var(--u) * 1.5);
+    line-height: calc(var(--u) * 2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-inline-size: 100%;
   }
   .sj-cell {
-    width: 60px;
-    min-height: 46px;
-    font-size: 18px;
-  }
-  .sj-cat__name {
-    font-size: 18px;
+    width: auto;
+    min-height: calc(var(--u) * 3.4);
   }
   .sj-setup__title {
     font-size: 28px;
@@ -1078,4 +1540,67 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+
+/* ── Pictures on a question or an answer ──────────────────────
+   Optional and rare, so nothing above reserves space for them: the
+   screens are unchanged when there is no picture.
+
+   The height cap is the important line. These images come from someone
+   else's host at whatever aspect ratio they happen to be, and a tall
+   portrait one would otherwise push the award buttons off the bottom of
+   a television and strand the host with no way to continue. */
+.sj-img {
+  margin: 18px 0 0;
+  display: flex;
+  justify-content: center;
+}
+
+.sj-img img {
+  max-width: 100%;
+  max-height: 38vh;
+  object-fit: contain;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* Beside the answer rather than under the whole screen, and smaller: it
+   confirms the answer, it is not the thing being asked. */
+.sj-img--answer {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.sj-img--answer img {
+  max-height: 24vh;
+}
+
+@media (max-width: 767px) {
+  .sj-img img {
+    max-height: 30vh;
+  }
+  .sj-img--answer img {
+    max-height: 20vh;
+  }
+}
+
+/* ── The category's own picture ────────────────────────────
+   Small and fixed-size on purpose. On the board it shares the header with
+   the category name for the whole match, so it must not grow with whatever
+   aspect ratio the URL happens to point at. */
+.sj-catimg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* .sj-cat__id is defined once, higher up. A second block here used to lay
+   it out as a column of picture-then-name; being later in the file it won,
+   which is how the picker card's picture collapsed to 52px last time. */
+.sj-cat__id .sj-catimg {
+  background: var(--surface-alt);
+}
+
 

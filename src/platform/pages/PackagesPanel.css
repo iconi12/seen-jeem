@@ -1,0 +1,273 @@
+/* ============================================================
+   The packages editor — a form and a live preview, per package.
+   ============================================================ */
+
+.pkgs__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.pkgs__summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  max-width: 620px;
+}
+
+.pkgs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Closed, a package is one line: what it costs. Open, the form sits beside
+   the card the customer will see — the preview is the point, because a price
+   and its savings line are one statement and seeing them together is what
+   stops them drifting apart. */
+.pkg {
+  padding: 14px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.pkg.is-open {
+  padding: 18px 22px;
+  border-color: var(--btn);
+}
+
+.pkg__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pkg__head .pbtn {
+  margin-inline-start: auto;
+}
+
+.pkg__title {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pkg__cost {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--brand);
+}
+.pkg__cur {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.pkg__chip {
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+.pkg__chip--off {
+  background: rgba(224, 162, 27, 0.16);
+  color: #7a5504;
+}
+
+.pkg__body {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 24px;
+  align-items: start;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--brand-tint);
+}
+
+/* A hidden package still has to be legible — it is being edited to come
+   back — so it is marked with a stripe and a word, not dimmed away. */
+.pkg--off {
+  background: var(--surface-alt);
+  border-inline-start: 4px solid var(--warn);
+}
+
+.pkg__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pkg__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.pkg__field {
+  min-width: 0;
+}
+
+.pkg__perks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 12px;
+  align-items: end;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+}
+
+.pkg__perks > .plabel,
+.pkg__hint {
+  grid-column: 1 / -1;
+}
+
+.pkg__hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+.pkg__bad {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+
+.pkg__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.pkg__rowlabel {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pkg__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pkg__note {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* ── The preview card ────────────────────── */
+/* Deliberately close to the landing page's own card, so what is approved
+   here is what ships. It is not the same stylesheet: HubPage.css belongs
+   to the public page and importing it here would couple the two. */
+
+.pkgcard {
+  position: relative;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  padding: 22px 20px 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.pkgcard--badged {
+  border-color: var(--btn);
+  padding-top: 30px;
+}
+
+.pkgcard__badge {
+  position: absolute;
+  inset-block-start: -12px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  background: var(--btn);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pkgcard__games {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pkgcard__price {
+  margin: 6px 0 0;
+  font-size: 34px;
+  font-weight: 800;
+  color: var(--brand);
+  /* Proportional figures: this is a standalone display number, not a
+     column that has to line up. */
+}
+
+.pkgcard__cur {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.pkgcard__perks {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 15px;
+  color: var(--ink-muted);
+  line-height: 1.7;
+}
+
+.pkgcard__perks li::before {
+  content: '✓';
+  margin-inline-end: 8px;
+  color: var(--ok);
+  font-weight: 800;
+}
+
+.pkgcard__empty {
+  color: var(--ink-faint);
+}
+.pkgcard__empty::before {
+  content: none !important;
+}
+
+@media (max-width: 1023px) {
+  .pkg__body {
+    grid-template-columns: 1fr;
+  }
+  .pkg__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .pkg {
+    padding: 13px 14px;
+  }
+  .pkg__grid,
+  .pkg__perks {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+}

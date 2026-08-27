@@ -1,0 +1,25 @@
+.roomstatus {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 60;
+  padding: 8px 14px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* Grey while it is still trying: this is the ordinary first second of any
+   room and must not look like a problem. */
+.roomstatus--connecting {
+  background: var(--surface-2, #eef0f6);
+  color: var(--ink-muted, #5b6076);
+}
+
+/* Red once it has actually failed, because the next step is a setting in
+   the Supabase dashboard and nobody will go looking without being told. */
+.roomstatus--error {
+  background: #b42318;
+  color: #fff;
+}

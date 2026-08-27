@@ -187,6 +187,167 @@ end
 $$;
 
 \echo ''
+\echo '── one prompt, several pictures ────────────────────────'
+
+-- A category of characters or flags asks the same thing every time and the
+-- picture is the question. Keying identity on the text alone made rows 2-4
+-- silently overwrite row 1, and reported them as "updated" while doing it.
+
+do $$
+declare v_cat uuid; v_res jsonb; v_rows jsonb;
+begin
+  select (public.admin_create_category('شخصيات', null, 'ش', true) ->> 'id')::uuid
+    into v_cat;
+  perform set_config('test.pic_cat', v_cat::text, false);
+
+  v_rows := jsonb_build_array(
+    jsonb_build_object('category_id', v_cat, 'points', 100,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'عنترة',
+      'image_url', 'https://pics.test/a.png'),
+    jsonb_build_object('category_id', v_cat, 'points', 100,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'الخنساء',
+      'image_url', 'https://pics.test/b.png'),
+    jsonb_build_object('category_id', v_cat, 'points', 300,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'المتنبي',
+      'image_url', 'https://pics.test/c.png'),
+    jsonb_build_object('category_id', v_cat, 'points', 500,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'ابن بطوطة',
+      'image_url', 'https://pics.test/d.png'));
+
+  select jsonb_agg(to_jsonb(t)) into v_res
+  from public.admin_import_questions(v_rows) t;
+
+  perform test_assert(
+    (select count(*) from jsonb_array_elements(v_res) x
+      where x ->> 'outcome' = 'inserted') = 4,
+    'four rows sharing a prompt all import');
+
+  perform test_assert(
+    (select count(*) from public.questions
+      where category_id = v_cat and text_ar = 'ما هو اسم هذي الشخصية؟') = 4,
+    'and the category really holds four of them');
+
+  -- The failure this replaces was not a lost row but a lost PICTURE: all
+  -- four collapsed onto one question carrying the last row's image.
+  perform test_assert(
+    (select count(distinct image_url) from public.questions
+      where category_id = v_cat) = 4,
+    'each keeps its own picture');
+
+  perform test_assert(
+    (select answer_ar from public.questions
+      where category_id = v_cat and image_url = 'https://pics.test/a.png') = 'عنترة',
+    'and its own answer, paired with the right picture');
+
+  -- Re-importing the identical file must be a no-op, not four more rows.
+  select jsonb_agg(to_jsonb(t)) into v_res
+  from public.admin_import_questions(v_rows) t;
+
+  perform test_assert(
+    (select bool_and(x ->> 'outcome' = 'unchanged') from jsonb_array_elements(v_res) x),
+    'importing the same file again changes nothing');
+  perform test_assert(
+    (select count(*) from public.questions where category_id = v_cat) = 4,
+    'and adds nothing');
+end
+$$;
+
+do $$
+declare v_cat uuid; v_res jsonb;
+begin
+  v_cat := current_setting('test.pic_cat')::uuid;
+
+  -- A new picture on an existing question still updates in place.
+  select jsonb_agg(to_jsonb(t)) into v_res
+  from public.admin_import_questions(jsonb_build_array(
+    jsonb_build_object('category_id', v_cat, 'points', 100,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'عنترة',
+      'image_url', 'https://pics.test/a2.png'))) t;
+
+  perform test_assert((v_res -> 0 ->> 'outcome') = 'updated',
+    'swapping the picture updates in place');
+  perform test_assert(
+    (select count(*) from public.questions where category_id = v_cat) = 4,
+    'and does not add a row');
+
+  -- The stated cost of keying on the answer, asserted rather than assumed:
+  -- a corrected answer arrives as a NEW question and the old one survives.
+  select jsonb_agg(to_jsonb(t)) into v_res
+  from public.admin_import_questions(jsonb_build_array(
+    jsonb_build_object('category_id', v_cat, 'points', 100,
+      'text_ar', 'ما هو اسم هذي الشخصية؟', 'answer_ar', 'عنترة بن شداد',
+      'image_url', 'https://pics.test/a2.png'))) t;
+
+  perform test_assert((v_res -> 0 ->> 'outcome') = 'inserted',
+    'a corrected answer arrives as a new question, not a fix');
+  perform test_assert(
+    (select count(*) from public.questions where category_id = v_cat) = 5,
+    'and the original stays in the pool until it is deleted by hand');
+end
+$$;
+
+-- Repairing a category that was already imported under the old key.
+--
+-- This is the state a real database is in right now: the four rows
+-- collapsed onto one question, which kept the FIRST row's text and the
+-- LAST row's answer and picture. Re-importing the same unchanged CSV has
+-- to finish the job by itself, or the fix is useless to anyone who
+-- already imported.
+do $$
+declare v_cat uuid; v_rows jsonb; v_res jsonb;
+begin
+  select (public.admin_create_category('شخصيات قديمة', null, 'ق', true) ->> 'id')::uuid
+    into v_cat;
+
+  v_rows := jsonb_build_array(
+    jsonb_build_object('category_id', v_cat, 'points', 100,
+      'text_ar', 'من هذا؟', 'answer_ar', 'الأول',  'image_url', 'https://pics.test/1.png'),
+    jsonb_build_object('category_id', v_cat, 'points', 300,
+      'text_ar', 'من هذا؟', 'answer_ar', 'الثاني', 'image_url', 'https://pics.test/2.png'),
+    jsonb_build_object('category_id', v_cat, 'points', 500,
+      'text_ar', 'من هذا؟', 'answer_ar', 'الثالث', 'image_url', 'https://pics.test/3.png'));
+
+  -- Exactly what the old importer left behind: one row, last row's payload.
+  insert into public.questions (category_id, level, text_ar, answer_ar, image_url)
+  values (v_cat, 3, 'من هذا؟', 'الثالث', 'https://pics.test/3.png');
+
+  select jsonb_agg(to_jsonb(t)) into v_res
+  from public.admin_import_questions(v_rows) t;
+
+  perform test_assert(
+    (select count(*) from jsonb_array_elements(v_res) x
+      where x ->> 'outcome' = 'inserted') = 2,
+    're-importing fills in the two rows the old key swallowed');
+  perform test_assert((v_res -> 2 ->> 'outcome') = 'unchanged',
+    'and leaves the survivor alone');
+
+  perform test_assert(
+    (select count(*) from public.questions where category_id = v_cat) = 3,
+    'the category ends up with all three, not four');
+  perform test_assert(
+    (select count(*) from public.questions
+      where category_id = v_cat and level = 1 and answer_ar = 'الأول'
+        and image_url = 'https://pics.test/1.png') = 1,
+    'each on its own points, with its own picture');
+end
+$$;
+
+-- The guard the old index existed for has to survive the widening.
+do $$
+declare v_cat uuid;
+begin
+  v_cat := current_setting('test.pic_cat')::uuid;
+  begin
+    insert into public.questions (category_id, level, text_ar, answer_ar)
+    values (v_cat, 1, 'ما هو اسم هذي الشخصية؟', 'عنترة');
+    perform test_assert(false, 'the same text AND answer twice is still refused');
+  exception when unique_violation then
+    raise notice '  PASS  the same text AND answer twice is still refused';
+  end;
+end
+$$;
+
+\echo ''
 \echo '── publishing hides a class from players ───────────────'
 
 do $$

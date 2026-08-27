@@ -1,0 +1,46 @@
+import { getSupabase } from './supabase';
+import { PACKAGES, type Package } from '../brand';
+
+/**
+ * The pricing cards, from the database.
+ *
+ * Callable signed-out: the landing page shows prices to people who have no
+ * account yet, which is the entire point of showing them.
+ *
+ * `price` arrives as a string — Postgres sends numeric(8,2) as text so the
+ * cents cannot be lost to a float — and is parsed here rather than in the
+ * component.
+ */
+
+interface Row {
+  id: string;
+  games: number;
+  price: string | number;
+  currency: string;
+  perks: string[] | null;
+  badge: string | null;
+}
+
+export async function listPackages(): Promise<Package[]> {
+  const client = getSupabase() as unknown as {
+    rpc: (
+      name: string,
+    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+  const { data, error } = await client.rpc('list_packages');
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as Row[];
+  // An empty table is not a reason to show an empty pricing section; the
+  // caller's fallback is better than a blank.
+  if (rows.length === 0) return [...PACKAGES];
+
+  return rows.map((r) => ({
+    id: r.id,
+    games: r.games,
+    price: Number(r.price),
+    currency: r.currency,
+    perks: r.perks ?? [],
+    ...(r.badge ? { badge: r.badge } : {}),
+  }));
+}

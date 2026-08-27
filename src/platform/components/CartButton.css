@@ -1,0 +1,65 @@
+/* ============================================================
+   The basket button and its count badge.
+   ============================================================ */
+
+.cartbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--btn);
+  transition:
+    background var(--t-fast),
+    border-color var(--t-fast);
+}
+.cartbtn:hover {
+  background: var(--brand-tint);
+  border-color: var(--btn);
+}
+
+/* A basket with something in it earns the filled treatment. Empty, it is
+   still present but quiet — a control that appears and disappears from the
+   bar is one people stop looking for. */
+.cartbtn.is-full {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: #fff;
+}
+
+.cartbtn svg {
+  width: 21px;
+  height: 21px;
+}
+
+.cartbtn__count {
+  position: absolute;
+  inset-block-start: -7px;
+  inset-inline-start: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  /* A ring in the surface colour so the badge reads as separate from the
+     button underneath it rather than as a bite out of its corner. */
+  box-shadow: 0 0 0 2px var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .cartbtn {
+    width: 38px;
+    height: 38px;
+  }
+}

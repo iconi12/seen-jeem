@@ -1,4 +1,3 @@
-import { getCategory } from '../data/categories';
 import type { Category, Cell, Level, Question } from '../types';
 import { LEVELS, QUESTIONS_PER_LEVEL } from '../types';
 
@@ -40,11 +39,15 @@ function pickForLevel(category: Category, level: Level, rng: Rng): Question[] {
  * Cells are ordered column-major by row so that a CSS grid with 6 columns
  * lays them out as: two 100 rows, two 300 rows, two 500 rows.
  * No question repeats within a game.
+ *
+ * Takes the categories themselves, not their ids. Looking them up in here
+ * meant this module imported the built-in question bank, and one unrelated
+ * import of `emptyCategoryPoints` from this file was enough to compile
+ * every question AND ANSWER into the JavaScript served to every visitor.
+ * The live game gets its questions from the database; whoever wants the
+ * built-in bank now has to ask for it.
  */
-export function buildCells(categoryIds: readonly string[], rng: Rng = defaultRng): Cell[] {
-  const categories = categoryIds
-    .map((id) => getCategory(id))
-    .filter((c): c is Category => Boolean(c));
+export function buildCells(categories: readonly Category[], rng: Rng = defaultRng): Cell[] {
 
   // Per category, a flat list of 6 questions ordered by level.
   const picked = categories.map((cat) => LEVELS.flatMap((level) => pickForLevel(cat, level, rng)));

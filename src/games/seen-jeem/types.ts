@@ -68,11 +68,17 @@ export interface Cell {
   key: string;
   categoryId: string;
   categoryName: string;
+  /** Optional picture for the category, shown on the board's header. */
+  categoryImageUrl?: string | null;
   questionId: string;
   level: Level;
   value: PointValue;
   text: string;
   answer: string;
+  /** Optional picture shown with the question; null for most rows. */
+  imageUrl?: string | null;
+  /** Optional picture shown with the revealed answer. */
+  answerImageUrl?: string | null;
   used: boolean;
   awardedTo: TeamIndex | null;
   /** True when the player has seen this question before (bank ran dry). */

@@ -7,6 +7,7 @@ import { HexBoard } from '../components/HexBoard';
 import { QrPanel } from '../components/QrPanel';
 import { useGame } from '../state/GameContext';
 import { useRoomHost } from '../room/useRoom';
+import { RoomStatusBar } from '../components/RoomStatusBar';
 import type { RoomMessage } from '../room/channel';
 import { withTransport } from '../room/transport';
 import { BOARD_SIZE } from '../types';
@@ -58,7 +59,7 @@ export function BoardPage() {
   );
 
   const snapshot = useMemo(() => ({ state, buzzedName }), [state, buzzedName]);
-  useRoomHost(room?.code ?? null, snapshot, onCommand);
+  const roomStatus = useRoomHost(room?.code ?? null, snapshot, onCommand);
 
   if (!state.cells.length) return null;
 
@@ -67,10 +68,14 @@ export function BoardPage() {
 
   return (
     <div className="hf">
+      {/* The main screen needs it too: the host's phone and the players'
+          phones are all talking to THIS device, so a connection that never
+          comes up is this screen's problem to report. */}
+      <RoomStatusBar status={roomStatus} />
       <header className="hf__bar">
         <Logo to="/" />
         <span className="hf__spacer" />
-        <span className="hf-q__hint">بقي {ar(remaining)} سداسية</span>
+        <span className="hf-q__hint">بقي {ar(remaining)} خلية</span>
         <Button variant="ghost" size="sm" onClick={() => navigate('/games')}>
           خروج
         </Button>

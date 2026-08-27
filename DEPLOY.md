@@ -111,12 +111,67 @@ update public.profiles
 
 Then `/admin` will let you add classes and import category CSVs.
 
+## Turning on payments
+
+The Moyasar side is written but has never been run against Moyasar. Doing it
+in this order means a mistake costs nothing:
+
+0. **Apply the SQL** in this order, pasting each into the Supabase SQL
+   editor: `supabase/checkout-apply.sql`, then
+   `supabase/payment-ref-apply.sql`, then `supabase/spend-apply.sql`.
+   Each is safe to run more than once.
+
+1. **Server secrets** — the secret key goes here and nowhere else:
+
+   ```
+   supabase secrets set MOYASAR_SECRET_KEY=sk_test_xxx
+   supabase secrets set MOYASAR_WEBHOOK_TOKEN=$(openssl rand -hex 24)
+   supabase secrets set SITE_ORIGIN=https://your-site
+   supabase functions deploy moyasar-create
+   supabase functions deploy moyasar-verify
+   supabase functions deploy moyasar-webhook --no-verify-jwt
+   ```
+
+2. **The site's own key** — in Vercel's environment variables, the
+   **publishable** key only:
+
+   ```
+   VITE_MOYASAR_PUBLISHABLE_KEY=pk_test_xxx
+   ```
+
+   Every `VITE_` variable is compiled into the JavaScript every visitor
+   downloads. A secret key put there is public the moment you deploy. If one
+   ever has been, rotate it in the Moyasar dashboard. The checkout screen
+   shows a red banner when it sees an `sk_` key, for exactly this.
+
+3. **Buy something** with a test key and Moyasar's test card. The order must
+   flip to `paid` and the games must land on the account.
+
+4. **Then** swap both keys for live ones.
+
+`supabase/functions/README.md` has the detail, including the webhook URL.
+
+## حروف needs Realtime switched on
+
+The phone-join room runs over Supabase Realtime Broadcast. If Realtime is
+off on the project, the room never connects: the main screen and the
+phones each wait, and nothing arrives. The screens now say so — a red bar
+naming the setting — but it is easier to turn it on first.
+
+Supabase dashboard → Project Settings → Realtime. No table needs to be
+added to a publication; only Broadcast is used, no database changes are
+listened to.
+
+Not verified against a live project from here — there is no Supabase
+server in this environment. What IS verified is that a room which cannot
+connect now says so instead of waiting silently.
+
 ## What your friends can and can't do yet
 
-They can sign up and play. Payments aren't built — `can_play()` still has a
-`plan = 'free'` branch that lets any account start a game. That's deliberate for
-now: it's what makes this shareable. When Moyasar goes in, deleting that one branch
-closes the gate.
+They can sign up and play — even without paying. `can_play()` still has a
+`plan = 'free'` branch that lets any account start a game. That's deliberate
+for now: it's what makes this shareable. Deleting that one branch closes the
+gate once you actually want to charge.
 
 Two things to know before they play:
 

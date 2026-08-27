@@ -1,31 +1,33 @@
 /**
  * The board's letters, and how an answer is filed under one.
  *
- * Two rules drive everything here:
+ * Two numbers, and they are not the same number:
  *
- *   1. The board carries exactly 25 letters. أ إ آ ء are not among them —
- *      they are ا. So are every other written form: ة is ه, ى and ئ are ي,
- *      ؤ is و. A hexagon never shows a hamza.
- *   2. ث ذ ظ are real letters but are not on the board, so an answer that
- *      begins with one is unusable content and is rejected loudly rather
- *      than filed somewhere convenient.
+ *   • PLAYABLE_LETTERS is the whole alphabet — 28. Every one of them can
+ *     hold questions, so ثعلب and ذهب and ظبي are all storable answers.
+ *   • HEX_COUNT is 25, because the board is 5×5. A game deals 25 of the 28
+ *     and which 25 changes from match to match.
+ *
+ * An earlier version conflated the two and shipped a 25-letter alphabet,
+ * which silently made any answer beginning with ث ذ ظ impossible to save.
+ *
+ * أ إ آ ء are not separate letters — they are ا. Nor is any other written
+ * form: ة is ه, ى and ئ are ي, ؤ is و. A hexagon never shows a hamza.
  *
  * Getting this wrong is silent: a mis-derived question sits in the bank
  * looking healthy and never appears on a board. Hence the tests.
  */
 
-/** The 25 letters on the board, in alphabet order. */
-export const BOARD_LETTERS: readonly string[] = [
-  'ا', 'ب', 'ت', 'ج', 'ح', 'خ', 'د', 'ر', 'ز', 'س', 'ش', 'ص', 'ض',
-  'ط', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
+/** The Arabic alphabet, in order. All 28 can hold questions. */
+export const PLAYABLE_LETTERS: readonly string[] = [
+  'ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص',
+  'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
 ];
 
-const ON_BOARD = new Set(BOARD_LETTERS);
+/** Hexagons on the board. Mirrors public.huroof_hex_count(). */
+export const HEX_COUNT = 25;
 
-/** Letters of the alphabet deliberately left off the board. */
-export const DROPPED_LETTERS: readonly string[] = ['ث', 'ذ', 'ظ'];
-
-const DROPPED = new Set(DROPPED_LETTERS);
+const ON_BOARD = new Set(PLAYABLE_LETTERS);
 
 /** Harakat, dagger alif and tatweel — decoration, never part of the letter. */
 const DIACRITICS = /[ً-ْٰـ]/g;
@@ -48,7 +50,10 @@ const NOT_ARTICLE = new Set([
   'الله', 'اللهم', 'التي', 'الذي', 'الذين', 'اللاتي', 'اللائي', 'الآن',
 ]);
 
-export type LetterError = 'empty' | 'not-arabic' | 'dropped';
+// 'dropped' is gone: no letter of the alphabet is off-limits any more, so
+// the only ways an answer can fail are being blank or not starting with an
+// Arabic letter at all.
+export type LetterError = 'empty' | 'not-arabic';
 
 export type LetterResult =
   | { ok: true; letter: string }
@@ -59,15 +64,13 @@ export function describeLetterError(r: Extract<LetterResult, { ok: false }>): st
   switch (r.error) {
     case 'empty':
       return 'الإجابة فارغة';
-    case 'dropped':
-      return `الإجابة تبدأ بحرف ${r.char} وهو ليس من حروف اللوحة`;
     case 'not-arabic':
       return 'الإجابة لا تبدأ بحرف عربي';
   }
 }
 
 /**
- * Files an answer under one of the 25 board letters.
+ * Files an answer under one of the 28 letters.
  *
  * The article rule uses a length test rather than a dictionary: ال plus at
  * least two more characters is an article, so الفلك → ف, while الف is left
@@ -90,6 +93,5 @@ export function answerLetter(raw: string | null | undefined): LetterResult {
   const folded = FOLD[ch] ?? ch;
 
   if (ON_BOARD.has(folded)) return { ok: true, letter: folded };
-  if (DROPPED.has(folded)) return { ok: false, error: 'dropped', char: folded };
   return { ok: false, error: 'not-arabic', char: ch };
 }

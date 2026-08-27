@@ -9,13 +9,13 @@
  * shown today: a game is added when it is ready, not announced early.
  */
 
+import { ROUTE as SEEN_JEEM_ROUTE } from '@games/seen-jeem/route';
+
 export type GameStatus = 'live' | 'soon';
 
 export interface GameEntry {
   id: string;
   nameAr: string;
-  /** Single-letter mark shown in the game's logo tile. */
-  markAr: string;
   descriptionAr: string;
   /** Three short lines for the picker card. */
   factsAr: readonly string[];
@@ -28,7 +28,6 @@ export const GAMES: readonly GameEntry[] = [
   {
     id: 'seen-jeem',
     nameAr: 'سين جيم',
-    markAr: 'س',
     descriptionAr: 'ستّ فئات من اختياركم، وفريقان يتسابقان على ٣٦ سؤالاً.',
     factsAr: [
       'ستّ فئات على ثلاثة مستويات',
@@ -36,15 +35,14 @@ export const GAMES: readonly GameEntry[] = [
       'الأعلى نقاطاً يفوز',
     ],
     status: 'live',
-    route: '/seen-jeem',
+    route: SEEN_JEEM_ROUTE,
   },
   {
     id: 'huroof',
     nameAr: 'حروف',
-    markAr: 'ح',
-    descriptionAr: 'خلية من ٢٥ حرفاً، والإجابة لازم تبدأ بحرف السداسية.',
+    descriptionAr: 'لوحة فيها ٢٥ حرفاً، وجوابكم لازم يبدأ بحرف الخلية.',
     factsAr: [
-      'خمس وعشرون سداسية، لكل حرف واحدة',
+      'خمس وعشرون خلية، لكل حرف واحدة',
       'الأخضر يوصل أعلى بأسفل، والبرتقالي يمين بيسار',
       'لا تعادل — لا بد من فائز',
     ],

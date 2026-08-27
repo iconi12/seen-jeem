@@ -6,6 +6,9 @@ import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
 import { AccountPage } from '@platform/pages/AccountPage';
 import { AdminPage } from '@platform/pages/AdminPage';
+import { CheckoutPage } from '@platform/pages/CheckoutPage';
+import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
+import { CartProvider } from '@platform/cart/CartContext';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
 
@@ -17,8 +20,26 @@ import { huroofRoutes } from '@games/huroof/routes';
 export function App() {
   return (
     <AuthProvider>
+      {/* Outside the routes: the basket badge is in the top bar of every
+          screen, and a basket that reset on navigation would be useless. */}
+      <CartProvider>
       <Routes>
         <Route path="/" element={<HubPage />} />
+        {/* Public. Somebody has to be able to fill a basket and SEE the
+            total before they are asked to make an account; the order
+            itself still requires one. */}
+        <Route path="/checkout" element={<CheckoutPage />} />
+        {/* Moyasar sends the customer here. Behind RequireAuth because
+            confirming a payment means asking about somebody's order, and
+            an order belongs to an account. */}
+        <Route
+          path="/checkout/return"
+          element={
+            <RequireAuth>
+              <CheckoutReturnPage />
+            </RequireAuth>
+          }
+        />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route
@@ -49,6 +70,7 @@ export function App() {
         {huroofRoutes}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </CartProvider>
     </AuthProvider>
   );
 }

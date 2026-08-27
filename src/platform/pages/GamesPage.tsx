@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
@@ -7,6 +8,7 @@ import { ar } from '../lib/arabic';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
 import { hasSavedGame as hasSeenJeemGame } from '@games/seen-jeem/state/persistence';
 import { hasSavedGame as hasHuroofGame } from '@games/huroof/state/persistence';
+import { listGameCatalog } from '../lib/gameCatalog';
 import './GamesPage.css';
 
 /**
@@ -26,9 +28,6 @@ function GameCard({ game }: { game: GameEntry }) {
 
   return (
     <article className={`gcard gcard--${game.id}`}>
-      <span className="gcard__mark" aria-hidden="true">
-        {game.markAr}
-      </span>
       <h2 className="gcard__name">{game.nameAr}</h2>
       <p className="gcard__desc">{game.descriptionAr}</p>
       <ul className="gcard__facts">
@@ -54,6 +53,24 @@ export function GamesPage() {
   const { entitlement } = useAuth();
   const games = entitlement?.games_remaining ?? 0;
 
+  // `catalog`, not `games` — that name is already the player's remaining
+  // credit on this screen. Starts from the registry so the grid never
+  // flashes empty, and a failed fetch simply leaves the built-in copy.
+  const [catalog, setCatalog] = useState<readonly GameEntry[]>(LIVE_GAMES);
+  useEffect(() => {
+    let live = true;
+    void listGameCatalog()
+      .then((rows) => {
+        if (live) setCatalog(rows);
+      })
+      .catch((err: unknown) => {
+        console.warn('list_game_catalog failed; showing built-in copy', err);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   return (
     <div className="games">
       <TopBar>
@@ -67,7 +84,7 @@ export function GamesPage() {
         </p>
 
         <div className="games__grid">
-          {LIVE_GAMES.map((g) => (
+          {catalog.map((g) => (
             <GameCard game={g} key={g.id} />
           ))}
         </div>

@@ -5,12 +5,13 @@ import { Logo } from '@platform/components/Shell';
 import { ar } from '@platform/lib/arabic';
 import { QrPanel } from '../components/QrPanel';
 import { useGame } from '../state/GameContext';
-import { buildBank, buildBoard, cellsFromLetters, MissingLettersError } from '../lib/bank';
+import { buildBank, buildBoard, cellsFromLetters, NotEnoughLettersError } from '../lib/bank';
 import { HuroofError, startGame } from '../lib/api';
 import { makeHostToken, makeRoomCode } from '../room/channel';
 import { withTransport } from '../room/transport';
 import { isSupabaseConfigured } from '@platform/lib/supabase';
-import { BOARD_LETTERS } from '../lib/letters';
+import { useAuth } from '@platform/auth/AuthProvider';
+import { HEX_COUNT } from '../lib/letters';
 import { DEFAULT_TEAM_NAMES, type Cell, type Team } from '../types';
 import '../components/game.css';
 
@@ -26,24 +27,30 @@ import '../components/game.css';
 export function SetupPage() {
   const { dispatch, setRoom } = useGame();
   const navigate = useNavigate();
+  const { refreshEntitlement } = useAuth();
   const [names, setNames] = useState({ A: '', B: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const named = names.A.trim() !== '' && names.B.trim() !== '';
-
-  // Minted once, the moment both teams have a name, so the QR images stay
-  // still while people are scanning rather than being redrawn on every
-  // keystroke. `mint` bumps them again only if the database says the code is
-  // already taken.
+  // Minted once, on arrival — not once both teams are named.
+  //
+  // Naming was never a requirement: a blank name falls back to الأخضر /
+  // البرتقالي in `start()` and again in the reducer. Gating the codes on it
+  // only meant the phones had to wait while somebody typed, when scanning is
+  // the slow part of setting up a room and typing is the fast one. A phone
+  // that scans before ابدأوا simply waits, which it already did.
+  //
+  // Minted once rather than per render so the QR images stay still while
+  // people are pointing cameras at them; `mint` bumps them again only if the
+  // database says the code is already taken.
   const [codes, setCodes] = useState<{ code: string; host: string } | null>(null);
   const mint = useCallback(
     () => setCodes({ code: makeRoomCode(), host: makeHostToken() }),
     [],
   );
   useEffect(() => {
-    if (named) setCodes((c) => c ?? { code: makeRoomCode(), host: makeHostToken() });
-  }, [named]);
+    setCodes((c) => c ?? { code: makeRoomCode(), host: makeHostToken() });
+  }, []);
 
   // Where the *questions* come from, which is a different question from how
   // the three screens talk to each other. `?transport=local` only moves the
@@ -93,6 +100,10 @@ export function SetupPage() {
           });
         }
         cells = cellsFromLetters(started.letters);
+      // A game has just been spent. The counter beside the name is the
+      // one place a player watches their balance, and leaving it on the
+      // old number means it only ever corrects itself on a reload.
+        void refreshEntitlement();
         gameId = started.gameId;
       }
 
@@ -100,14 +111,14 @@ export function SetupPage() {
       // deterministic and testable.
       const first: Team = Math.random() < 0.5 ? 'A' : 'B';
       setRoom({ code: ids.code, hostToken: ids.host, gameId });
-      dispatch({ type: 'start', cells, names, first });
+      dispatch({ type: 'start', cells, names: { A: teamA, B: teamB }, first });
       navigate('/huroof/play');
     } catch (e) {
       setError(
         e instanceof HuroofError
           ? e.arabic
-          : e instanceof MissingLettersError
-            ? `${e.message}. لا يمكن بناء اللوحة قبل تغطية الحروف الخمسة والعشرين كلها.`
+          : e instanceof NotEnoughLettersError
+            ? `${e.message}.`
             : 'تعذّر بناء اللوحة.',
       );
       setBusy(false);
@@ -128,8 +139,8 @@ export function SetupPage() {
         <div className="hf-setup">
           <h1 className="hf-setup__title">حروف</h1>
           <p className="hf-setup__sub">
-            اكتبوا اسم الفريقين، وبعدها تظهر رموز الدخول: واحد لمقدّم الأسئلة، وواحد
-            للّاعبين.
+            امسحوا الرمزين من الآن: واحد لمقدّم الأسئلة، وواحد للّاعبين. أسماء
+            الفريقين اختيارية — اكتبوها إن حبيتم قبل ما تبدأوا.
           </p>
 
           <Card pad="lg">
@@ -155,7 +166,7 @@ export function SetupPage() {
             </div>
           </Card>
 
-          {codes ? (
+          {codes && (
             <div className="hf-qrs">
               <QrPanel
                 tone="host"
@@ -170,8 +181,6 @@ export function SetupPage() {
                 value={withTransport(`${origin}/huroof/join/${codes.code}`)}
               />
             </div>
-          ) : (
-            <p className="hf-setup__sub">الرموز تظهر بعد تسمية الفريقين.</p>
           )}
 
           {error && (
@@ -185,13 +194,13 @@ export function SetupPage() {
             </p>
           )}
 
-          <Button size="lg" block disabled={!named || busy} onClick={start}>
+          <Button size="lg" block disabled={!codes || busy} onClick={start}>
             {busy ? 'جاري التجهيز…' : 'ابدأوا'}
           </Button>
 
           <p className="hf-setup__sub">
-            اللوحة {ar(BOARD_LETTERS.length)} حرفاً، والأسئلة تصل إلى جوال مقدّم الأسئلة
-            وحده.
+            اللوحة {ar(HEX_COUNT)} حرفاً تُسحب من الأبجدية كاملة، والأسئلة تصل إلى جوال
+            مقدّم الأسئلة وحده.
           </p>
         </div>
       </main>

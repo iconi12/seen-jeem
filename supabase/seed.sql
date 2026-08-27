@@ -79,7 +79,8 @@ from (values
   ('rid', 3::smallint, 'ما الشيء الذي يُرى في الماء ولا يبتلّ؟', 'الظل')
 ) as v(slug, level, text_ar, answer_ar)
 join public.categories c on c.slug = v.slug
-on conflict (category_id, md5(btrim(text_ar))) do update
-  set answer_ar = excluded.answer_ar,
-      level     = excluded.level,
+-- The answer is part of the key now (see the question-identity migration),
+-- so a row that conflicts is the same question with the same answer.
+on conflict (category_id, md5(btrim(text_ar)), md5(btrim(answer_ar))) do update
+  set level     = excluded.level,
       is_active = true;

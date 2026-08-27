@@ -78,15 +78,23 @@ begin
     raise exception 'bad_host_token' using errcode = '22023';
   end if;
 
-  -- A single empty letter means no board can be built at all, unlike
-  -- سين جيم where a thin category is simply not offered. Say which.
+  -- The alphabet has 28 letters and the board shows 25, so three may be
+  -- empty without stopping a game. Fewer than 25 covered and there is no
+  -- board at all — say how short, and name the empty ones, because "not
+  -- enough letters" on its own sends someone hunting.
   select array_agg(c.letter order by c.letter)
     into v_missing
   from public.huroof_coverage() c
   where c.question_count = 0;
 
-  if v_missing is not null then
-    raise exception 'missing_letters: %', array_to_string(v_missing, '، ')
+  if coalesce(array_length(public.huroof_letters(), 1), 0)
+     - coalesce(array_length(v_missing, 1), 0) < public.huroof_hex_count()
+  then
+    raise exception 'not_enough_letters: % of % covered, empty: %',
+      coalesce(array_length(public.huroof_letters(), 1), 0)
+        - coalesce(array_length(v_missing, 1), 0),
+      public.huroof_hex_count(),
+      array_to_string(v_missing, '، ')
       using errcode = 'P0002';
   end if;
 
@@ -113,7 +121,10 @@ begin
     where r.pick <= greatest(p_candidates, 1)
     group by r.answer_letter
   ),
-  -- Shuffle the 25 letters onto the board so no two games look alike.
+  -- One shuffle does two jobs: it chooses WHICH 25 of the covered letters
+  -- play, and it decides where each lands. A letter with no questions never
+  -- reaches here, so an empty ث simply sits the game out instead of being
+  -- banned from the alphabet.
   shuffled as (
     select p.letter, p.question_ids, row_number() over (order by random()) as ord
     from per_letter p
@@ -121,7 +132,8 @@ begin
   select jsonb_agg(jsonb_build_object('letter', s.letter, 'question_ids', s.question_ids)
                    order by s.ord)
     into v_board
-  from shuffled s;
+  from shuffled s
+  where s.ord <= public.huroof_hex_count();
 
   insert into public.games (host_id, game, category_ids, board, team_a_name, team_b_name)
   values (v_user, 'huroof', null, v_board, p_team_a, p_team_b)
@@ -178,7 +190,7 @@ begin
     raise exception 'bad_or_expired_token' using errcode = '28000';
   end if;
 
-  if p_hex < 0 or p_hex > 24 then
+  if p_hex < 0 or p_hex >= public.huroof_hex_count() then
     raise exception 'hex_out_of_range' using errcode = '22003';
   end if;
 
@@ -270,6 +282,7 @@ $$;
 -- demand the room's host token.
 
 revoke all on function public.huroof_letters()                          from public, anon;
+revoke all on function public.huroof_hex_count()                        from public, anon;
 revoke all on function public.huroof_letter(text)                       from public, anon;
 revoke all on function public.huroof_coverage()                         from public, anon;
 revoke all on function public.huroof_start(text, text, text, text, smallint) from public, anon;
@@ -279,6 +292,7 @@ revoke all on function public.huroof_host_seen(text, uuid)              from pub
 revoke all on function public.huroof_finish(uuid, text)                 from public, anon;
 
 grant execute on function public.huroof_letters()                    to authenticated;
+grant execute on function public.huroof_hex_count()                  to authenticated;
 grant execute on function public.huroof_letter(text)                 to authenticated;
 grant execute on function public.huroof_coverage()                   to authenticated;
 grant execute on function public.huroof_start(text, text, text, text, smallint) to authenticated;

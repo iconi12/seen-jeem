@@ -51,10 +51,34 @@ begin
   end loop;
 end $$;
 
+-- ث ذ ظ are letters like any other. An earlier version left them off the
+-- board, which made these answers impossible to store at all.
+do $$
+declare
+  cases text[][] := array[
+    ['ثعلب','ث'], ['الثلج','ث'], ['ذئب','ذ'], ['الذهب','ذ'],
+    ['ظبي','ظ'],  ['الظلام','ظ']
+  ];
+  i int;
+begin
+  for i in 1 .. array_length(cases, 1) loop
+    perform test_assert(
+      public.huroof_letter(cases[i][1]) = cases[i][2],
+      format('%s -> %s', cases[i][1], cases[i][2]));
+  end loop;
+
+  perform test_assert(
+    array_length(public.huroof_letters(), 1) = 28,
+    'the alphabet is 28 letters, none excluded');
+  perform test_assert(
+    public.huroof_hex_count() < array_length(public.huroof_letters(), 1),
+    'and the board is smaller than it, so a few empty letters are survivable');
+end $$;
+
 do $$
 declare bad text;
 begin
-  foreach bad in array array['ثعلب','ذئب','ظبي','الثلج','الذهب','Paris','12','','   ']
+  foreach bad in array array['Paris','12','','   ']
   loop
     perform test_assert(
       public.huroof_letter(bad) is null,
@@ -81,11 +105,19 @@ begin
   perform test_assert(v_letter = 'م', 'the letter follows a corrected answer');
 
   begin
-    insert into public.questions (game, text_ar, answer_ar) values ('huroof', 'س', 'ثعلب');
-    perform test_assert(false, 'an unplayable answer is refused');
+    insert into public.questions (game, text_ar, answer_ar) values ('huroof', 'س', 'Paris');
+    perform test_assert(false, 'a non-Arabic answer is refused');
   exception when check_violation then
-    perform test_assert(true, 'an unplayable answer is refused');
+    perform test_assert(true, 'a non-Arabic answer is refused');
   end;
+
+  -- The regression, stated as a row that must survive.
+  insert into public.questions (game, text_ar, answer_ar)
+  values ('huroof', 'حيوان ماكر', 'ثعلب');
+  perform test_assert(
+    (select answer_letter from public.questions where text_ar = 'حيوان ماكر') = 'ث',
+    'a ث answer is storable and lands on ث');
+  delete from public.questions where text_ar = 'حيوان ماكر';
 
   begin
     insert into public.questions (game, text_ar, answer_ar, level)
@@ -117,8 +149,11 @@ begin
     end loop;
   end loop;
   perform test_assert(
+    (select count(*) from public.huroof_coverage()) = 28,
+    'the coverage grid has a row for all 28 letters');
+  perform test_assert(
     (select count(*) from public.huroof_coverage() where question_count = 0) = 0,
-    'every one of the 25 letters is covered');
+    'and the test bank covers every one of them');
 end $$;
 
 \echo
@@ -154,6 +189,10 @@ begin
   perform test_assert(length(r ->> 'code') = 6,           'returns a 6-character room code');
   perform test_assert(length(r ->> 'host_token') >= 20,   'returns a long host token');
   perform test_assert(jsonb_array_length(r -> 'letters') = 25, 'returns 25 letters');
+  perform test_assert(
+    (select bool_and((e #>> '{}') = any (public.huroof_letters()))
+       from jsonb_array_elements(r -> 'letters') e),
+    'all drawn from the 28-letter alphabet');
   perform test_assert(
     (select count(distinct e #>> '{}') from jsonb_array_elements(r -> 'letters') e) = 25,
     'every letter appears exactly once');
@@ -388,18 +427,39 @@ end $$;
 \echo
 \echo '-- a starved bank fails by name ------------------------'
 
+-- Three empty letters is survivable: the board deals 25 of 28.
 begin;
-delete from public.questions where game = 'huroof' and answer_letter = 'ض';
+delete from public.questions
+ where game = 'huroof' and answer_letter in ('ث', 'ذ', 'ظ');
+
+do $$
+declare r jsonb;
+begin
+  r := public.huroof_start('EFGHJK', 'FFFFFFFFFFFFFFFFFFFFFF');
+  perform test_assert(jsonb_array_length(r -> 'letters') = 25,
+    'three empty letters do not stop a game — the board still deals 25');
+  perform test_assert(
+    not exists (select 1 from jsonb_array_elements(r -> 'letters') e
+                 where (e #>> '{}') in ('ث', 'ذ', 'ظ')),
+    'and the empty ones simply sit it out');
+end $$;
+rollback;
+
+-- A fourth one does stop it, and the message says how short.
+begin;
+delete from public.questions
+ where game = 'huroof' and answer_letter in ('ث', 'ذ', 'ظ', 'ض');
 
 do $$
 begin
   begin
     perform public.huroof_start('DEFGHJ', 'DDDDDDDDDDDDDDDDDDDDDD');
-    perform test_assert(false, 'a missing letter stops the game, by name');
+    perform test_assert(false, 'a fourth empty letter stops the game');
   exception when others then
     perform test_assert(
-      sqlerrm like '%missing_letters%' and sqlerrm like '%ض%',
-      'a missing letter stops the game, and names ض');
+      sqlerrm like '%not_enough_letters%' and sqlerrm like '%24 of 25%',
+      'a fourth empty letter stops the game, and says 24 of 25');
+    perform test_assert(sqlerrm like '%ض%', 'and names the empty letters');
   end;
 end $$;
 rollback;
@@ -453,15 +513,20 @@ begin
   perform test_assert(got #>> '{1,1}' = 'ر',        'and filed under the derived letter');
   perform test_assert(got #>> '{2,1}' = 'ن',        'النيل is filed under ن');
 
-  perform test_assert(got #>> '{3,0}' = 'error',    'a ث answer is refused');
-  perform test_assert(got #>> '{3,2}' like '%ثعلب%','and the refusal names the answer');
+  -- ثعلب imports like anything else now. This row is the regression guard:
+  -- it used to come back as an error because ث was not on the board.
+  perform test_assert(got #>> '{3,0}' = 'inserted', 'a ث answer imports');
+  perform test_assert(got #>> '{3,1}' = 'ث',        'and lands on ث');
+
   perform test_assert(got #>> '{4,0}' = 'error',    'a blank question is refused');
   perform test_assert(got #>> '{5,0}' = 'error',    'a Latin answer is refused');
+  perform test_assert(got #>> '{5,2}' like '%Paris%','and the refusal names the answer');
 
   -- A bad row must not take its neighbours down with it.
   perform test_assert(
     (select count(*) from public.questions
-      where game = 'huroof' and text_ar in ('ما عاصمة المغرب؟', 'أطول نهر في العالم')) = 2,
+      where game = 'huroof'
+        and text_ar in ('ما عاصمة المغرب؟', 'أطول نهر في العالم', 'حيوان ينام شتاءً')) = 3,
     'the good rows survive the bad ones');
 end $$;
 
@@ -488,7 +553,7 @@ begin
     'and the hexagon follows the correction, from ر to م');
 
   select count(*) into n from public.admin_huroof_overview();
-  perform test_assert(n = 25, 'the coverage grid has a row for every letter');
+  perform test_assert(n = 28, 'the admin grid has a row for every letter of the alphabet');
 
   perform test_assert(
     (select bool_and(total >= active) from public.admin_huroof_overview()),

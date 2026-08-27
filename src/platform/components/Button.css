@@ -67,10 +67,13 @@
   opacity: 0.5;
 }
 
+/* A ghost button is the one variant with no fill to carry the weight, so
+   it takes the button ink and a border dark enough to read as an edge
+   rather than a hairline. */
 .pbtn--ghost {
   background: transparent;
-  border-color: var(--brand-border);
-  color: var(--brand);
+  border-color: #b0bbe6;
+  color: var(--btn);
 }
 .pbtn--ghost:hover:not(:disabled) {
   background: var(--brand-tint);

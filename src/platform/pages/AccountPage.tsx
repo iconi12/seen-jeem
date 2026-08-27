@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { AccountNav } from '../components/AccountNav';
+import { MyOrders } from '../components/MyOrders';
 import { Footer, TopBar } from '../components/Shell';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
 import { listGames, type GameSummary } from '../lib/history';
+import { gamesSummary, type GamesSummary } from '../lib/checkout';
 import './AccountPage.css';
+import { ROUTE } from '@games/seen-jeem/route';
 
 const STATUS_AR: Record<GameSummary['status'], string> = {
   active: 'لم تكتمل',
@@ -31,6 +34,18 @@ export function AccountPage() {
 
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [error, setError] = useState('');
+  const [summary, setSummary] = useState<GamesSummary | null>(null);
+
+  // Server-derived, so the card cannot quietly disagree with the orders it
+  // is summarising. The entitlement in the auth context is the same
+  // balance, but it is only refreshed when the session is.
+  useEffect(() => {
+    void gamesSummary()
+      .then(setSummary)
+      .catch(() => {
+        /* the cards fall back to the entitlement below */
+      });
+  }, []);
 
   const load = useCallback(async () => {
     setError('');
@@ -46,7 +61,10 @@ export function AccountPage() {
     void load();
   }, [load]);
 
-  const games_remaining = entitlement?.games_remaining ?? 0;
+  // The server's figure when it arrives, the session's until then — the
+  // two are the same number, but the session's is only as fresh as the
+  // last time it was loaded, which is stale right after a purchase.
+  const available = summary?.balance ?? entitlement?.games_remaining ?? 0;
 
   return (
     <div className="account">
@@ -77,11 +95,22 @@ export function AccountPage() {
         <div className="account__stats">
           <Card pad="sm">
             <p className="stat__label">الألعاب المتاحة</p>
-            <p className={`stat__value${games_remaining === 0 ? ' stat__value--empty' : ''}`}>
-              {ar(games_remaining)}
+            <p className={`stat__value${available === 0 ? ' stat__value--empty' : ''}`}>
+              {ar(available)}
             </p>
-            {games_remaining === 0 && (
-              <p className="stat__note">لا توجد ألعاب متاحة. اشترِ باقة للبدء.</p>
+            {available === 0 && (
+              <p className="stat__note">ما عندك ألعاب. اشتر باقة وابدأ.</p>
+            )}
+          </Card>
+
+          {/* Bought, not remaining. The two are different questions and a
+              customer checking whether their purchase landed is asking
+              this one — the balance has already been spent against. */}
+          <Card pad="sm">
+            <p className="stat__label">ألعاب اشتريتها</p>
+            <p className="stat__value">{ar(summary?.bought ?? 0)}</p>
+            {summary != null && summary.bought === 0 && (
+              <p className="stat__note">ما اشتريت باقة لين الحين.</p>
             )}
           </Card>
 
@@ -92,14 +121,18 @@ export function AccountPage() {
 
           <Card pad="sm">
             <p className="stat__label">عدد المباريات</p>
-            <p className="stat__value">{ar(games?.length ?? 0)}</p>
+            <p className="stat__value">{ar(summary?.played ?? games?.length ?? 0)}</p>
           </Card>
         </div>
+
+        {/* Above the match history: an unpaid order is a thing to finish,
+            and a finished match is a thing to look back at. */}
+        <MyOrders />
 
         <section className="account__section">
           <div className="account__sectionhead">
             <h2 className="account__subtitle">مبارياتي السابقة</h2>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/seen-jeem/setup')}>
+            <Button variant="secondary" size="sm" onClick={() => navigate(`${ROUTE}/setup`)}>
               لعبة جديدة
             </Button>
           </div>

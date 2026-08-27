@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  answerLetter,
-  BOARD_LETTERS,
-  DROPPED_LETTERS,
-  describeLetterError,
-} from './letters';
+import { answerLetter, HEX_COUNT, PLAYABLE_LETTERS, describeLetterError } from './letters';
 
 /** Convenience: the letter, or '!' + the reason it was refused. */
 function L(s: string): string {
@@ -13,20 +8,24 @@ function L(s: string): string {
 }
 
 describe('the letter set', () => {
-  it('is exactly 25 letters', () => {
-    expect(BOARD_LETTERS).toHaveLength(25);
-    expect(new Set(BOARD_LETTERS).size).toBe(25);
-  });
-
-  it('together with the dropped three accounts for the whole alphabet', () => {
+  it('is the whole alphabet — every letter can hold questions', () => {
+    // This is the regression. An earlier version shipped 25 letters and left
+    // ث ذ ظ out, which meant "ثعلب" was an answer the database would not
+    // store at all. The board being smaller than the alphabet is a *board*
+    // fact, not an alphabet one.
     const alphabet = [...'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'];
     expect(alphabet).toHaveLength(28);
-    expect([...BOARD_LETTERS, ...DROPPED_LETTERS].sort()).toEqual([...alphabet].sort());
+    expect([...PLAYABLE_LETTERS].sort()).toEqual([...alphabet].sort());
   });
 
-  it('contains no hamza form — those are not letters on this board', () => {
+  it('is bigger than the board, so a few empty letters are survivable', () => {
+    expect(HEX_COUNT).toBe(25);
+    expect(PLAYABLE_LETTERS.length).toBeGreaterThan(HEX_COUNT);
+  });
+
+  it('contains no hamza form — those are not letters of their own', () => {
     for (const form of ['أ', 'إ', 'آ', 'ء', 'ؤ', 'ئ', 'ة', 'ى']) {
-      expect(BOARD_LETTERS).not.toContain(form);
+      expect(PLAYABLE_LETTERS).not.toContain(form);
     }
   });
 });
@@ -84,15 +83,16 @@ describe('answerLetter', () => {
     expect(L('البحر الأحمر')).toBe('ب');
   });
 
-  it('refuses a letter that is not on the board', () => {
-    expect(L('ثعلب')).toBe('!dropped');
-    expect(L('ذئب')).toBe('!dropped');
-    expect(L('ظبي')).toBe('!dropped');
+  it('files ث ذ ظ like any other letter', () => {
+    expect(L('ثعلب')).toBe('ث');
+    expect(L('ذئب')).toBe('ذ');
+    expect(L('ظبي')).toBe('ظ');
   });
 
-  it('refuses a dropped letter even behind an article', () => {
-    expect(L('الثلج')).toBe('!dropped');
-    expect(L('الذهب')).toBe('!dropped');
+  it('files them behind an article too', () => {
+    expect(L('الثلج')).toBe('ث');
+    expect(L('الذهب')).toBe('ذ');
+    expect(L('الظلام')).toBe('ظ');
   });
 
   it('refuses non-Arabic and empty answers', () => {
@@ -103,20 +103,17 @@ describe('answerLetter', () => {
     expect(L(null as unknown as string)).toBe('!empty');
   });
 
-  it('never returns a letter that is not on the board', () => {
+  it('never returns anything outside the alphabet', () => {
     const samples = [
       'مصر', 'الأردن', 'ثعلب', 'ذهب', 'ظل', 'Paris', '', 'أ', 'ة', 'ىى', 'ؤ', 'ء',
     ];
     for (const s of samples) {
       const r = answerLetter(s);
-      if (r.ok) expect(BOARD_LETTERS).toContain(r.letter);
+      if (r.ok) expect(PLAYABLE_LETTERS).toContain(r.letter);
     }
   });
 
   it('explains every refusal in Arabic', () => {
-    const dropped = answerLetter('ثعلب');
-    expect(dropped.ok).toBe(false);
-    if (!dropped.ok) expect(describeLetterError(dropped)).toContain('ث');
 
     const empty = answerLetter('');
     expect(empty.ok).toBe(false);

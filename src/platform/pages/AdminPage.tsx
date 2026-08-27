@@ -18,25 +18,51 @@ import {
 import { LIVE_GAMES } from '../games/registry';
 import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
 import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
+import { DashboardPanel } from './DashboardPanel';
+import { PackagesPanel } from './PackagesPanel';
+import { GamesConfigPanel } from './GamesConfigPanel';
+import { CouponsPanel } from './CouponsPanel';
+import { CategoryQuestions } from '@games/seen-jeem/components/CategoryQuestions';
 import './AdminPage.css';
 
 type Panel = 'none' | 'class' | 'category';
 
 /**
- * The admin screen, one tab per game.
+ * The tabs: one per game, then the things that are not a game.
  *
  * The two games have genuinely different content shapes — سين جيم nests
  * questions under categories under sections, حروف has a single bank indexed
  * by a derived letter — so they get their own tabs rather than being forced
- * into one list. The tab lives in the URL, which means a reload keeps you
- * where you were and a link can point at either one.
+ * into one list. Packages and the dashboard are platform-wide and sit after
+ * them, separated by a rule so the list does not read as "four games".
+ *
+ * The tab lives in the URL, which means a reload keeps you where you were
+ * and a link can point at any one of them.
+ */
+const EXTRA_TABS = [
+  { id: 'dashboard', nameAr: 'لوحة المعلومات' },
+  { id: 'packages', nameAr: 'الباقات' },
+  { id: 'gamespage', nameAr: 'صفحة الألعاب' },
+  { id: 'coupons', nameAr: 'الأكواد' },
+] as const;
+
+const TAB_IDS = new Set<string>([
+  ...LIVE_GAMES.map((g) => g.id),
+  ...EXTRA_TABS.map((t) => t.id),
+]);
+
+/**
+ * The admin screen.
  */
 export function AdminPage() {
   const { profile, loading } = useAuth();
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState('');
 
-  const tab = params.get('tab') === 'huroof' ? 'huroof' : 'seen-jeem';
+  // Anything unrecognised falls back rather than rendering a blank panel —
+  // a stale bookmark to a tab that no longer exists should still work.
+  const asked = params.get('tab') ?? '';
+  const tab = TAB_IDS.has(asked) ? asked : 'seen-jeem';
 
   function selectTab(id: string) {
     setNotice('');
@@ -58,27 +84,28 @@ export function AdminPage() {
         <header className="admin__head">
           <h1 className="admin__title">لوحة التحكّم</h1>
           <p className="admin__sub">
-            بنك الأسئلة لكل لعبة — أضِف، ارفع من CSV، وشوف ما ينقص قبل ما يوقف اللاعبين.
+            بنك الأسئلة لكل لعبة، والباقات، والأرقام — كل شيء من هنا.
           </p>
         </header>
 
-        {/* Straight from the registry, so a third game is one entry there. */}
-        <div className="admin__tabs" role="tablist" aria-label="الألعاب">
-          {LIVE_GAMES.map((g) => (
+        {/* The games come straight from the registry, so a third game is
+            one entry there and nothing here. */}
+        <div className="admin__tabs" role="tablist" aria-label="أقسام لوحة التحكّم">
+          {[...LIVE_GAMES, ...EXTRA_TABS].map((t, i) => (
             <button
-              key={g.id}
+              key={t.id}
               type="button"
               role="tab"
-              id={`admintab-${g.id}`}
-              aria-selected={tab === g.id}
-              aria-controls={`adminpanel-${g.id}`}
-              className={`admin__tab${tab === g.id ? ' is-on' : ''}`}
-              onClick={() => selectTab(g.id)}
+              id={`admintab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`adminpanel-${t.id}`}
+              className={
+                `admin__tab${tab === t.id ? ' is-on' : ''}` +
+                (i === LIVE_GAMES.length ? ' admin__tab--first-extra' : '')
+              }
+              onClick={() => selectTab(t.id)}
             >
-              <span className="admin__tabmark" aria-hidden="true">
-                {g.markAr}
-              </span>
-              {g.nameAr}
+              {t.nameAr}
             </button>
           ))}
         </div>
@@ -95,11 +122,12 @@ export function AdminPage() {
           aria-labelledby={`admintab-${tab}`}
           className="admin__panelwrap"
         >
-          {tab === 'huroof' ? (
-            <AdminHuroofPanel onNotice={setNotice} />
-          ) : (
-            <SeenJeemAdmin onNotice={setNotice} />
-          )}
+          {tab === 'huroof' && <AdminHuroofPanel onNotice={setNotice} />}
+          {tab === 'dashboard' && <DashboardPanel />}
+          {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
+          {tab === 'gamespage' && <GamesConfigPanel onNotice={setNotice} />}
+          {tab === 'coupons' && <CouponsPanel onNotice={setNotice} />}
+          {tab === 'seen-jeem' && <SeenJeemAdmin onNotice={setNotice} />}
         </div>
       </main>
 
@@ -114,6 +142,18 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const [sections, setSections] = useState<AdminSection[] | null>(null);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>('none');
+  // One open at a time: the editor fetches a category's questions, and
+  // leaving several expanded turns the page into a wall of URL fields.
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
+
+  // The editor renders below the whole section table, so on a section with
+  // several categories the panel you just opened can land off-screen and
+  // the click looks like it did nothing.
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!openCategory) return;
+    editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [openCategory]);
 
   const load = useCallback(async () => {
     setError('');
@@ -142,6 +182,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
       sections: (sections ?? []).length,
       categories: cats.length,
       questions: cats.reduce((n, c) => n + c.total, 0),
+      pictured: cats.reduce((n, c) => n + c.pictured, 0),
       thin: cats.filter((c) => c.games === 0).length,
     };
   }, [sections]);
@@ -152,7 +193,11 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
         <StatRow>
           <Stat label="الأقسام" value={ar(totals.sections)} />
           <Stat label="الفئات" value={ar(totals.categories)} />
-          <Stat label="الأسئلة" value={ar(totals.questions)} />
+          <Stat
+            label="الأسئلة"
+            value={ar(totals.questions)}
+            hint={`${ar(totals.pictured)} عليها صورة`}
+          />
           <Stat
             label="فئات ناقصة"
             value={ar(totals.thin)}
@@ -220,7 +265,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
           <div className="admin__sectionhead">
             <div className="admin__sectionid">
               <h3 className="admin__sectiontitle">{section.title_ar}</h3>
-              <span className="admin__chip">{ar(section.categories.length)} فئة</span>
+              <span className="admin__count">{ar(section.categories.length)} فئة</span>
             </div>
             <Toggle
               ariaLabel={`نشر ${section.title_ar}`}
@@ -243,6 +288,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                     <th scope="col">٣٠٠</th>
                     <th scope="col">٥٠٠</th>
                     <th scope="col">المجموع</th>
+                    <th scope="col">صور</th>
                     <th scope="col">ألعاب</th>
                   </tr>
                 </thead>
@@ -250,12 +296,51 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                   {section.categories.map((cat) => (
                     <tr key={cat.id}>
                       <td>
-                        <span className="admin__catname">{cat.name_ar}</span>
+                        <button
+                          type="button"
+                          className="admin__catname admin__catbtn"
+                          aria-expanded={openCategory === cat.id}
+                          onClick={() =>
+                            setOpenCategory(openCategory === cat.id ? null : cat.id)
+                          }
+                        >
+                          <span className="admin__caret" aria-hidden="true">
+                            {openCategory === cat.id ? '▾' : '▸'}
+                          </span>
+                          {/* The category's own cover, at the size it is
+                              actually recognisable — a URL in a field says
+                              nothing about whether it is the right picture. */}
+                          {cat.image_url ? (
+                            <img
+                              className="admin__catpic"
+                              src={cat.image_url}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <span className="admin__catpic admin__catpic--none" aria-hidden="true" />
+                          )}
+                          {cat.name_ar}
+                        </button>
                       </td>
                       <td>{ar(cat.level_1)}</td>
                       <td>{ar(cat.level_2)}</td>
                       <td>{ar(cat.level_3)}</td>
                       <td>{ar(cat.total)}</td>
+                      <td>
+                        {/* Pictured out of total, as a fraction rather than
+                            a percentage: the admin's next action is "add
+                            pictures to the remaining N", and N is the number
+                            a percentage hides. */}
+                        <span
+                          className={`admin__pics${
+                            cat.total > 0 && cat.pictured === cat.total ? ' is-done' : ''
+                          }`}
+                        >
+                          {ar(cat.pictured)}
+                          <span className="admin__picsof"> من {ar(cat.total)}</span>
+                        </span>
+                      </td>
                       <td>
                         <span
                           className={`admin__games${cat.games === 0 ? ' is-zero' : ''}`}
@@ -267,6 +352,36 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Below the table rather than inside it: a full-width panel in a
+              six-column tbody needs a colSpan row and fights the table's own
+              horizontal scroll on a phone. */}
+          {openCategory && section.categories.some((c) => c.id === openCategory) && (
+            <div className="admin__editor" ref={editorRef}>
+              {/* Just the name. The panel below titles its own two parts —
+                  the cover and the questions — and repeating "صور فئة" here
+                  said the same thing a third time. */}
+              <h4 className="admin__editortitle">
+                فئة «{section.categories.find((c) => c.id === openCategory)?.name_ar}»
+              </h4>
+              <CategoryQuestions
+                categoryId={openCategory}
+                categoryName={
+                  section.categories.find((c) => c.id === openCategory)?.name_ar ?? ''
+                }
+                categoryImage={
+                  section.categories.find((c) => c.id === openCategory)?.image_url ?? null
+                }
+                onNotice={async (msg) => {
+                  onNotice(msg);
+                  // The category picture lives in the section listing above,
+                  // so that has to be refetched or the panel keeps showing
+                  // the old one until the tab is reopened.
+                  await load();
+                }}
+              />
             </div>
           )}
         </Card>
@@ -458,10 +573,22 @@ function NewCategoryPanel({
               {fileName || 'لم يُختر ملف بعد'}
             </span>
           </div>
-          <p className="admin__hint">
-            الأعمدة المطلوبة: <code>question</code>، <code>answer</code>،{' '}
-            <code>points</code>. النقاط ١٠٠ أو ٣٠٠ أو ٥٠٠.
-          </p>
+          <div className="admin__hint">
+            <p>
+              الأعمدة المطلوبة: <code>question</code>، <code>answer</code>،{' '}
+              <code>points</code>. النقاط ١٠٠ أو ٣٠٠ أو ٥٠٠.
+            </p>
+            {/* Both of these were added after the first version of this
+                screen, and neither is discoverable from the form itself. */}
+            <p>
+              وأعمدة اختيارية للصور: <code>image</code> و<code>answer_image</code> —
+              روابط تبدأ بـ https.
+            </p>
+            <p>
+              تقدر تكرّر نفس السؤال بإجابات وصور مختلفة؛ يُحسب كل صف سؤالاً
+              مستقلاً ما دامت الإجابة مختلفة.
+            </p>
+          </div>
         </div>
 
         {parsed && (

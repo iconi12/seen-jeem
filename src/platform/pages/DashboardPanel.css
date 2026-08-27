@@ -1,0 +1,149 @@
+/* ============================================================
+   The dashboard — a KPI row and one table.
+   ============================================================ */
+
+.dash__h {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 28px 0 12px;
+}
+.dash__h:first-child {
+  margin-top: 0;
+}
+
+/* Each fact on its own line. See DashboardPanel.tsx: a «·» between two
+   Arabic-Indic numbers is read as a digit. */
+.dash__line {
+  display: block;
+}
+
+.dash__note {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  max-width: 640px;
+}
+
+/* A wide table must scroll inside its own box; the page must never
+   scroll sideways. */
+.dash__tablewrap {
+  overflow-x: auto;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.dash__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.dash__table th,
+.dash__table td {
+  padding: 12px 16px;
+  text-align: start;
+  /* Hairline, solid, one step off the surface: a rule that separates rows
+     without competing with the bars. */
+  border-block-end: 1px solid var(--brand-tint);
+}
+
+.dash__table thead th {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-alt);
+  white-space: nowrap;
+}
+
+.dash__table tbody tr:last-child th,
+.dash__table tbody tr:last-child td {
+  border-block-end: none;
+}
+
+.dash__table tbody th {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.dash__sec {
+  color: var(--ink-muted);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* Numbers in a column: equal-width digits so they line up. The KPI values
+   above stay proportional — that is the opposite case. */
+.dash__num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dash__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 190px;
+}
+.dash__bar .dash__num {
+  min-inline-size: 34px;
+  text-align: end;
+}
+
+.dash__track {
+  flex: 1;
+  block-size: 10px;
+  /* 4px, not a pill. A pill track rounds BOTH ends of the fill through the
+     clip, which hides whether the bar is anchored to a baseline at all. */
+  border-radius: 4px;
+  background: var(--brand-tint);
+  overflow: hidden;
+}
+
+/* One hue for every row. The categories are nominal — shading them
+   darker-where-bigger would say the same thing the length already says,
+   and spend the only free channel doing it. */
+.dash__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--btn);
+  /* Rounded at the growing end, square at the baseline. The bar starts at
+     the inline-start edge and grows towards inline-end, so the rounded pair
+     is the END one — logical properties keep this right in RTL, where the
+     baseline is on the right and the tip travels left. */
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+
+/* A category nobody has picked is the most useful row on the page, so it
+   is marked rather than hidden — and it says "٠" beside the empty track,
+   not colour alone. */
+.dash__table tr.is-cold th {
+  color: var(--ink-muted);
+}
+
+.dash__off {
+  margin-inline-start: 8px;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--grey-used);
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .dash__table th,
+  .dash__table td {
+    padding: 10px 12px;
+  }
+  .dash__bar {
+    min-inline-size: 130px;
+  }
+}

@@ -40,9 +40,23 @@ export interface RoomChannel {
   close(): void;
 }
 
+/**
+ * What the transport is doing, for a screen to say out loud.
+ *
+ * This exists because the failure it describes is silent otherwise. If
+ * Realtime is not enabled on the Supabase project — the single most common
+ * reason a room never connects — the socket simply never reaches
+ * SUBSCRIBED. Messages queue, nothing arrives, and the phone sits on a
+ * blank screen with no error anywhere, looking like the game is broken
+ * rather than like a setting is off.
+ */
+export type RoomStatus = 'connecting' | 'live' | 'error';
+
 export interface RoomOptions {
   roomCode: string;
   onMessage: (message: RoomMessage) => void;
+  /** Called whenever the transport's state changes. Optional. */
+  onStatus?: (status: RoomStatus) => void;
 }
 
 /**

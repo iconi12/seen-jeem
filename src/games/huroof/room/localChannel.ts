@@ -11,14 +11,18 @@ import type { RoomChannel, RoomMessage, RoomOptions } from './channel';
  * It is chosen automatically when Supabase is not configured, so a checkout
  * with no .env is still a working demo.
  */
-export function localChannel({ roomCode, onMessage }: RoomOptions): RoomChannel {
+export function localChannel({ roomCode, onMessage, onStatus }: RoomOptions): RoomChannel {
   const name = `huroof:${roomCode}`;
 
   if (typeof BroadcastChannel === 'undefined') {
+    // Nothing will ever arrive here, so say so rather than looking live.
+    onStatus?.('error');
     return { send: () => {}, close: () => {} };
   }
 
   const bc = new BroadcastChannel(name);
+  // No handshake to wait for: it is live the moment it exists.
+  onStatus?.('live');
   bc.onmessage = (e: MessageEvent<RoomMessage>) => onMessage(e.data);
 
   return {

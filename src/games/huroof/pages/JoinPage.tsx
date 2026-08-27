@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, TextField } from '@platform/components';
 import { useRoomGuest } from '../room/useRoom';
+import { RoomStatusBar } from '../components/RoomStatusBar';
 import '../components/game.css';
 
 /**
@@ -13,7 +14,7 @@ import '../components/game.css';
  */
 export function JoinPage() {
   const { code = '' } = useParams();
-  const { snapshot, send } = useRoomGuest(code || null);
+  const { snapshot, send, status: roomStatus } = useRoomGuest(code || null);
   const [name, setName] = useState('');
   const [joined, setJoined] = useState(false);
 
@@ -22,8 +23,17 @@ export function JoinPage() {
   const winner = snapshot?.buzzedName ?? null;
   const iWon = !!winner && winner === name.trim();
 
+  // Both branches go through here so the connection banner is on both. The
+  // "waiting" branch is exactly the one a dead connection looks like.
+  const wrap = (body: ReactNode) => (
+    <>
+      <RoomStatusBar status={roomStatus} />
+      {body}
+    </>
+  );
+
   if (!joined) {
-    return (
+    return wrap(
       <div className="hf-player">
         <h1 className="hf-setup__title">حروف</h1>
         <p className="hf-q__hint">اكتب اسمك ليظهر على الشاشة إذا سبقت الجميع.</p>
@@ -42,7 +52,7 @@ export function JoinPage() {
     );
   }
 
-  return (
+  return wrap(
     <div className="hf-player">
       <p className="hf-q__hint">
         {!state
@@ -53,7 +63,7 @@ export function JoinPage() {
                 ? 'أنت الأسرع!'
                 : `سبقك ${winner}`
               : 'اضغط الآن'
-            : 'انتظروا فتح السداسية'}
+            : 'انتظروا فتح الخلية'}
       </p>
 
       <button

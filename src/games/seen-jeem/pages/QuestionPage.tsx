@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { QuestionImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -7,6 +8,7 @@ import { useGame } from '../state/GameContext';
 import { currentCell } from '../state/gameReducer';
 import { LIFELINE_LABELS, type LifelineKey } from '../types';
 import '../components/game.css';
+import { ROUTE } from '../route';
 
 /**
  * دبل is missing on purpose: it has to be declared on the board before the
@@ -21,9 +23,9 @@ export function QuestionPage() {
   const cell = currentCell(state);
 
   useEffect(() => {
-    if (!cell) navigate('/seen-jeem/play', { replace: true });
-    else if (state.phase === 'reveal') navigate('/seen-jeem/reveal', { replace: true });
-    else if (state.phase === 'board') navigate('/seen-jeem/play', { replace: true });
+    if (!cell) navigate(`${ROUTE}/play`, { replace: true });
+    else if (state.phase === 'reveal') navigate(`${ROUTE}/reveal`, { replace: true });
+    else if (state.phase === 'board') navigate(`${ROUTE}/play`, { replace: true });
   }, [cell, state.phase, navigate]);
 
   if (!cell) return null;
@@ -57,7 +59,7 @@ export function QuestionPage() {
         <div className="sj-question__mid">
           <div className="sj-question__body">
             <h1 className="sj-question__text">{cell.text}</h1>
-            {/* Media slot: images sit here, directly beneath the question. */}
+            <QuestionImage src={cell.imageUrl} kind="question" />
           </div>
         </div>
 

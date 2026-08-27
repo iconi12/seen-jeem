@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CategoryImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Pill, TextField, Toggle } from '@platform/components';
+import { Button, Card, TextField, Toggle } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { Footer, TopBar } from '@platform/components/Shell';
 import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
+import { useAuth } from '@platform/auth/AuthProvider';
 import {
   ApiError,
   ERROR_MESSAGES_AR,
@@ -15,10 +17,32 @@ import {
 import { useGame } from '../state/GameContext';
 import { CATEGORIES_PER_GAME, DEFAULT_TEAM_NAMES, type TeamIndex } from '../types';
 import '../components/game.css';
+import { ROUTE } from '../route';
+
+/**
+ * The empty picture box on a category card.
+ *
+ * Deliberately reads as a picture that did not load, rather than as a
+ * neutral tile: the category needs a picture, and the card is the only
+ * place the host will notice that it has none.
+ */
+function NoPicture() {
+  return (
+    <span className="sj-catcard__blank" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+        <circle cx="8.5" cy="10" r="1.6" />
+        <path d="M4 17l4.5-4.5 3.5 3.5 3-2.5L20 17" strokeLinecap="round" />
+        <path d="M4 20L20 4" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
 
 export function SetupPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
+  const { refreshEntitlement } = useAuth();
 
   const [categories, setCategories] = useState<CategoryOption[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -45,6 +69,21 @@ export function SetupPage() {
   const selected = state.selectedCategoryIds;
   const atLimit = selected.length >= CATEGORIES_PER_GAME;
   const ready = selected.length === CATEGORIES_PER_GAME;
+
+  /**
+   * The six slots beside the picker, in the order they were chosen.
+   *
+   * Padded to six rather than sized to the selection, so the rail does not
+   * grow and shrink under the cursor while you are picking — and so the
+   * remaining slots say how many are still owed.
+   */
+  const slots = useMemo(() => {
+    const byId = new Map((categories ?? []).map((c) => [c.id, c]));
+    return Array.from({ length: CATEGORIES_PER_GAME }, (_, i) => {
+      const id = selected[i];
+      return id ? (byId.get(id) ?? null) : null;
+    });
+  }, [categories, selected]);
 
   const groups = useMemo(() => {
     if (!categories) return [];
@@ -85,7 +124,11 @@ export function SetupPage() {
         state.settings,
       );
       dispatch({ type: 'startGame', cells, gameId });
-      navigate('/seen-jeem/play');
+      // A game has just been spent. The counter beside the name is the
+      // one place a player watches their balance, and leaving it on the
+      // old number means it only ever corrects itself on a reload.
+      void refreshEntitlement();
+      navigate(`${ROUTE}/play`);
     } catch (err) {
       setStartError(
         err instanceof ApiError ? ERROR_MESSAGES_AR[err.code] : ERROR_MESSAGES_AR.unknown,
@@ -101,13 +144,58 @@ export function SetupPage() {
       </TopBar>
 
       <main className="sj-setup">
+        {/* Six slots, filled in the order they were picked. It exists because
+            the picker scrolls: by the time you are choosing the sixth, the
+            first three are off the top of the screen and the only way to
+            check what you already have is to scroll back up. */}
+        <aside className="sj-chosen" aria-label="الفئات المختارة">
+          <div className="sj-chosen__head">
+            <h2 className="sj-chosen__title">المختارة</h2>
+            <span className="sj-chosen__count">
+              {ar(selected.length)} / {ar(CATEGORIES_PER_GAME)}
+            </span>
+          </div>
+          <ul className="sj-chosen__list">
+            {slots.map((cat, i) =>
+              cat ? (
+                <li key={cat.id} className="sj-chosen__slot">
+                  <button
+                    type="button"
+                    className="sj-chosen__btn"
+                    title={`أزل ${cat.name}`}
+                    onClick={() => dispatch({ type: 'toggleCategory', id: cat.id })}
+                  >
+                    <span className="sj-chosen__pic">
+                      <CategoryImage
+                        src={cat.imageUrl}
+                        className="sj-chosen__img"
+                        fallback={<NoPicture />}
+                      />
+                    </span>
+                    <span className="sj-chosen__name">{cat.name}</span>
+                    <span className="sj-chosen__x" aria-hidden="true">
+                      ×
+                    </span>
+                  </button>
+                </li>
+              ) : (
+                <li key={`slot-${i}`} className="sj-chosen__slot sj-chosen__slot--empty">
+                  <span className="sj-chosen__pic" />
+                  <span className="sj-chosen__name">فئة {ar(i + 1)}</span>
+                </li>
+              ),
+            )}
+          </ul>
+        </aside>
+
         <Card>
           <div className="sj-setup__head">
             <div>
               <h1 className="sj-setup__title">اختر الفئات</h1>
+              {/* The count used to live in a pill here; the rail says it now,
+                  beside the pictures it refers to. */}
               <p className="sj-setup__sub">ستّ فئات، ستّة أسئلة لكل فئة</p>
             </div>
-            <Pill>{`${ar(selected.length)} / ${ar(CATEGORIES_PER_GAME)} مختارة`}</Pill>
           </div>
 
           {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
@@ -150,8 +238,17 @@ export function SetupPage() {
                               ✓
                             </span>
                           )}
-                          <span className="sj-catcard__mono" aria-hidden="true">
-                            {cat.letter}
+                          {/* The card IS the picture. The box is always the
+                              same size, so a category with no picture — or
+                              one whose link died — leaves a visible gap to
+                              fill rather than silently shrinking the card
+                              and shifting every other one in the row. */}
+                          <span className="sj-catcard__pic">
+                            <CategoryImage
+                              src={cat.imageUrl}
+                              className="sj-catcard__img"
+                              fallback={<NoPicture />}
+                            />
                           </span>
                           <span className="sj-catcard__name">{cat.name}</span>
                         </button>

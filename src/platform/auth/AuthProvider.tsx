@@ -115,6 +115,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadAccount, session],
   );
 
+  /**
+   * Re-read the balance when the tab comes back to the front.
+   *
+   * The balance is loaded once at sign-in, and it changes for reasons this
+   * tab never sees: a payment webhook granting games, a purchase finished
+   * on a phone, a match started in another window. Without this the number
+   * beside the name is simply whatever it was when the page was opened,
+   * and the only way to correct it is a reload — which is exactly what it
+   * was doing.
+   *
+   * The explicit call sites (a purchase settling, a match starting) still
+   * matter; this catches everything else.
+   */
+  useEffect(() => {
+    if (!session) return;
+    function onVisible() {
+      if (document.visibilityState === 'visible') void refreshEntitlement();
+    }
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [session, refreshEntitlement]);
+
   // Never fall through to the raw email: use the part before the @ instead.
   const displayName =
     profile?.display_name?.trim() ||

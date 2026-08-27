@@ -61,7 +61,9 @@ function toApiError(error: { message?: string } | null): ApiError {
 /** Arabic copy for the errors a player can actually trigger. */
 export const ERROR_MESSAGES_AR: Record<ApiErrorCode, string> = {
   not_authenticated: 'يجب تسجيل الدخول أولاً.',
-  entitlement_required: 'يحتاج حسابك إلى اشتراك فعّال لبدء اللعب.',
+  // Not "subscription" — there isn't one. Games are bought a few at a
+  // time, so the thing to do about this is buy a package.
+  entitlement_required: 'ما عندك ألعاب متبقية — اشتر باقة وترجع تلعب على طول.',
   six_categories_required: 'اختر ٦ فئات بالضبط.',
   duplicate_categories: 'لا يمكن اختيار الفئة نفسها مرتين.',
   category_needs_two_questions_per_level:
@@ -82,6 +84,8 @@ export interface CategoryOption {
   isPlayable: boolean;
   /** True once a game would start recycling questions in this category. */
   isRunningLow: boolean;
+  /** Optional picture shown on the picker card instead of the letter tile. */
+  imageUrl?: string | null;
 }
 
 export async function listCategories(): Promise<CategoryOption[]> {
@@ -91,6 +95,7 @@ export async function listCategories(): Promise<CategoryOption[]> {
     slug: r.slug,
     name: r.name_ar,
     letter: r.letter_ar,
+    imageUrl: r.image_url,
     sectionId: r.section_id,
     sectionTitle: r.section_title,
     totalCount: r.total_count,
@@ -122,11 +127,14 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
       key: r.question_id,
       categoryId: r.category_id,
       categoryName: r.category_name_ar,
+      categoryImageUrl: r.category_image_url,
       questionId: r.question_id,
       level: r.level as Level,
       value: r.points as PointValue,
       text: r.text_ar,
       answer: r.answer_ar,
+      imageUrl: r.image_url,
+      answerImageUrl: r.answer_image_url,
       used: false,
       awardedTo: null,
       isRepeat: r.is_repeat,

@@ -1,0 +1,52 @@
+.freeplay {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 18px;
+  margin-block-end: 18px;
+  border-radius: var(--r-lg);
+  /* Off = money is being taken: the calm, ordinary state. */
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+/* On = the product is being given away. Amber, because it is a state
+   somebody should notice they are still in six months from now. */
+.freeplay.is-on {
+  border-color: rgba(224, 162, 27, 0.55);
+  background: rgba(224, 162, 27, 0.09);
+}
+
+.freeplay__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.freeplay__head {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.freeplay.is-on .freeplay__head {
+  color: #7a5504;
+}
+
+.freeplay__sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+.freeplay__bad {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #b42318;
+}
+
+@media (max-width: 640px) {
+  .freeplay {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}

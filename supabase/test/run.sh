@@ -41,5 +41,17 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/replay.test.sql"
 echo "▸ tests: admin"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/admin.test.sql"
 
+echo "▸ tests: images"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/images.test.sql"
+
+echo "▸ tests: packages + dashboard"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/packages.test.sql"
+
+echo "▸ tests: checkout"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/checkout.test.sql"
+
+echo "▸ tests: spending a game"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/spend.test.sql"
+
 echo "▸ tests: huroof"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/huroof.test.sql"

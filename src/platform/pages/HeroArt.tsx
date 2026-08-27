@@ -1,6 +1,6 @@
 import { HexBoard } from '@games/huroof/components/HexBoard';
 import { cellsFromLetters } from '@games/huroof/lib/bank';
-import { BOARD_LETTERS } from '@games/huroof/lib/letters';
+import { HEX_COUNT, PLAYABLE_LETTERS } from '@games/huroof/lib/letters';
 import type { Team } from '@games/huroof/types';
 import '@games/huroof/components/game.css';
 
@@ -49,9 +49,13 @@ export function BoardArt({ rows = VALUES.length }: { rows?: number }) {
 
 /* ── حروف ────────────────────────────────────────────────── */
 
-// A fixed permutation rather than the alphabet in order: 25 and 7 are coprime,
-// so this visits every letter exactly once and looks like a dealt board.
-const ART_LETTERS = BOARD_LETTERS.map((_, i) => BOARD_LETTERS[(i * 7) % 25]!);
+// The board shows 25 of the 28 letters, so the artwork deals 25 too. A fixed
+// stride rather than the alphabet in order: 28 and 9 are coprime, so the
+// first 25 steps are all distinct and the result looks dealt, not sorted.
+const ART_LETTERS = Array.from(
+  { length: HEX_COUNT },
+  (_, i) => PLAYABLE_LETTERS[(i * 9) % PLAYABLE_LETTERS.length]!,
+);
 
 // Part-way through, and deliberately not a win: الأخضر holds three of the five
 // rows it needs, البرتقالي three of the five columns. A finished board on a

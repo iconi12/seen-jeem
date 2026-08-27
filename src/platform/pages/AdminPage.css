@@ -78,22 +78,16 @@
   box-shadow: var(--shadow-card);
 }
 
-.admin__tabmark {
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: var(--brand-tint);
-  color: var(--brand);
-  font-size: 16px;
-  font-weight: 800;
+/* A rule, not a gap, between the games and the platform-wide tabs: it says
+   "these are a different kind of thing" without spending a second row. */
+.admin__tab--first-extra {
+  margin-inline-start: 10px;
+  border-inline-start: 1px solid var(--brand-border);
+  padding-inline-start: 22px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
-.admin__tab.is-on .admin__tabmark {
-  background: var(--brand);
-  color: #fff;
-}
+
 
 .admin__panelwrap {
   display: flex;
@@ -120,14 +114,13 @@
   border-color: var(--btn);
 }
 
-.admin__chip {
-  display: inline-block;
-  padding: 3px 12px;
-  border-radius: var(--r-pill);
-  background: var(--brand-tint);
-  color: var(--brand);
-  font-size: 14px;
+/* A plain number, not a pill. It sits beside the class title and says how
+   many categories are in it; wrapping it in a tinted capsule made it read
+   as a status. */
+.admin__count {
+  font-size: 15px;
   font-weight: 700;
+  color: var(--ink-faint);
 }
 
 .admin__notice {
@@ -245,6 +238,12 @@ select.pfield {
   margin: 10px 0 0;
   line-height: 1.8;
 }
+.admin__hint p {
+  margin: 0 0 4px;
+}
+.admin__hint p:last-child {
+  margin-bottom: 0;
+}
 .admin__hint code {
   background: var(--brand-tint);
   border-radius: 5px;
@@ -275,11 +274,8 @@ select.pfield {
   color: var(--ink-muted);
 }
 .admin__gamespill {
-  background: var(--brand-tint);
-  color: var(--brand);
-  border-radius: var(--r-pill);
-  padding: 2px 12px;
-  font-weight: 700;
+  color: var(--btn-soft-ink);
+  font-weight: 800;
 }
 
 .admin__issues {
@@ -382,15 +378,11 @@ select.pfield {
   color: var(--ink);
 }
 .admin__games {
-  display: inline-block;
-  min-width: 34px;
-  padding: 3px 10px;
-  border-radius: var(--r-pill);
-  background: var(--brand-tint);
-  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink);
 }
 .admin__games.is-zero {
-  background: rgba(214, 69, 80, 0.1);
   color: var(--danger);
 }
 
@@ -435,4 +427,73 @@ select.pfield {
   .admin__table td {
     padding: 8px 6px;
   }
+}
+
+/* ── The per-question editor, under its category's table ──── */
+.admin__catbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.admin__catbtn:hover {
+  color: var(--brand);
+}
+
+/* The category's cover, small but real. A 28px square is enough to tell
+   "the right picture" from "a picture", which a URL never is. */
+.admin__catpic {
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--brand-border);
+  background: var(--surface-alt);
+}
+.admin__catpic--none {
+  display: block;
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Pictured out of total. "done" is a state, and it ships with the numbers
+   beside it rather than relying on the colour to say so. */
+.admin__pics {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.admin__pics.is-done {
+  color: var(--ok);
+}
+.admin__picsof {
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.admin__caret {
+  color: var(--brand);
+  font-size: 13px;
+}
+
+.admin__editor {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--brand-tint);
+}
+
+.admin__editortitle {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--brand);
 }

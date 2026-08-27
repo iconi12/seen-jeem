@@ -1,38 +1,88 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
 import { Footer, TopBar } from '../components/Shell';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
-import { BRAND_NAME, BRAND_TAGLINE, PACKAGES } from '../brand';
+import { BRAND_TAGLINE, PACKAGES, type Package } from '../brand';
+import { listPackages } from '../lib/packages';
+import { listGameCatalog } from '../lib/gameCatalog';
+import { useCart } from '../cart/CartContext';
+import type { GameEntry } from '../games/registry';
 import { LIVE_GAMES } from '../games/registry';
 import { hasSavedGame } from '@games/seen-jeem/state/persistence';
+import { ROUTE as SEEN_JEEM_ROUTE } from '@games/seen-jeem/route';
+import { LIFELINE_LABELS } from '@games/seen-jeem/types';
 import { GameArt, HeroArt } from './HeroArt';
 import './HubPage.css';
 
-// Platform-level on purpose. What is true of سين جيم only — six categories,
-// thirty-six questions — now lives in the registry and is said once, on that
-// game's card, instead of being repeated as if it described the whole product.
-const STEPS = [
-  { n: '١', title: 'اختاروا اللعبة', body: 'لعبتان اليوم، وكل واحدة بطريقتها.' },
-  { n: '٢', title: 'قسّموا الفريقين', body: 'اكتبوا اسم كل فريق وابدأوا — لا إعدادات معقّدة.' },
-  { n: '٣', title: 'ابدأوا التنافس', body: 'شاشة واحدة أمام الجميع، والباقي بينكم.' },
-] as const;
-
-const FEATURES = [
-  { title: 'لعبتان في مكان واحد', body: 'سين جيم وحروف، ورصيدكم يشتغل على الاثنتين.' },
-  { title: 'أسئلة لا تتكرّر', body: 'نتذكّر ما لعبتموه، فلا يعود السؤال نفسه في مباراة جديدة.' },
-  { title: 'جوالكم جزء من اللعبة', body: 'في حروف يمسح مقدّم الأسئلة رمزاً، فتظهر الأسئلة عنده وحده.' },
-  { title: 'بلا ضغط وقت', body: 'الساعة تحسب ولا تحاسب — خذوا راحتكم في التفكير والنقاش.' },
-  { title: 'بلا تحميل تطبيق', body: 'افتحوا الصفحة على أي شاشة وابدأوا — تلفاز أو لابتوب أو جوال.' },
-  { title: 'مبارياتكم محفوظة', body: 'كل مباراة تبقى في حسابكم، وتقدرون تعيدونها متى ما حبيتم.' },
+/**
+ * The three lifelines, in the order a team meets them on the board.
+ *
+ * They live in سين جيم, not on the platform, and the copy says so rather
+ * than implying every game has them — حروف has none.
+ */
+const HELPS = [
+  {
+    key: LIFELINE_LABELS.double,
+    body: 'خذوا ضعف نقاط السؤال إذا جاوبتم صح.',
+  },
+  {
+    key: LIFELINE_LABELS.twoAnswers,
+    body: 'محاولتان في نفس السؤال بدل وحدة.',
+  },
+  {
+    key: LIFELINE_LABELS.extraTime,
+    body: 'الجواب على طرف لسانكم؟ زيدوا وقت.',
+  },
 ] as const;
 
 export function HubPage() {
   const navigate = useNavigate();
+  const { add } = useCart();
+
+  // Prices come from the database so an admin can change one without a
+  // deploy. They start as the build-time list rather than as null: a
+  // pricing section that flashes empty, or renders a spinner where the
+  // numbers should be, is worse than one that shows last-known prices for
+  // a moment. A failed fetch simply leaves them in place.
+  // Same pattern as the prices: start from the built-in list so the section
+  // never flashes empty, replace it when the database answers, and leave it
+  // alone if it does not.
+  const [games, setGames] = useState<readonly GameEntry[]>(LIVE_GAMES);
+  useEffect(() => {
+    let live = true;
+    void listGameCatalog()
+      .then((rows) => {
+        if (live) setGames(rows);
+      })
+      .catch((err: unknown) => {
+        console.warn('list_game_catalog failed; showing built-in copy', err);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const [packages, setPackages] = useState<readonly Package[]>(PACKAGES);
+  useEffect(() => {
+    let live = true;
+    void listPackages()
+      .then((rows) => {
+        if (live) setPackages(rows);
+      })
+      .catch((err: unknown) => {
+        console.warn('list_packages failed; showing built-in prices', err);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const { session } = useAuth();
   const resumable = hasSavedGame();
-  const game = LIVE_GAMES[0];
+  const game = games[0];
 
   // Play now opens the picker rather than one game. Playing requires an
   // account, so an unauthenticated visitor goes to sign up rather than being
@@ -55,12 +105,10 @@ export function HubPage() {
         {/* ── Hero ── */}
         <section className="hero">
           <div className="hero__text">
-            <span className="hero__eyebrow">ألعاب جماعية</span>
             <h1 className="hero__title">{BRAND_TAGLINE}</h1>
             <p className="hero__sub">
-              فريقان يتنافسان على شاشة واحدة. اختاروا لعبتكم، وزّعوا الأدوار، ودعوا
-              الأسئلة تحسم من يفوز. مناسبة للجمعات والدواوين وأي سهرة تحتاج شيئاً يجمع
-              الجميع.
+              اجمعوا اللي حولكم، قسّموا فريقين، وخلّوا الأسئلة تقرّر مين الأفضل.
+              كل اللي تحتاجونه شاشة وحدة — تلفاز أو لابتوب أو حتى جوال.
             </p>
             <div className="hero__actions">
               <Button size="lg" onClick={() => navigate(startPath)}>
@@ -70,18 +118,18 @@ export function HubPage() {
                 <Button
                   variant="ghost"
                   size="lg"
-                  onClick={() => navigate(`${game?.route ?? '/seen-jeem'}/play`)}
+                  onClick={() => navigate(`${game?.route ?? SEEN_JEEM_ROUTE}/play`)}
                 >
-                  استكمال اللعبة السابقة
+                  كمّلوا اللعبة السابقة
                 </Button>
               )}
               {!session && (
                 <Button variant="ghost" size="lg" onClick={() => navigate('/signin')}>
-                  لدي حساب
+                  عندي حساب
                 </Button>
               )}
             </div>
-            <p className="hero__note">لا حاجة لتحميل تطبيق — افتحوا الصفحة وابدأوا.</p>
+            <p className="hero__note">بدون تحميل ولا تعقيد — افتحوا الصفحة والعبوا.</p>
           </div>
           <HeroArt />
         </section>
@@ -92,19 +140,16 @@ export function HubPage() {
             الألعاب
           </h2>
           <p className="section__sub">
-            كل لعبة بقواعدها، ونفس الرصيد يفتحهما.
+            لعبتان، كل وحدة بطريقتها — ورصيدكم يشتغل على الثنتين.
           </p>
           {/* Straight from the registry, so a third game is one entry there
               and nothing at all on this page. */}
           <div className="hubgames">
-            {LIVE_GAMES.map((g) => (
+            {games.map((g) => (
               <article className={`hubgame hubgame--${g.id}`} key={g.id}>
                 <div className="hubgame__art">
                   <GameArt gameId={g.id} />
                 </div>
-                <span className="hubgame__mark" aria-hidden="true">
-                  {g.markAr}
-                </span>
                 <h3 className="hubgame__name">{g.nameAr}</h3>
                 <p className="hubgame__desc">{g.descriptionAr}</p>
                 <ul className="hubgame__facts">
@@ -124,32 +169,19 @@ export function HubPage() {
           </div>
         </section>
 
-        {/* ── How it works ── */}
-        <section className="section" aria-labelledby="how">
-          <h2 className="section__title" id="how">
-            كيف تلعبون
+        {/* ── The lifelines ── */}
+        <section className="section section--tint" aria-labelledby="helps">
+          <h2 className="section__title" id="helps">
+            وسائل المساعدة
           </h2>
-          <div className="steps">
-            {STEPS.map((s) => (
-              <article className="step" key={s.n}>
-                <span className="step__num">{s.n}</span>
-                <h3 className="step__title">{s.title}</h3>
-                <p className="step__body">{s.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* ── Features ── */}
-        <section className="section section--tint" aria-labelledby="features">
-          <h2 className="section__title" id="features">
-            ما الذي يميّز {BRAND_NAME}
-          </h2>
-          <div className="features">
-            {FEATURES.map((f) => (
-              <article className="feature" key={f.title}>
-                <h3 className="feature__title">{f.title}</h3>
-                <p className="feature__body">{f.body}</p>
+          <p className="section__sub">
+            في سين جيم، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة.
+          </p>
+          <div className="helps">
+            {HELPS.map((h) => (
+              <article className="help" key={h.key}>
+                <h3 className="help__name">{h.key}</h3>
+                <p className="help__body">{h.body}</p>
               </article>
             ))}
           </div>
@@ -161,10 +193,10 @@ export function HubPage() {
             الباقات
           </h2>
           <p className="section__sub">
-            ادفعوا مقابل الألعاب التي تلعبونها فقط. لا اشتراك شهري ولا تجديد تلقائي.
+            تدفعون على اللي تلعبونه بس. ما فيه اشتراك شهري ولا تجديد تلقائي.
           </p>
           <div className="packages">
-            {PACKAGES.map((p) => (
+            {packages.map((p) => (
               <article
                 className={`package${p.badge ? ' package--featured' : ''}`}
                 key={p.id}
@@ -181,18 +213,24 @@ export function HubPage() {
                     <li key={perk}>{perk}</li>
                   ))}
                 </ul>
+                {/* Into the basket, not straight to a sign-up wall: a
+                    visitor can fill a basket and see the total before they
+                    are asked for an account. */}
                 <Button
                   variant={p.badge ? 'primary' : 'secondary'}
                   block
-                  onClick={() => navigate(session ? '/account' : '/signup')}
+                  onClick={() => {
+                    add(p.id);
+                    navigate('/checkout');
+                  }}
                 >
-                  اختر الباقة
+                  أضِفها للسلة
                 </Button>
               </article>
             ))}
           </div>
           <p className="packages__note">
-            الأسعار شاملة الضريبة. تُضاف الألعاب إلى حسابك فور إتمام الدفع.
+            الأسعار شاملة الضريبة، والألعاب تنضاف لحسابكم أول ما يتم الدفع.
           </p>
         </section>
       </main>

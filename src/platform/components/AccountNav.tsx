@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ar } from '../lib/arabic';
 import { useAuth } from '../auth/AuthProvider';
+import { PlansMenu } from './PlansMenu';
+import { CartButton } from './CartButton';
 import './AccountNav.css';
 
 /**
@@ -20,6 +22,8 @@ export function AccountNav() {
   if (!session) {
     return (
       <div className="anav">
+        <PlansMenu />
+        <CartButton />
         <Link className="anav__link" to="/signin">
           تسجيل الدخول
         </Link>
@@ -34,6 +38,10 @@ export function AccountNav() {
 
   return (
     <div className="anav">
+      {/* Before the account button in the DOM, which in RTL puts it to that
+          button's right — where it was asked for. */}
+      <PlansMenu />
+      <CartButton />
       <Link className="anav__account" to="/account">
         <span className="anav__avatar" aria-hidden="true">
           {displayName.trim().charAt(0).toUpperCase()}

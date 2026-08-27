@@ -9,14 +9,16 @@ import {
   type HuroofLetterRow,
 } from '@platform/lib/admin';
 import { parseHuroofCsv, type HuroofParseResult } from '../lib/questionCsv';
+import { HEX_COUNT, PLAYABLE_LETTERS } from '../lib/letters';
 import './adminHuroof.css';
 
 /**
  * حروف's tab.
  *
- * The grid is the whole point of this screen. سين جيم degrades gracefully — a
- * thin category is simply not offered — but حروف needs all 25 letters or there
- * is no board at all, so the number that matters is which letter is weakest.
+ * The grid is the whole point of this screen. The alphabet is 28 and the board
+ * is 25, so up to three letters may sit a game out — but the 26th empty letter
+ * stops every board. The number that matters is therefore how many letters are
+ * covered against the 25 a board needs, not whether any single one is empty.
  *
  * It is a heatmap, which means the colour job is magnitude: one hue, more is
  * darker, four steps. Empty is not "step zero" of that ramp — it is a status,
@@ -66,13 +68,29 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
       covered: rows.length - empty.length,
       letters: rows.length,
       empty: empty.map((r) => r.letter),
-      // The weakest letter binds the whole board, exactly the way the weakest
-      // category binds a سين جيم match.
-      weakest: rows.length ? rows.reduce((a, b) => (b.active < a.active ? b : a)) : null,
+      // Among the letters that can actually be dealt, the thinnest decides how
+      // soon questions come round again. An empty letter is not "weakest" — it
+      // is simply not dealt, so it must not be what this reports.
+      weakest: rows
+        .filter((r) => r.active > 0)
+        .reduce<HuroofLetterRow | null>(
+          (a, b) => (a === null || b.active < a.active ? b : a),
+          null,
+        ),
     };
   }, [grid]);
 
-  const ready = grid !== null && totals.empty.length === 0;
+  const ready = grid !== null && totals.covered >= HEX_COUNT;
+
+  /**
+   * The grid's letters come from the database, not from this file, so an
+   * un-applied migration shows up here as a shorter alphabet. Without this
+   * check that reads as "حروف only has 25 letters" — a fact about the game
+   * rather than a fact about a database that is behind, which is the single
+   * most confusing way this can fail.
+   */
+  const dbLetters = grid?.length ?? 0;
+  const stale = grid !== null && dbLetters < PLAYABLE_LETTERS.length;
 
   async function onFile(file: File | undefined) {
     setSummary(null);
@@ -108,6 +126,21 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {!error && !grid && <Spinner label="جارٍ تحميل التغطية…" />}
 
+      {stale && (
+        <Card className="hfa-stale">
+          <h3 className="hfa-stale__title">قاعدة البيانات متأخّرة عن التطبيق</h3>
+          <p className="hfa-stale__body">
+            الأبجدية في قاعدة البيانات {ar(dbLetters)} حرفاً، والتطبيق يتوقّع{' '}
+            {ar(PLAYABLE_LETTERS.length)}. إلى أن تُطبَّق آخر ماجريشن، الشبكة تحتها ناقصة،
+            وأي إجابة تبدأ بحرف غير موجود عندها — مثل «ثعلب» — سيرفضها الاستيراد.
+          </p>
+          <p className="hfa-stale__body">
+            طبّق <code>supabase/migrations/20260816000600_huroof.sql</code> و
+            <code>20260816000700_huroof_rpc.sql</code> ثم أعِد تحميل الصفحة.
+          </p>
+        </Card>
+      )}
+
       {grid && (
         <StatRow>
           <Stat label="الأسئلة" value={ar(totals.questions)} />
@@ -115,7 +148,11 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
             label="الحروف المغطّاة"
             value={`${ar(totals.covered)}/${ar(totals.letters)}`}
             tone={ready ? 'good' : 'bad'}
-            hint={ready ? 'اللوحة جاهزة للبناء' : `ناقص: ${totals.empty.join('، ')}`}
+            hint={
+              ready
+                ? `اللوحة تسحب ${ar(HEX_COUNT)} منها`
+                : `ناقص ${ar(HEX_COUNT - totals.covered)} حرفاً للوصول إلى ${ar(HEX_COUNT)}`
+            }
           />
           <Stat
             label="أضعف حرف"
@@ -162,8 +199,8 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
               <h2 className="admin__barTitle">تغطية الحروف</h2>
               <p className="hfa-note">
                 {ready
-                  ? 'كل حرف عليه أسئلة، فاللوحة تُبنى. كلما زاد رصيد الحرف، تأخّر تكرار سؤاله.'
-                  : 'لا يمكن بناء أي لوحة قبل تغطية الحروف الخمسة والعشرين كلها — حرف واحد فارغ يوقف اللعبة كاملة.'}
+                  ? `الأبجدية ${ar(totals.letters)} حرفاً واللوحة ${ar(HEX_COUNT)}، فكل مباراة تسحب ${ar(HEX_COUNT)} حروف عشوائياً من المغطّاة. الحرف الفارغ يجلس المباراة، ولا يُحذف.`
+                  : `اللوحة تحتاج ${ar(HEX_COUNT)} حرفاً عليها أسئلة، والمغطّى الآن ${ar(totals.covered)} فقط.`}
               </p>
               {/* A legend, because the colour carries magnitude. Every cell
                   prints its count too, so nothing here is colour-only. */}
@@ -215,10 +252,16 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
                 {fileName} — {ar(parsed.rows.length)} سؤالاً صالحاً
               </p>
               <div className="admin__counts">
-                {parsed.missing.length === 0 ? (
-                  <span className="admin__gamespill">الملف يغطي الحروف كلها</span>
+                {parsed.enough ? (
+                  <span className="admin__gamespill">
+                    يغطي {ar(parsed.covered)} حرفاً — يكفي للوحة وحده
+                  </span>
                 ) : (
-                  <span>الملف وحده لا يغطي: {parsed.missing.join('، ')}</span>
+                  <span>
+                    يغطي {ar(parsed.covered)} حرفاً من {ar(HEX_COUNT)} المطلوبة
+                    {parsed.missing.length > 0 &&
+                      ` — بلا أسئلة: ${parsed.missing.join('، ')}`}
+                  </span>
                 )}
               </div>
 

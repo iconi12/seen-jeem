@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { gameReducer, initialState, usedCount, winnerOf, type Action } from './gameReducer';
-import { DEFAULT_SELECTION } from '../data/categories';
+import { DEFAULT_SELECTION, getCategory } from '../data/categories';
+import type { Category } from '../types';
 import { buildCells } from '../lib/board';
 import type { GameState, TeamIndex } from '../types';
 import {
@@ -22,7 +23,10 @@ function run(state: GameState, ...actions: Action[]): GameState {
  * bank via buildCells() with a deterministic RNG.
  */
 function fixtureCells() {
-  return buildCells(DEFAULT_SELECTION, rng);
+  return buildCells(
+    DEFAULT_SELECTION.map(getCategory).filter((c): c is Category => Boolean(c)),
+    rng,
+  );
 }
 
 function selected(): GameState {

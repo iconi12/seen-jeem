@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CategoryImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
@@ -9,6 +10,7 @@ import { useGame } from '../state/GameContext';
 import { usedCount } from '../state/gameReducer';
 import { CELLS_PER_GAME, type Cell } from '../types';
 import '../components/game.css';
+import { ROUTE } from '../route';
 
 function CellButton({ cell, onOpen }: { cell: Cell; onOpen: (cell: Cell) => void }) {
   // An answered cell stays clickable so the question and answer can be
@@ -45,10 +47,10 @@ export function BoardPage() {
 
   // Route guard: no board without a game, and jump to the result when finished.
   useEffect(() => {
-    if (state.cells.length === 0) navigate('/seen-jeem/setup', { replace: true });
-    else if (state.phase === 'finished') navigate('/seen-jeem/result', { replace: true });
-    else if (state.phase === 'question') navigate('/seen-jeem/question', { replace: true });
-    else if (state.phase === 'reveal') navigate('/seen-jeem/reveal', { replace: true });
+    if (state.cells.length === 0) navigate(`${ROUTE}/setup`, { replace: true });
+    else if (state.phase === 'finished') navigate(`${ROUTE}/result`, { replace: true });
+    else if (state.phase === 'question') navigate(`${ROUTE}/question`, { replace: true });
+    else if (state.phase === 'reveal') navigate(`${ROUTE}/reveal`, { replace: true });
   }, [state.cells.length, state.phase, navigate]);
 
   const activeTeam = state.teams[state.activeTeam];
@@ -57,7 +59,11 @@ export function BoardPage() {
     dispatch(cell.used ? { type: 'reviewCell', key: cell.key } : { type: 'pickCell', key: cell.key });
 
   return (
-    <div className="sj-screen">
+    // --board, not plain --screen: this one screen must FIT the viewport
+    // rather than merely fill it. Everything on it — the score bar, the
+    // progress row, the thirty-six cells — has to be reachable without
+    // scrolling, on a phone and on a television alike.
+    <div className="sj-screen sj-screen--board">
       <div className="sj-bar">
         <Logo to="/" />
         <span className="sj-bar__divider" />
@@ -127,7 +133,20 @@ export function BoardPage() {
                 ))}
               </div>
 
-              <h2 className="sj-cat__name">{tile.categoryName}</h2>
+              {/* The picture fills the middle of the tile and the name goes
+                  away with it: on a television the picture identifies the
+                  category faster than the word does, and the word underneath
+                  was spending height the cells needed. The name comes back
+                  the moment there is no picture — the alt text keeps it for
+                  a screen reader either way. */}
+              <div className="sj-cat__id">
+                <CategoryImage
+                  src={tile.categoryImageUrl}
+                  className="sj-cat__pic"
+                  alt={tile.categoryName}
+                  fallback={<h2 className="sj-cat__name">{tile.categoryName}</h2>}
+                />
+              </div>
 
               <div className="sj-cat__side">
                 {tile.end.map((cell) => (

@@ -1,0 +1,225 @@
+/* ============================================================
+   Coupons, and the orders they were used on.
+   ============================================================ */
+
+.cpns__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.cpns__summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  max-width: 620px;
+}
+
+.cpns__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cpn {
+  padding: 14px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.cpn.is-open {
+  padding: 18px 22px;
+  border-color: var(--btn);
+}
+
+/* Stopped, not deleted. Marked with a stripe so a long list can be scanned
+   for what is actually live. */
+.cpn--off {
+  background: var(--surface-alt);
+  border-inline-start: 4px solid var(--warn);
+}
+
+.cpn__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cpn__head .pbtn {
+  margin-inline-start: auto;
+}
+
+.cpn__code {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+.cpn__value {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--btn);
+}
+
+.cpn__used {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.cpn__chip {
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(224, 162, 27, 0.16);
+  color: #7a5504;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cpn__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--brand-tint);
+}
+
+.cpn__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.cpn__grid:nth-of-type(2),
+.cpn__grid:nth-of-type(3) {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.cpn__field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cpn__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cpn__rowlabel {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cpn__bad {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+
+.cpn__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cpn__note {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* ── The orders table ────────────────────── */
+.cpns__h {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 30px 0 12px;
+}
+
+.cpns__tablewrap {
+  overflow-x: auto;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.cpns__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.cpns__table th,
+.cpns__table td {
+  padding: 11px 14px;
+  text-align: start;
+  border-block-end: 1px solid var(--brand-tint);
+  white-space: nowrap;
+}
+.cpns__table thead th {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-alt);
+}
+.cpns__table tbody tr:last-child td {
+  border-block-end: none;
+}
+
+.cpns__email {
+  color: var(--ink-muted);
+}
+
+.cpns__num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Status is a state, and it ships with the word — the colour only
+   reinforces what the text already says. */
+.cpns__status {
+  padding: 3px 11px;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--grey-used);
+  color: var(--ink-muted);
+}
+.cpns__status--paid {
+  background: rgba(31, 169, 122, 0.14);
+  color: #11694b;
+}
+.cpns__status--pending_payment {
+  background: rgba(224, 162, 27, 0.16);
+  color: #7a5504;
+}
+.cpns__status--failed,
+.cpns__status--cancelled {
+  background: rgba(214, 69, 80, 0.12);
+  color: var(--danger);
+}
+
+@media (max-width: 767px) {
+  .cpn {
+    padding: 13px 14px;
+  }
+  .cpn__grid,
+  .cpn__grid:nth-of-type(2),
+  .cpn__grid:nth-of-type(3) {
+    grid-template-columns: 1fr;
+  }
+}

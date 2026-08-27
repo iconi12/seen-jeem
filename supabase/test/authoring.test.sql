@@ -86,20 +86,36 @@ begin
 end
 $$;
 
--- A corrected answer should update in place.
+-- A corrected answer arrives as a NEW question.
+--
+-- This reverses what this test used to assert, deliberately. The answer is
+-- part of a question's identity now, so that a picture category can ask one
+-- prompt over many pictures; the price is that a re-import cannot tell
+-- "I fixed a typo in the answer" apart from "here is another question with
+-- the same prompt", and it has to assume the second. Fixing an answer is a
+-- job for the admin panel. Asserted here so the price stays visible.
 do $$
-declare v_res jsonb;
+declare v_res jsonb; v_before integer; v_after integer;
 begin
+  select count(*) into v_before from public.questions;
+
   select jsonb_agg(to_jsonb(t)) into v_res
   from public.admin_import_questions('[
     {"category_slug":"his","level":1,"text_ar":"سؤال مستورد أول","answer_ar":"إجابة مصحّحة"}
   ]'::jsonb) t;
 
-  perform test_assert((select v_res -> 0 ->> 'outcome') = 'updated', 'changed answer updates');
+  select count(*) into v_after from public.questions;
+
+  perform test_assert((select v_res -> 0 ->> 'outcome') = 'inserted',
+    'a changed answer inserts rather than updates');
+  perform test_assert(v_after = v_before + 1, 'and adds exactly one row');
   perform test_assert(
-    (select answer_ar from public.questions
-      where btrim(text_ar) = 'سؤال مستورد أول') = 'إجابة مصحّحة',
-    'the new answer was actually stored');
+    (select count(*) from public.questions where btrim(text_ar) = 'سؤال مستورد أول') = 2,
+    'both answers now sit under the same prompt');
+  perform test_assert(
+    exists (select 1 from public.questions
+             where btrim(text_ar) = 'سؤال مستورد أول' and answer_ar = 'إجابة أ'),
+    'and the original is still there to be deleted by hand');
 end
 $$;
 

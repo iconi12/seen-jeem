@@ -16,7 +16,7 @@
    ============================================================ */
 
 /* Grid on one side, the reading of it on the other — the grid is only
-   460px wide and would otherwise leave a dead column across the card. */
+   560px wide and would otherwise leave a dead column across the card. */
 .hfa-cover {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -41,12 +41,12 @@
 
 .hfa-grid {
   display: grid;
-  /* Five columns, not auto-fill. 25 letters in an auto grid wraps to 11+11+3,
-     which reads as an accident; five rows of five is the shape of the board
-     these letters actually sit on. */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Seven columns, not auto-fill: the alphabet is 28, which is 7×4 exactly.
+     An auto grid wraps it at whatever the card width allows and the ragged
+     last row reads as an accident. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  width: min(460px, 100%);
+  width: min(560px, 100%);
   margin: 16px 0 0;
   padding: 0;
   list-style: none;
@@ -85,8 +85,9 @@
   background: #6d83e8;
 }
 
-/* Empty is a status, not the bottom of the ramp: it means the board cannot
-   be built at all, which is a different kind of fact from "few questions". */
+/* Empty is a status, not the bottom of the ramp. It is not fatal on its own —
+   the board deals 25 of 28, so three may sit out — but it is a different kind
+   of fact from "few questions" and should not read as the palest blue. */
 .hfa-cell--0 {
   background: rgba(214, 69, 80, 0.1);
   border-color: var(--danger);
@@ -199,4 +200,39 @@
   .hfa-cell__letter {
     font-size: 19px;
   }
+}
+
+/* ── Version skew ────────────────────────────
+   The grid is drawn from the database's own letter list, so a database that
+   is behind the app looks like a smaller alphabet rather than like an
+   un-applied migration. This says which it is. */
+.hfa-stale {
+  border-color: var(--warn);
+  background: rgba(224, 162, 27, 0.08);
+}
+
+.hfa-stale__title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #8a6410;
+}
+
+.hfa-stale__body {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink-muted);
+}
+.hfa-stale__body:last-child {
+  margin-bottom: 0;
+}
+.hfa-stale__body code {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  direction: ltr;
+  display: inline-block;
+  font-size: 13px;
 }

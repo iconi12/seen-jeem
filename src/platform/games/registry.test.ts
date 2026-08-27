@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES, LIVE_GAMES } from './registry';
+import { DOT_NEAR_DIGIT } from '../lib/arabic';
 
 /**
  * The Arabic-Indic zero, ٠ (U+0660), is drawn as a small centred dot — the
@@ -11,7 +12,8 @@ import { GAMES, LIVE_GAMES } from './registry';
  * screenshot, so it stays as a guard. Use a word or a comma between numbers,
  * never a dot.
  */
-const DOT_NEAR_DIGIT = /[٠-٩][\s]*[·•‧∙]|[·•‧∙][\s]*[٠-٩]/u;
+// The pattern itself now lives in lib/arabic.ts, where the repo-wide
+// source scan in lib/copy.test.ts can share it.
 
 describe('the registry', () => {
   it('gives every game a unique id and route', () => {
@@ -33,7 +35,6 @@ describe('the registry', () => {
   it('gives every game text for the picker card', () => {
     for (const g of GAMES) {
       expect(g.nameAr.trim()).not.toBe('');
-      expect(g.markAr).toHaveLength(1);
       expect(g.descriptionAr.trim()).not.toBe('');
       expect(g.factsAr.length).toBeGreaterThanOrEqual(3);
     }
@@ -54,14 +55,14 @@ describe('the registry', () => {
 describe('the homoglyph guard itself', () => {
   it('catches both patterns that shipped', () => {
     expect(DOT_NEAR_DIGIT.test('٦ فئات · ٣ مستويات')).toBe(true);
-    expect(DOT_NEAR_DIGIT.test('٢٥ سداسية · ٢٥ حرفاً')).toBe(true);
+    expect(DOT_NEAR_DIGIT.test('٢٥ خلية · ٢٥ حرفاً')).toBe(true);
   });
 
   it('allows numbers joined by a word or a comma', () => {
     expect(DOT_NEAR_DIGIT.test('٣٦ سؤالاً في كل لعبة')).toBe(false);
     expect(DOT_NEAR_DIGIT.test('ستّ فئات على ثلاثة مستويات')).toBe(false);
     expect(DOT_NEAR_DIGIT.test('٦ فئات و٣ مستويات')).toBe(false);
-    expect(DOT_NEAR_DIGIT.test('٢٥ سداسية، ٢٥ حرفاً')).toBe(false);
+    expect(DOT_NEAR_DIGIT.test('٢٥ خلية، ٢٥ حرفاً')).toBe(false);
   });
 
   it('leaves a dot alone when no number is near it', () => {

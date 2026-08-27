@@ -1,15 +1,18 @@
 import { ar } from '@platform/lib/arabic';
 import { parseCsvRecords } from '@platform/lib/csv';
-import { BOARD_LETTERS, answerLetter, describeLetterError } from './letters';
+import { HEX_COUNT, PLAYABLE_LETTERS, answerLetter, describeLetterError } from './letters';
 
 /**
  * Turns an uploaded CSV into rows `admin_import_huroof` accepts.
  *
  * Two columns, and no letter column: the hexagon is derived from the answer
  * by the database. This parser derives it too — not to send it, but to tell
- * the author *before* they upload which rows have no home and which letters
- * their file still leaves empty. A board needs all 25, so a file that covers
- * 24 is not 96% of a game, it is no game at all.
+ * the author *before* they upload which rows have no home and how close the
+ * file gets to a playable board.
+ *
+ * The alphabet is 28 and the board is 25, so a file covering 26 letters is
+ * fine and one covering 24 builds nothing at all — which is why `covered`
+ * is reported as a number against HEX_COUNT rather than as a percentage.
  */
 
 const COLUMN_ALIASES = {
@@ -32,10 +35,14 @@ export interface CsvIssue {
 export interface HuroofParseResult {
   rows: ParsedHuroofQuestion[];
   issues: CsvIssue[];
-  /** Rows per board letter, in board order. */
+  /** Rows per letter, in alphabet order. */
   counts: Record<string, number>;
-  /** Board letters this file leaves with nothing. */
+  /** Letters this file leaves with nothing. Up to three is survivable. */
   missing: string[];
+  /** How many letters the file covers. A board needs HEX_COUNT of them. */
+  covered: number;
+  /** True when this file alone could build a board. */
+  enough: boolean;
 }
 
 function pick(record: Record<string, string>, aliases: readonly string[]): string {
@@ -58,7 +65,7 @@ export function parseHuroofCsv(input: string): HuroofParseResult {
   const { headers, records } = parseCsvRecords(input);
 
   const counts: Record<string, number> = Object.fromEntries(
-    BOARD_LETTERS.map((l) => [l, 0]),
+    PLAYABLE_LETTERS.map((l) => [l, 0]),
   );
   const issues: CsvIssue[] = [];
   const rows: ParsedHuroofQuestion[] = [];
@@ -67,7 +74,9 @@ export function parseHuroofCsv(input: string): HuroofParseResult {
     rows,
     issues,
     counts,
-    missing: [...BOARD_LETTERS],
+    missing: [...PLAYABLE_LETTERS],
+    covered: 0,
+    enough: false,
   });
 
   if (records.length === 0) {
@@ -123,10 +132,14 @@ export function parseHuroofCsv(input: string): HuroofParseResult {
     rows.push({ text_ar: question, answer_ar: answer, letter: derived.letter });
   });
 
+  const covered = PLAYABLE_LETTERS.filter((l) => (counts[l] ?? 0) > 0);
+
   return {
     rows,
     issues,
     counts,
-    missing: BOARD_LETTERS.filter((l) => counts[l] === 0),
+    missing: PLAYABLE_LETTERS.filter((l) => counts[l] === 0),
+    covered: covered.length,
+    enough: covered.length >= HEX_COUNT,
   };
 }

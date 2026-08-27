@@ -36,20 +36,38 @@ export class HuroofError extends Error {
     return this.raw.includes('room_code_taken');
   }
 
-  /** The letters with no questions at all, if that is why this failed. */
-  get missingLetters(): string[] | null {
-    const m = /missing_letters:\s*(.+)/.exec(this.raw);
-    return m ? m[1]!.split('،').map((s) => s.trim()).filter(Boolean) : null;
+  /**
+   * When the bank is too thin to deal a board: how many letters are covered,
+   * how many are needed, and which are empty.
+   *
+   * The alphabet is larger than the board, so a few empty letters are fine —
+   * the failure is a shortfall, not the presence of an empty letter.
+   */
+  get shortfall(): { covered: number; needed: number; empty: string[] } | null {
+    const m = /not_enough_letters:\s*(\d+)\s+of\s+(\d+)\s+covered,\s*empty:\s*(.*)/.exec(
+      this.raw,
+    );
+    if (!m) return null;
+    return {
+      covered: Number(m[1]),
+      needed: Number(m[2]),
+      empty: m[3]!.split('،').map((s) => s.trim()).filter(Boolean),
+    };
   }
 
   /** What to put on screen in Arabic. */
   get arabic(): string {
-    const missing = this.missingLetters;
-    if (missing) {
-      return `لا توجد أسئلة للحروف: ${missing.join('، ')}. لا يمكن بناء اللوحة قبل تغطية الحروف الخمسة والعشرين كلها.`;
+    const short = this.shortfall;
+    if (short) {
+      return (
+        `الحروف المغطّاة ${short.covered} من ${short.needed} المطلوبة لبناء اللوحة` +
+        (short.empty.length ? ` — بلا أسئلة: ${short.empty.join('، ')}` : '') +
+        '.'
+      );
     }
     if (this.raw.includes('entitlement_required')) {
-      return 'ما عندكم لعبة متبقية. جدّدوا الاشتراك وارجعوا.';
+      // There is no subscription to renew; games are bought in packages.
+      return 'ما عندكم ألعاب متبقية — اشتروا باقة وترجعون تلعبون.';
     }
     if (this.raw.includes('not_authenticated')) return 'سجّلوا الدخول أولاً.';
     if (this.raw.includes('bad_or_expired_token')) {

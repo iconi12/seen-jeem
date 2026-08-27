@@ -4,11 +4,12 @@ import {
   buildBoard,
   cellsFromLetters,
   coverage,
-  missingLetters,
-  MissingLettersError,
+  coveredLetters,
+  emptyLetters,
+  NotEnoughLettersError,
   shuffle,
 } from './bank';
-import { BOARD_LETTERS, answerLetter } from './letters';
+import { HEX_COUNT, PLAYABLE_LETTERS, answerLetter } from './letters';
 import { BOARD_SIZE } from '../types';
 import { DEMO_QUESTIONS } from './demoBank';
 
@@ -28,7 +29,7 @@ describe('the demo bank', () => {
 
   it('files every question under a real board letter', () => {
     for (const [letter, ids] of bank.byLetter) {
-      expect(BOARD_LETTERS).toContain(letter);
+      expect(PLAYABLE_LETTERS).toContain(letter);
       for (const id of ids) {
         const q = bank.byId.get(id)!;
         const derived = answerLetter(q.answerAr);
@@ -42,16 +43,15 @@ describe('the demo bank', () => {
     expect(bank.rejected).toEqual([]);
   });
 
-  it('covers all 25 letters, so a board can actually be built', () => {
-    // The whole game hinges on this. A single empty letter and there is no
-    // board at all, unlike سين جيم where a thin category is simply not offered.
-    expect(missingLetters(bank)).toEqual([]);
+  it('covers the whole alphabet, so a board can always be built', () => {
+    expect(emptyLetters(bank)).toEqual([]);
+    expect(coveredLetters(bank)).toHaveLength(PLAYABLE_LETTERS.length);
   });
 
   it('reports coverage for every letter', () => {
     const cov = coverage(bank);
-    expect(Object.keys(cov)).toHaveLength(25);
-    for (const l of BOARD_LETTERS) expect(cov[l]).toBeGreaterThan(0);
+    expect(Object.keys(cov)).toHaveLength(PLAYABLE_LETTERS.length);
+    for (const l of PLAYABLE_LETTERS) expect(cov[l]).toBeGreaterThan(0);
   });
 
   it('holds every demo question', () => {
@@ -65,20 +65,27 @@ describe('the demo bank', () => {
 });
 
 describe('a bank with holes', () => {
-  it('names the letters that are missing', () => {
+  it('names the letters that are empty', () => {
     const bank = buildBank([{ textAr: 'س', answerAr: 'مصر' }]);
-    const missing = missingLetters(bank);
-    expect(missing).toHaveLength(24);
-    expect(missing).not.toContain('م');
+    const empty = emptyLetters(bank);
+    expect(empty).toHaveLength(PLAYABLE_LETTERS.length - 1);
+    expect(empty).not.toContain('م');
+  });
+
+  it('files ث ذ ظ rather than refusing them', () => {
+    const bank = buildBank([
+      { textAr: 'س', answerAr: 'ثعلب' },
+      { textAr: 'س', answerAr: 'ذهب' },
+      { textAr: 'س', answerAr: 'ظل' },
+    ]);
+    expect(bank.rejected).toEqual([]);
+    expect(coveredLetters(bank)).toEqual(['ث', 'ذ', 'ظ']);
   });
 
   it('records why an answer was refused instead of dropping it', () => {
-    const bank = buildBank([
-      { textAr: 'س', answerAr: 'ثعلب' },
-      { textAr: 'س', answerAr: 'Paris' },
-    ]);
+    const bank = buildBank([{ textAr: 'س', answerAr: 'Paris' }]);
     expect(bank.byId.size).toBe(0);
-    expect(bank.rejected.map((r) => r.reason)).toEqual(['dropped', 'not-arabic']);
+    expect(bank.rejected.map((r) => r.reason)).toEqual(['not-arabic']);
   });
 });
 
@@ -107,9 +114,22 @@ describe('buildBoard', () => {
     expect(cells).toHaveLength(BOARD_SIZE * BOARD_SIZE);
   });
 
-  it('uses each of the 25 letters exactly once', () => {
+  it('deals HEX_COUNT distinct letters drawn from the alphabet', () => {
     const cells = buildBoard(bank, prng());
-    expect([...cells.map((c) => c.letter)].sort()).toEqual([...BOARD_LETTERS].sort());
+    const letters = cells.map((c) => c.letter);
+    expect(new Set(letters).size).toBe(HEX_COUNT);
+    for (const l of letters) expect(PLAYABLE_LETTERS).toContain(l);
+  });
+
+  it('leaves a different three out from game to game', () => {
+    // The point of a 28-letter alphabet on a 25-hexagon board: which letters
+    // sit out should vary, or the extra three are decoration.
+    const left = (seed: number) => {
+      const on = new Set(buildBoard(bank, prng(seed)).map((c) => c.letter));
+      return PLAYABLE_LETTERS.filter((l) => !on.has(l)).join('');
+    };
+    const seen = new Set([left(1), left(2), left(3), left(4), left(5)]);
+    expect(seen.size).toBeGreaterThan(1);
   });
 
   it('starts with every hexagon unclaimed', () => {
@@ -137,20 +157,30 @@ describe('buildBoard', () => {
     expect(a).not.toBe(b);
   });
 
-  it('refuses to build when a letter has no questions, and says which', () => {
+  it('still builds with three letters empty — that is what the spare three are for', () => {
+    const thin = buildBank(
+      DEMO_QUESTIONS.filter((q) => !['ث', 'ذ', 'ظ'].includes(q.answerAr[0]!)),
+    );
+    expect(emptyLetters(thin)).toEqual(['ث', 'ذ', 'ظ']);
+    expect(buildBoard(thin, prng())).toHaveLength(BOARD_SIZE * BOARD_SIZE);
+  });
+
+  it('refuses to build once a fourth letter goes empty, and says how short', () => {
     const thin = buildBank([{ textAr: 'س', answerAr: 'مصر' }]);
-    expect(() => buildBoard(thin, prng())).toThrow(MissingLettersError);
+    expect(() => buildBoard(thin, prng())).toThrow(NotEnoughLettersError);
     try {
       buildBoard(thin, prng());
     } catch (e) {
-      expect((e as MissingLettersError).letters).toContain('ب');
-      expect((e as Error).message).toContain('لا توجد أسئلة');
+      expect((e as NotEnoughLettersError).covered).toBe(1);
+      expect((e as NotEnoughLettersError).empty).toContain('ب');
+      expect((e as Error).message).toContain('المغطّاة');
     }
   });
 });
 
 describe('cellsFromLetters', () => {
-  const letters = [...BOARD_LETTERS];
+  // Whatever 25 the database dealt; the client places them, it does not choose.
+  const letters = PLAYABLE_LETTERS.slice(0, HEX_COUNT);
 
   it('fills the board in the order the database gave', () => {
     const cells = cellsFromLetters(letters);

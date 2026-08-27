@@ -1,0 +1,301 @@
+/* ============================================================
+   The basket and the checkout.
+   ============================================================ */
+
+.co {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-alt);
+}
+
+.co__main {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 40px 20px 56px;
+  flex: 1;
+}
+
+.co__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.co__sub {
+  margin: 6px 0 22px;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+/* ── The lines ───────────────────────────── */
+.co__lines {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.co__line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.co__lineid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.co__linename {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.co__lineunit {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.co__qty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.co__qty button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--btn);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+}
+.co__qty button:hover {
+  background: var(--brand-tint);
+  border-color: var(--btn);
+}
+.co__qtynum {
+  min-width: 28px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.co__linetotal {
+  flex: none;
+  min-width: 84px;
+  text-align: end;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--btn);
+  font-variant-numeric: tabular-nums;
+}
+
+.co__drop {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+}
+.co__drop:hover {
+  color: var(--danger);
+  background: rgba(214, 69, 80, 0.08);
+}
+
+/* ── The coupon ──────────────────────────── */
+.co__coupon {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.co__couponfield {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+}
+
+.co__bad {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+.co__good {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ok);
+}
+
+/* ── The totals ──────────────────────────── */
+.co__totals {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+  transition: opacity var(--t-fast);
+}
+
+/* Re-pricing holds the previous figures at reduced opacity rather than
+   swapping in a spinner: the box keeps its height, so the button under it
+   does not jump out from under the cursor mid-click. */
+.co__totals.is-stale {
+  opacity: 0.55;
+}
+
+.co__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 16px;
+  color: var(--ink-muted);
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.co__row--off {
+  color: var(--ok);
+  font-weight: 700;
+}
+.co__row--final {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--brand-border);
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.co__games {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* ── The wall ────────────────────────────── */
+/* Warning-toned, not danger-toned: nothing is broken, the feature simply is
+   not connected. It is loud enough that nobody can miss it and quiet enough
+   that it does not read as an error. */
+.co__wall {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(224, 162, 27, 0.5);
+  border-radius: var(--r-lg);
+  background: rgba(224, 162, 27, 0.09);
+}
+.co__wallhead {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #7a5504;
+}
+.co__wall p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+/* Red, not amber. The amber box says "not finished yet"; this one says a
+   secret key is readable by every visitor, which is a different order of
+   thing and must not look like the same notice. */
+.co__alarm {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 2px solid #b42318;
+  border-radius: var(--r-lg);
+  background: rgba(180, 35, 24, 0.08);
+}
+.co__alarm .co__wallhead {
+  color: #8a1c13;
+}
+.co__alarm p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #6b1610;
+}
+
+.co__actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+@media (max-width: 640px) {
+  .co__line {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .co__lineid {
+    flex-basis: 100%;
+  }
+  .co__linetotal {
+    margin-inline-start: auto;
+  }
+  .co__coupon {
+    flex-wrap: wrap;
+  }
+  .co__couponfield {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .co__actions .pbtn {
+    width: 100%;
+  }
+}
+
+/* The raw failure, kept small and quiet. It is for whoever is fixing the
+   site, not for the customer — but it belongs on the screen, because a
+   failure whose Arabic is the generic catch-all otherwise leaves nothing
+   at all to go on. */
+.co__detail {
+  margin: 6px 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-faint, var(--ink-muted));
+  word-break: break-word;
+}
+
+/* Moyasar's script draws its own markup in here and brings its own
+   stylesheet, so this only gives it room and a little breathing space. */
+.co__form {
+  margin-top: 20px;
+  min-height: 220px;
+}
+
+.co__note {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}

@@ -11,7 +11,7 @@
  * question cannot be filed under a letter its answer does not start with.
  */
 
-import { BOARD_LETTERS, answerLetter } from './letters';
+import { HEX_COUNT, PLAYABLE_LETTERS, answerLetter } from './letters';
 import { allCoords } from './hex';
 import type { Cell, Question } from '../types';
 import { DEMO_QUESTIONS, type SeedQuestion } from './demoBank';
@@ -30,7 +30,7 @@ export const CANDIDATES_PER_HEX = 5;
 
 export function buildBank(source: readonly SeedQuestion[] = DEMO_QUESTIONS): Bank {
   const byId = new Map<string, Question>();
-  const byLetter = new Map<string, string[]>(BOARD_LETTERS.map((l) => [l, []]));
+  const byLetter = new Map<string, string[]>(PLAYABLE_LETTERS.map((l) => [l, []]));
   const rejected: Bank['rejected'] = [];
 
   source.forEach((q, i) => {
@@ -47,15 +47,20 @@ export function buildBank(source: readonly SeedQuestion[] = DEMO_QUESTIONS): Ban
   return { byId, byLetter, rejected };
 }
 
-/** Board letters with no questions at all — the board cannot be built. */
-export function missingLetters(bank: Bank): string[] {
-  return BOARD_LETTERS.filter((l) => (bank.byLetter.get(l) ?? []).length === 0);
+/** Letters holding no questions. Three of these are survivable; four are not. */
+export function emptyLetters(bank: Bank): string[] {
+  return PLAYABLE_LETTERS.filter((l) => (bank.byLetter.get(l) ?? []).length === 0);
 }
 
-/** Questions per board letter, for the coverage grid. */
+/** Letters that could take a hexagon. A board needs HEX_COUNT of them. */
+export function coveredLetters(bank: Bank): string[] {
+  return PLAYABLE_LETTERS.filter((l) => (bank.byLetter.get(l) ?? []).length > 0);
+}
+
+/** Questions per letter, for the coverage grid. */
 export function coverage(bank: Bank): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const l of BOARD_LETTERS) out[l] = (bank.byLetter.get(l) ?? []).length;
+  for (const l of PLAYABLE_LETTERS) out[l] = (bank.byLetter.get(l) ?? []).length;
   return out;
 }
 
@@ -74,25 +79,38 @@ export function shuffle<T>(items: readonly T[], rnd: () => number = Math.random)
   return a;
 }
 
-export class MissingLettersError extends Error {
-  constructor(public readonly letters: string[]) {
-    super(`لا توجد أسئلة للحروف: ${letters.join('، ')}`);
-    this.name = 'MissingLettersError';
+export class NotEnoughLettersError extends Error {
+  constructor(
+    public readonly covered: number,
+    public readonly empty: string[],
+  ) {
+    super(
+      `الحروف المغطّاة ${covered} من ${HEX_COUNT} المطلوبة` +
+        (empty.length ? ` — بلا أسئلة: ${empty.join('، ')}` : ''),
+    );
+    this.name = 'NotEnoughLettersError';
   }
 }
 
 /**
- * Lays the 25 letters onto the rhombus in a shuffled order and gives each
- * hexagon its candidate questions.
+ * Deals HEX_COUNT letters onto the rhombus and gives each hexagon its
+ * candidate questions.
  *
- * @throws MissingLettersError if any board letter has no questions — better
- *         a named failure at build time than a hexagon nobody can answer.
+ * The alphabet is larger than the board, so one shuffle does two jobs: it
+ * picks WHICH letters play and where each lands. A letter with no questions
+ * is simply not in the running — it sits the game out rather than being
+ * banned from the alphabet, which is what an earlier version did.
+ *
+ * @throws NotEnoughLettersError when fewer than HEX_COUNT letters have any
+ *         questions — a named failure beats a hexagon nobody can answer.
  */
 export function buildBoard(bank: Bank, rnd: () => number = Math.random): Cell[] {
-  const missing = missingLetters(bank);
-  if (missing.length) throw new MissingLettersError(missing);
+  const covered = coveredLetters(bank);
+  if (covered.length < HEX_COUNT) {
+    throw new NotEnoughLettersError(covered.length, emptyLetters(bank));
+  }
 
-  const letters = shuffle(BOARD_LETTERS, rnd);
+  const letters = shuffle(covered, rnd).slice(0, HEX_COUNT);
 
   return allCoords().map(({ c, r }, i) => {
     const letter = letters[i]!;

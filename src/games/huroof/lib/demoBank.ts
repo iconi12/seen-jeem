@@ -11,7 +11,7 @@
  * `supabase/seed/huroof.csv` and is loaded through the admin importer.
  */
 
-import { BOARD_LETTERS } from './letters';
+import { PLAYABLE_LETTERS } from './letters';
 
 export interface SeedQuestion {
   textAr: string;
@@ -21,7 +21,7 @@ export interface SeedQuestion {
 /** Enough for five candidates a hexagon without repeating within a game. */
 export const DEMO_PER_LETTER = 5;
 
-export const DEMO_QUESTIONS: readonly SeedQuestion[] = BOARD_LETTERS.flatMap((letter) =>
+export const DEMO_QUESTIONS: readonly SeedQuestion[] = PLAYABLE_LETTERS.flatMap((letter) =>
   Array.from({ length: DEMO_PER_LETTER }, (_, i) => ({
     textAr: `سؤال تجريبي على حرف ${letter} — رقم ${i + 1}`,
     // The answer really does start with the letter, so the demo bank goes

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { ApiError, ERROR_MESSAGES_AR, replayGame } from '../data/api';
 import { useGame } from '../state/GameContext';
+import { ROUTE } from '../route';
 
 /**
  * Entry point for "play this game again".
@@ -26,7 +27,7 @@ export function ReplayPage() {
       try {
         const { cells, gameId: newId } = await replayGame(gameId);
         dispatch({ type: 'startGame', cells, gameId: newId });
-        navigate('/seen-jeem/play', { replace: true });
+        navigate(`${ROUTE}/play`, { replace: true });
       } catch (err) {
         setError(
           err instanceof ApiError ? ERROR_MESSAGES_AR[err.code] : ERROR_MESSAGES_AR.unknown,

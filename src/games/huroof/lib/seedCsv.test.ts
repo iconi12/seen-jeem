@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '@platform/lib/csv';
-import { BOARD_LETTERS, answerLetter } from './letters';
+import { HEX_COUNT, PLAYABLE_LETTERS, answerLetter } from './letters';
 
 const path = fileURLToPath(new URL('../../../../supabase/seed/huroof.csv', import.meta.url));
 
@@ -52,11 +52,17 @@ describe('the starter bank on disk', () => {
     expect(refused).toEqual([]);
   });
 
-  it('covers all 25 letters, so a board can be built the moment it is imported', () => {
+  it('covers enough letters to build a board the moment it is imported', () => {
     const covered = new Set(
       questions.map((q) => answerLetter(q.answerAr)).flatMap((r) => (r.ok ? [r.letter] : [])),
     );
-    expect(BOARD_LETTERS.filter((l) => !covered.has(l))).toEqual([]);
+    // 25 of the 28, not all 28: the board deals 25, so the starter bank only
+    // has to reach that bar. Naming the gap keeps the failure readable.
+    const empty = PLAYABLE_LETTERS.filter((l) => !covered.has(l));
+    expect(
+      PLAYABLE_LETTERS.length - empty.length,
+      `empty letters: ${empty.join('، ') || 'none'}`,
+    ).toBeGreaterThanOrEqual(HEX_COUNT);
   });
 
   it('has no duplicate question text, which the importer would reject anyway', () => {

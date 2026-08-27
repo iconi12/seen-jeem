@@ -1,0 +1,136 @@
+// PASTE-READY — Supabase Dashboard → Edge Functions → Deploy a new function.
+//
+// Identical logic to supabase/functions/moyasar-webhook/index.ts, with the shared
+// CORS module inlined so it is a single self-contained file.
+//
+// Verify JWT: **OFF**. Moyasar calls this and carries no Supabase
+// session. It is protected by the ?token= in the URL and by verifying the
+// payment against Moyasar itself — never by trusting the body.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+/**
+ * Moyasar's callback. This is the only thing that may mark an order paid.
+ *
+ * Three defences, and the third is the one that matters:
+ *
+ *   1. A shared token in the URL, so a stranger who guesses the function
+ *      name still gets nothing.
+ *   2. The body is NOT trusted. Anybody can POST JSON that says
+ *      {"status":"paid"} — so the payment id is taken from the body and
+ *      then the payment is FETCHED FROM MOYASAR to find out what it
+ *      really is.
+ *   3. The amount Moyasar reports is compared against the amount stored
+ *      on the order. A payment for 1 riyal cannot settle a 40 riyal
+ *      order, whatever the metadata claims.
+ *
+ * NOT TESTED against Moyasar — see ../README.md.
+ */
+
+const MOYASAR_API = 'https://api.moyasar.com/v1/payments';
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
+
+  const secret = Deno.env.get('MOYASAR_SECRET_KEY');
+  const token = Deno.env.get('MOYASAR_WEBHOOK_TOKEN');
+  if (!secret || !token) return new Response('not_configured', { status: 500 });
+
+  // ── 1. the shared token ──
+  const url = new URL(req.url);
+  if (url.searchParams.get('token') !== token) {
+    // Deliberately vague to the caller, and a 404 rather than a 403: an
+    // endpoint that says "wrong token" confirms it exists.
+    return new Response('not_found', { status: 404 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return new Response('bad_request', { status: 400 });
+  }
+
+  // The id is the ONLY thing taken from the body.
+  const paymentId = String(
+    (body?.id as string) ?? ((body?.data as Record<string, unknown>)?.id as string) ?? '',
+  );
+  if (!paymentId) return new Response('no_payment_id', { status: 400 });
+
+  // ── 2. ask Moyasar what this payment actually is ──
+  const res = await fetch(`${MOYASAR_API}/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${btoa(`${secret}:`)}` },
+  });
+  if (!res.ok) return new Response('payment_lookup_failed', { status: 502 });
+
+  const payment = await res.json();
+
+  // Anything that is not a settled payment is acknowledged and ignored.
+  // Returning 200 stops Moyasar retrying a webhook that will never change.
+  if (payment.status !== 'paid') {
+    return new Response(JSON.stringify({ ok: true, ignored: payment.status }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // The service role, because marking an order paid is exactly what no
+  // signed-in user may do — mark_order_paid is granted to nobody.
+  const admin = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+
+  // Two ways to find the order, because a payment made through a hosted
+  // invoice may not carry the invoice's metadata. The metadata first
+  // because it is exact; the invoice id second because moyasar-create
+  // wrote that invoice id onto the order itself — and `mark_order_paid`
+  // deliberately leaves it there, so THIS lookup still works on the
+  // second and third delivery of the same webhook.
+  const orderId: string | null = payment?.metadata?.order_id ?? null;
+  const invoiceId: string | null = payment?.invoice_id ?? null;
+  if (!orderId && !invoiceId) {
+    return new Response('no_order_in_metadata', { status: 400 });
+  }
+
+  const q = admin.from('orders').select('id, total, status');
+  const { data: order } = await (orderId
+    ? q.eq('id', orderId)
+    : q.eq('provider_ref', invoiceId as string)
+  ).single();
+
+  if (!order) return new Response('unknown_order', { status: 404 });
+
+  const expected = Math.round(Number(order.total) * 100);
+  if (Number(payment.amount) !== expected) {
+    // Not an error to Moyasar — a 200 stops the retries — but it must not
+    // grant anything, and it must be findable afterwards.
+    console.error('amount mismatch', {
+      order: order.id,
+      expected,
+      got: payment.amount,
+    });
+    return new Response(JSON.stringify({ ok: true, ignored: 'amount_mismatch' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const { data, error } = await admin.rpc('mark_order_paid', {
+    p_order_id: order.id,
+    p_provider: 'moyasar',
+    p_provider_ref: paymentId,
+  });
+
+  if (error) {
+    console.error('mark_order_paid failed', error);
+    // A 500 here is right: Moyasar SHOULD retry, because the money moved
+    // and the games have not landed yet.
+    return new Response('mark_failed', { status: 500 });
+  }
+
+  return new Response(JSON.stringify({ ok: true, result: data }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+});

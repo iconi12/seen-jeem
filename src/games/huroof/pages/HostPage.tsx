@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRoomGuest } from '../room/useRoom';
+import { RoomStatusBar } from '../components/RoomStatusBar';
 import { useHostQuestions } from '../room/useHostQuestions';
 import '../components/game.css';
 
@@ -15,7 +16,7 @@ import '../components/game.css';
  */
 export function HostPage() {
   const { code = '', token = '' } = useParams();
-  const { snapshot, send } = useRoomGuest(code || null);
+  const { snapshot, send, status: roomStatus } = useRoomGuest(code || null);
   const [cursor, setCursor] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
@@ -24,6 +25,17 @@ export function HostPage() {
   const cell = hex === null ? null : (state?.cells[hex] ?? null);
 
   const { questions, loading, error, markSeen } = useHostQuestions(token, hex, cell);
+
+  // Every branch of this screen goes through here so the connection banner
+  // is on all of them. A room that cannot connect looks exactly like a room
+  // nobody has joined — a phone waiting on a blank screen — and the branch
+  // that renders while waiting is precisely the one that needs to say so.
+  const wrap = (body: ReactNode) => (
+    <>
+      <RoomStatusBar status={roomStatus} />
+      {body}
+    </>
+  );
 
   // Every new hexagon starts on its first question with the answer hidden.
   useEffect(() => {
@@ -41,7 +53,7 @@ export function HostPage() {
   }
 
   if (!state) {
-    return (
+    return wrap(
       <div className="hf-host">
         <p className="hf-host__idle">
           جاري الاتصال باللوحة…
@@ -53,7 +65,7 @@ export function HostPage() {
   }
 
   if (state.phase === 'done') {
-    return (
+    return wrap(
       <div className="hf-host">
         <p className="hf-host__idle">
           انتهت المباراة — فاز {state.names[state.winner ?? 'A']}.
@@ -63,18 +75,18 @@ export function HostPage() {
   }
 
   if (!cell) {
-    return (
+    return wrap(
       <div className="hf-host">
         <p className="hf-host__idle">
           دور {state.names[state.turn]}.
           <br />
-          اضغطوا سداسية على الشاشة الرئيسية وسيظهر السؤال هنا.
+          اضغطوا خلية على الشاشة الرئيسية وسيظهر السؤال هنا.
         </p>
       </div>
     );
   }
 
-  return (
+  return wrap(
     <div className="hf-host">
       <div className="hf-host__head">
         <span className="hf-host__letter">{cell.letter}</span>

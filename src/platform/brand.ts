@@ -11,7 +11,15 @@ export const BRAND_NAME = 'فطنة';
 
 export const BRAND_TAGLINE = 'ألعاب جماعية تُلعب على شاشة واحدة';
 
-/** The packages a player can buy, in Saudi riyals. */
+/**
+ * The packages a player can buy, in Saudi riyals.
+ *
+ * These are no longer the source of truth — the `packages` table is, so an
+ * admin can change a price without a deploy. This list stays as the FALLBACK
+ * the landing page draws while the fetch is in flight, and if the fetch
+ * fails: a pricing section that renders nothing is worse than one showing
+ * the prices that were true at build time.
+ */
 export interface Package {
   id: string;
   games: number;

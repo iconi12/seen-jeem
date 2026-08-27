@@ -1,0 +1,132 @@
+/* ============================================================
+   The plans menu in the top bar.
+   ============================================================ */
+
+.plans {
+  position: relative;
+  flex: none;
+}
+
+.plans__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--btn);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--t-fast),
+    border-color var(--t-fast);
+}
+.plans__btn:hover,
+.plans__btn.is-on {
+  background: var(--brand-tint);
+  border-color: var(--btn);
+}
+
+.plans__caret {
+  font-size: 12px;
+}
+
+.plans__panel {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  /* Anchored to the button's inline-start, which in RTL is its right edge —
+     so the panel drops under the button and stays inside the viewport
+     rather than hanging off it. */
+  inset-inline-start: 0;
+  z-index: 40;
+  min-inline-size: 260px;
+  padding: 8px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+}
+
+.plans__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plans__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: start;
+  transition: background var(--t-fast);
+}
+.plans__item:hover {
+  background: var(--brand-tint);
+}
+
+.plans__games {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.plans__badge {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.plans__price {
+  margin-inline-start: auto;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--btn);
+  white-space: nowrap;
+}
+.plans__cur {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.plans__loading,
+.plans__foot {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+.plans__foot {
+  border-block-start: 1px solid var(--brand-tint);
+  margin-block-start: 6px;
+}
+
+@media (max-width: 767px) {
+  .plans__btn {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .plans__panel {
+    min-inline-size: 230px;
+  }
+}

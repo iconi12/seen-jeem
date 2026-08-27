@@ -45,8 +45,7 @@
   line-height: 1.8;
 }
 
-.section__title + .steps,
-.section__title + .features,
+.section__title + .helps,
 .section__title + .packages {
   margin-top: 36px;
 }
@@ -62,15 +61,6 @@
   align-items: center;
 }
 
-.hero__eyebrow {
-  display: inline-block;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--brand);
-  background: var(--brand-tint);
-  border-radius: var(--r-pill);
-  padding: 7px 16px;
-}
 
 .hero__title {
   font-size: 54px;
@@ -255,22 +245,6 @@
   box-shadow: 0 8px 20px rgba(31, 41, 71, 0.12);
 }
 
-.hubgame__mark {
-  width: 46px;
-  height: 46px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: var(--brand-tint);
-  color: var(--brand);
-  font-size: 26px;
-  font-weight: 800;
-}
-.hubgame--huroof .hubgame__mark {
-  background: #e4f6ef;
-  color: #17805c;
-}
 
 .hubgame__name {
   margin: 2px 0 0;
@@ -319,75 +293,39 @@
   margin-top: auto;
 }
 
-/* ── Steps ───────────────────────────────── */
-.steps {
+/* ── The lifelines ───────────────────────── */
+/* Three cards, and the count is the layout: a single row on a desktop and
+   a single column on a phone, with no awkward 2+1 orphan in between. */
+.helps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
 
-.step {
+.help {
   background: var(--surface);
   border: 1px solid var(--brand-border);
   border-radius: var(--r-xl);
-  padding: 28px 26px;
+  padding: 26px 26px 28px;
   box-shadow: var(--shadow-card);
 }
 
-.step__num {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-pill);
-  background: var(--brand);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.step__title {
-  font-size: 21px;
-  font-weight: 800;
-  margin: 16px 0 0;
-  color: var(--ink);
-}
-
-.step__body {
-  font-size: 17px;
-  color: var(--ink-muted);
-  line-height: 1.8;
-  margin: 8px 0 0;
-}
-
-/* ── Features ────────────────────────────── */
-.features {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  padding-bottom: 8px;
-}
-
-.feature {
-  background: var(--surface);
-  border-radius: var(--r-lg);
-  padding: 24px 26px;
-  border: 1px solid transparent;
-}
-
-.feature__title {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--brand);
+.help__name {
+  display: inline-block;
   margin: 0;
+  padding: 6px 16px;
+  border-radius: var(--r-pill);
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+  font-size: 19px;
+  font-weight: 800;
 }
 
-.feature__body {
+.help__body {
   font-size: 17px;
   color: var(--ink-muted);
   line-height: 1.8;
-  margin: 8px 0 0;
+  margin: 14px 0 0;
 }
 
 /* ── Packages ────────────────────────────── */
@@ -489,12 +427,9 @@
   }
   /* No .heroart rule here on purpose: the clamp() font-size already
      scales it, so there is nothing left to override. */
-  .steps,
+  .helps,
   .packages {
     grid-template-columns: 1fr;
-  }
-  .features {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -520,7 +455,6 @@
   .section__title {
     font-size: 26px;
   }
-  .features,
   .hubgames {
     grid-template-columns: 1fr;
   }

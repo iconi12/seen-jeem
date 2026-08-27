@@ -8,6 +8,7 @@ import { useGame } from '../state/GameContext';
 import { winnerOf } from '../state/gameReducer';
 import { clearGame } from '../state/persistence';
 import '../components/game.css';
+import { ROUTE } from '../route';
 
 export function ResultPage() {
   const { state } = useGame();
@@ -15,7 +16,7 @@ export function ResultPage() {
   const winner = winnerOf(state);
 
   useEffect(() => {
-    if (state.cells.length === 0) navigate('/seen-jeem/setup', { replace: true });
+    if (state.cells.length === 0) navigate(`${ROUTE}/setup`, { replace: true });
   }, [state.cells.length, navigate]);
 
   // A finished match should not be resumed on the next visit.
@@ -84,7 +85,7 @@ export function ResultPage() {
         <div className="sj-result__spacer" />
 
         <div className="sj-actions">
-          <Button size="lg" onClick={() => navigate('/seen-jeem/setup')}>
+          <Button size="lg" onClick={() => navigate(`${ROUTE}/setup`)}>
             لعبة جديدة
           </Button>
         </div>
