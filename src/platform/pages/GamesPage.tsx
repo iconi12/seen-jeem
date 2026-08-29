@@ -24,26 +24,57 @@ const RESUMABLE: Record<string, () => boolean> = {
 
 function GameCard({ game }: { game: GameEntry }) {
   const navigate = useNavigate();
-  const resumable = RESUMABLE[game.id]?.() ?? false;
+  const soon = game.comingSoon === true;
+  // A game that cannot be entered cannot be resumed either — an old
+  // half-finished match must not become a way past the badge.
+  const resumable = !soon && (RESUMABLE[game.id]?.() ?? false);
 
   return (
-    <article className={`gcard gcard--${game.id}`}>
-      <h2 className="gcard__name">{game.nameAr}</h2>
-      <p className="gcard__desc">{game.descriptionAr}</p>
-      <ul className="gcard__facts">
-        {game.factsAr.map((f) => (
-          <li key={f}>{f}</li>
-        ))}
-      </ul>
-      <div className="gcard__actions">
-        <Button block onClick={() => navigate(`${game.route}/setup`)}>
-          {resumable ? 'لعبة جديدة' : 'ابدأوا'}
-        </Button>
-        {resumable && (
-          <Button variant="ghost" block onClick={() => navigate(`${game.route}/play`)}>
-            استكمال اللعبة السابقة
-          </Button>
-        )}
+    <article className={`gcard gcard--${game.id}${soon ? ' gcard--soon' : ''}`}>
+      {/* The word sits ON the card, not beside the name: the card behind it
+          is greyed and blurred, so a small inline badge would be blurred
+          along with everything else and unreadable. This layer is the only
+          thing left sharp. */}
+      {soon && (
+        <div className="gcard__veil">
+          <span className="gcard__veiltext">قريباً</span>
+        </div>
+      )}
+
+      {/* Everything the blur applies to. It is a wrapper rather than the
+          card itself so the veil above stays legible — a filter on the
+          card would blur its own overlay too. */}
+      <div className="gcard__inner">
+        <h2 className="gcard__name">{game.nameAr}</h2>
+        <p className="gcard__desc">{game.descriptionAr}</p>
+        <ul className="gcard__facts">
+          {game.factsAr.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+        <div className="gcard__actions">
+          {soon ? (
+            // `disabled` as well as the blur and the veil: pointer-events
+            // stop a click, but only `disabled` takes the button out of the
+            // tab order, so it cannot be reached and pressed with a
+            // keyboard either. The refusal that actually counts is still
+            // the database trigger.
+            <Button block disabled>
+              قريباً
+            </Button>
+          ) : (
+            <>
+              <Button block onClick={() => navigate(`${game.route}/setup`)}>
+                {resumable ? 'لعبة جديدة' : 'ابدأوا'}
+              </Button>
+              {resumable && (
+                <Button variant="ghost" block onClick={() => navigate(`${game.route}/play`)}>
+                  استكمال اللعبة السابقة
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </article>
   );

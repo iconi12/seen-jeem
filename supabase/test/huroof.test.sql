@@ -206,7 +206,7 @@ begin
     (select jsonb_array_length(board) from public.games where id = v_game) = 25,
     'the board is stored for later');
   perform test_assert(
-    (select bool_and(jsonb_array_length(e -> 'question_ids') between 1 and 5)
+    (select bool_and(jsonb_array_length(e -> 'question_ids') between 1 and 10)
        from public.games g, jsonb_array_elements(g.board) e where g.id = v_game),
     'each hexagon carries its candidates');
 end $$;
@@ -563,4 +563,91 @@ end $$;
 drop table if exists hf_ctx;
 
 \echo
+
+-- ── The host's shortlist is ten, not five ───────────────────
+--
+-- The seed carries three questions per letter, so the length of a
+-- shortlist there is decided by the BANK, not by the limit — every
+-- assertion about it passes at any limit, including the old five. The
+-- only way to test the limit is a letter with more questions than the
+-- limit, so this makes one.
+
+\echo
+\echo '-- ten candidates per hexagon ---------------------------'
+
+do $$
+declare
+  v_user  uuid := '11111111-1111-1111-1111-111111111111';
+  v_len   integer;
+  r       jsonb;
+  v_game  uuid;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+
+  -- Twelve whose answers begin with ا — comfortably more than the
+  -- shortlist, so what comes back is the limit rather than the supply.
+  -- `answer_letter` is generated from the answer, so it is not written.
+  insert into public.questions (game, text_ar, answer_ar, is_active)
+  select 'huroof', 'سؤال وفير رقم ' || i, 'اختبار' || i, true
+  from generate_series(1, 12) i;
+
+  r := public.huroof_start('ZZTEST', 'ABCDEFGHJKLMNPQRSTUVWX', 'أ', 'ب');
+  v_game := (r ->> 'game_id')::uuid;
+
+  select jsonb_array_length(e -> 'question_ids') into v_len
+  from public.games g, jsonb_array_elements(g.board) e
+  where g.id = v_game and e ->> 'letter' = 'ا';
+
+  perform test_assert(v_len = 10,
+    'a letter with twelve questions yields a shortlist of ten');
+
+  -- And the shortlist is capped, not merely large: twelve available must
+  -- not become twelve offered.
+  perform test_assert(v_len < 12, 'the shortlist is still capped');
+end $$;
+
+
+-- ── قريباً, through the ordinary entry point ────────────────
+--
+-- packages.test.sql proves the trigger refuses a direct insert. This is
+-- the path a player actually takes, and it only works here because this
+-- file has a stocked bank — without one huroof_start fails on
+-- not_enough_letters long before the rule under test is reached, which is
+-- exactly how the first version of this passed for the wrong reason.
+
+\echo
+\echo '-- a game marked قريباً cannot be started ----------------'
+
+do $$
+declare v_ok boolean := false;
+begin
+  perform set_config('test.user_id', '11111111-1111-1111-1111-111111111111', false);
+  update public.profiles set is_admin = true
+   where id = '11111111-1111-1111-1111-111111111111';
+
+  -- It starts fine before the switch, so a later refusal is the switch and
+  -- not a bank that ran dry.
+  begin
+    perform public.huroof_start('ZZOPEN', 'ABCDEFGHJKLMNPQRSTUVW6', 'أ', 'ب');
+    v_ok := true;
+  exception when others then
+    raise notice '  (could not start even before the switch: %)', sqlerrm;
+  end;
+  perform test_assert(v_ok, 'حروف starts normally to begin with');
+
+  perform public.admin_save_game('huroof', 'حروف', 'وصف', array['سطر'], 2, true, true);
+
+  v_ok := false;
+  begin
+    perform public.huroof_start('ZZSHUT', 'ABCDEFGHJKLMNPQRSTUVW7', 'أ', 'ب');
+  exception when others then
+    v_ok := (sqlerrm like '%game_coming_soon%');
+  end;
+  perform test_assert(v_ok, 'and is refused once it is marked قريباً');
+
+  perform public.admin_save_game('huroof', 'حروف', 'وصف', array['سطر'], 2, true, false);
+  update public.profiles set is_admin = false
+   where id = '11111111-1111-1111-1111-111111111111';
+end $$;
+
 \echo 'HUROOF CHECKS PASSED'

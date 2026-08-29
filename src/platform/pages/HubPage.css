@@ -206,15 +206,28 @@
 }
 
 .hubgame {
+  /* The «قريباً» veil is positioned against this, and the blur is clipped
+     by it. */
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   padding: 24px;
   overflow: hidden; /* so the art banner can bleed to the rounded corners */
   background: var(--surface);
   border: 1px solid var(--brand-border);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-card);
+}
+
+/* Everything the card shows, in one wrapper so it can be blurred as a unit
+   without taking the veil down with it. `flex: 1` because the card is a
+   stretched grid item and the button below relies on `margin-top: auto` —
+   an inner that only wraps its content leaves the button floating up. */
+.hubgame__inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .hubgame__art {
@@ -458,4 +471,53 @@
   .hubgames {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── قريباً ───────────────────────────────
+   The same treatment as the games page: grey, softly blurred, unclickable,
+   with the word held sharp on top. Deliberately identical — a visitor sees
+   the landing page and the games page minutes apart, and a game that looks
+   locked one way here and another way there reads as two different states.
+
+   The blur is light on purpose. Enough that the card reads as switched off
+   at a glance, not so much that the name and description stop being
+   legible — the card is here to ANNOUNCE the game. */
+.hubgame--soon .hubgame__inner {
+  filter: grayscale(1) blur(2px);
+  opacity: 0.55;
+  /* Nothing inside can be clicked, hovered or selected. The button is also
+     `disabled`, which is what keeps it out of the tab order. */
+  pointer-events: none;
+  user-select: none;
+}
+
+.hubgame--soon {
+  background: var(--surface-alt);
+}
+
+.hubgame__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  /* A wash rather than a solid: the card stays visible through it, which is
+     the difference between "coming soon" and "gone". */
+  background: rgba(246, 247, 251, 0.35);
+  /* The veil covers the whole card, so it must not be what swallows a click
+     meant for something else — there is nothing else here. */
+  pointer-events: none;
+}
+
+.hubgame__veiltext {
+  padding: 10px 26px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--brand-border);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
 }

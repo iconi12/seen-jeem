@@ -53,12 +53,18 @@ export function HostPage() {
   }
 
   if (!state) {
+    // Says «جاهز» rather than «جاري الاتصال…» because by the time anyone
+    // is looking at this screen they have already scanned a code off the
+    // board — so the board IS open, and telling them to check it was noise
+    // on the one screen where they are waiting to act. A connection that
+    // genuinely fails is not hidden by this: RoomStatusBar puts a red bar
+    // across the top and names the setting to check.
     return wrap(
       <div className="hf-host">
         <p className="hf-host__idle">
-          جاري الاتصال باللوحة…
+          جاهز
           <br />
-          تأكّدوا أن الشاشة الرئيسية مفتوحة وأن اللعبة بدأت.
+          اختر حرف
         </p>
       </div>
     );

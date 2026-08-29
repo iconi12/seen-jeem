@@ -10,7 +10,6 @@ import { ar } from '../lib/arabic';
 import { listGames, type GameSummary } from '../lib/history';
 import { gamesSummary, type GamesSummary } from '../lib/checkout';
 import './AccountPage.css';
-import { ROUTE } from '@games/seen-jeem/route';
 
 const STATUS_AR: Record<GameSummary['status'], string> = {
   active: 'لم تكتمل',
@@ -132,7 +131,10 @@ export function AccountPage() {
         <section className="account__section">
           <div className="account__sectionhead">
             <h2 className="account__subtitle">مبارياتي السابقة</h2>
-            <Button variant="secondary" size="sm" onClick={() => navigate(`${ROUTE}/setup`)}>
+            {/* The picker, not سين جيم directly. This button used to jump
+                straight into one game, which would walk somebody past a
+                «قريباً» card into a setup screen that cannot start. */}
+            <Button variant="secondary" size="sm" onClick={() => navigate('/games')}>
               لعبة جديدة
             </Button>
           </div>

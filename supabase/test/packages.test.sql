@@ -503,4 +503,102 @@ end
 $$;
 
 \echo ''
+
+-- ── «قريباً» ────────────────────────────────────────────────
+--
+-- Different from hiding: the card STAYS on the page and entry is refused.
+-- The refusal is a trigger on `games`, so it holds for anyone who skips
+-- the button and calls the RPC — which is the only kind of refusal worth
+-- having, since the routes are guessable and the anon key is public.
+
+\echo
+\echo '-- قريباً ----------------------------------------------'
+
+do $$
+declare
+  v_ok    boolean := false;
+  v_cats  uuid[];
+  v_soon  boolean;
+begin
+  perform set_config('test.user_id', '11111111-1111-1111-1111-111111111111', false);
+
+  perform test_assert(public.game_is_open('huroof'),
+    'a game is open by default');
+  perform test_assert(public.game_is_open('a-game-with-no-row'),
+    'and a game with no config row is open, not silently locked');
+
+  perform public.admin_save_game('huroof', 'حروف', 'وصف', array['سطر'], 2, true, true);
+
+  select coming_soon into v_soon from public.game_config where id = 'huroof';
+  perform test_assert(v_soon, 'the switch saves');
+  perform test_assert(not public.game_is_open('huroof'), 'and closes the game');
+
+  -- The card must still be on the page. This is the whole difference
+  -- between قريباً and hiding, and it is easy to implement as hiding by
+  -- accident.
+  perform test_assert(
+    exists (select 1 from public.list_game_catalog() where id = 'huroof'),
+    'the card is still shown to players');
+  perform test_assert(
+    (select g.coming_soon from public.list_game_catalog() g where g.id = 'huroof'),
+    'and the page is told it is not open yet');
+
+  -- Entry, at the point the rule actually lives.
+  --
+  -- A DIRECT insert, not the RPC: the RPC needs a stocked question bank
+  -- that this file has not seeded yet, and more importantly the trigger is
+  -- the whole claim. Anyone can call the RPCs with the public anon key or
+  -- skip them; what must be true is that no row reaches `games` for a
+  -- closed game, however it was attempted. huroof.test.sql covers the
+  -- ordinary RPC path once its bank exists.
+  begin
+    insert into public.games (host_id, game, category_ids, board,
+                              team_a_name, team_b_name)
+    values ('11111111-1111-1111-1111-111111111111', 'huroof', null,
+            '[]'::jsonb, 'أ', 'ب');
+  exception when others then
+    v_ok := (sqlerrm like '%game_coming_soon%');
+  end;
+  perform test_assert(v_ok, 'and no game row can be created for it at all');
+
+  -- The other game must be untouched.
+  select array_agg(id) into v_cats from (
+    select id from public.categories where is_active order by sort_order limit 6) c;
+  v_ok := true;
+  begin
+    perform public.create_game(v_cats, 'أ', 'ب', '{}'::jsonb);
+  exception when others then
+    v_ok := false;
+  end;
+  perform test_assert(v_ok, 'a different game is unaffected');
+
+  -- And off again.
+  perform public.admin_save_game('huroof', 'حروف', 'وصف', array['سطر'], 2, true, false);
+  perform test_assert(public.game_is_open('huroof'), 'switching it off reopens the game');
+  v_ok := true;
+  begin
+    insert into public.games (host_id, game, category_ids, board,
+                              team_a_name, team_b_name)
+    values ('11111111-1111-1111-1111-111111111111', 'huroof', null,
+            '[]'::jsonb, 'أ', 'ب');
+  exception when others then
+    v_ok := false;
+  end;
+  perform test_assert(v_ok, 'and rows can be created for it again');
+end $$;
+
+-- Only an admin may close a game.
+do $$
+declare v_ok boolean := false;
+begin
+  perform set_config('test.user_id', '22222222-2222-2222-2222-222222222222', false);
+  begin
+    perform public.admin_save_game('huroof', 'حروف', '', '{}', 2, true, true);
+  exception when others then
+    v_ok := (sqlerrm like '%admin_required%');
+  end;
+  perform test_assert(v_ok, 'a non-admin cannot mark a game قريباً');
+  perform test_assert(public.game_is_open('huroof'), 'and the game stayed open');
+end $$;
+
 \echo 'PACKAGE + DASHBOARD CHECKS PASSED'

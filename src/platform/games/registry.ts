@@ -22,6 +22,12 @@ export interface GameEntry {
   status: GameStatus;
   /** Route base. Every game owns its own URL namespace. */
   route: string;
+  /**
+   * Announced but not open yet. The card still shows — that is the point —
+   * with a «قريبا» badge and no way in. Set per game in the admin panel;
+   * the database enforces it, so this only decides what is drawn.
+   */
+  comingSoon?: boolean;
 }
 
 export const GAMES: readonly GameEntry[] = [

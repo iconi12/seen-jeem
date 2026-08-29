@@ -22,6 +22,7 @@ interface Row {
   description_ar: string;
   facts_ar: string[] | null;
   sort_order: number;
+  coming_soon: boolean | null;
 }
 
 export async function listGameCatalog(): Promise<GameEntry[]> {
@@ -38,7 +39,7 @@ export async function listGameCatalog(): Promise<GameEntry[]> {
 
   const byId = new Map(LIVE_GAMES.map((g) => [g.id, g]));
   return rows
-    .map((r) => {
+    .map((r): GameEntry | null => {
       const base = byId.get(r.id);
       if (!base) return null;
       return {
@@ -46,6 +47,7 @@ export async function listGameCatalog(): Promise<GameEntry[]> {
         nameAr: r.name_ar,
         descriptionAr: r.description_ar || base.descriptionAr,
         factsAr: r.facts_ar?.length ? r.facts_ar : base.factsAr,
+        comingSoon: r.coming_soon ?? false,
       };
     })
     .filter((g): g is GameEntry => g !== null);

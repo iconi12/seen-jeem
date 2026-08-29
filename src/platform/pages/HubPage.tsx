@@ -145,27 +145,55 @@ export function HubPage() {
           {/* Straight from the registry, so a third game is one entry there
               and nothing at all on this page. */}
           <div className="hubgames">
-            {games.map((g) => (
-              <article className={`hubgame hubgame--${g.id}`} key={g.id}>
-                <div className="hubgame__art">
-                  <GameArt gameId={g.id} />
-                </div>
-                <h3 className="hubgame__name">{g.nameAr}</h3>
-                <p className="hubgame__desc">{g.descriptionAr}</p>
-                <ul className="hubgame__facts">
-                  {g.factsAr.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-                <Button
-                  variant="secondary"
-                  block
-                  onClick={() => navigate(session ? `${g.route}/setup` : '/signup')}
+            {games.map((g) => {
+              // The landing page announces the games, so a game that is not
+              // open yet has to say so here too — otherwise somebody signs
+              // up for one they cannot play.
+              const soon = g.comingSoon === true;
+              return (
+                <article
+                  className={`hubgame hubgame--${g.id}${soon ? ' hubgame--soon' : ''}`}
+                  key={g.id}
                 >
-                  العبوا {g.nameAr}
-                </Button>
-              </article>
-            ))}
+                  {/* A SIBLING of the blurred wrapper, not a child of it: a
+                      filter on the card itself would blur its own overlay,
+                      and the one thing that has to stay sharp is the word. */}
+                  {soon && (
+                    <div className="hubgame__veil">
+                      <span className="hubgame__veiltext">قريباً</span>
+                    </div>
+                  )}
+                  <div className="hubgame__inner">
+                    <div className="hubgame__art">
+                      <GameArt gameId={g.id} />
+                    </div>
+                    <h3 className="hubgame__name">{g.nameAr}</h3>
+                    <p className="hubgame__desc">{g.descriptionAr}</p>
+                    <ul className="hubgame__facts">
+                      {g.factsAr.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                    {soon ? (
+                      // `disabled` as well as the wrapper's `pointer-events:
+                      // none`, because only `disabled` takes the button out
+                      // of the tab order — otherwise a keyboard reaches it.
+                      <Button variant="secondary" block disabled>
+                        قريباً
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        block
+                        onClick={() => navigate(session ? `${g.route}/setup` : '/signup')}
+                      >
+                        العبوا {g.nameAr}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 

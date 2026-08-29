@@ -26,6 +26,7 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
   const [desc, setDesc] = useState(game.description_ar);
   const [order, setOrder] = useState(String(game.sort_order));
   const [published, setPublished] = useState(game.is_published);
+  const [soon, setSoon] = useState(game.coming_soon);
   const [facts, setFacts] = useState<string[]>(() =>
     Array.from({ length: FACT_SLOTS }, (_, i) => game.facts_ar[i] ?? ''),
   );
@@ -47,6 +48,7 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
         facts: facts.map((f) => f.trim()).filter(Boolean),
         sortOrder: Number(order) || 0,
         isPublished: published,
+        comingSoon: soon,
       });
       onSaved(`حُفظت «${name.trim()}».`);
     } catch (e) {
@@ -57,7 +59,11 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
   }
 
   return (
-    <li className={`gcfg${published ? '' : ' gcfg--off'}${open ? ' is-open' : ''}`}>
+    <li
+      className={`gcfg${published ? '' : ' gcfg--off'}${soon ? ' gcfg--soon' : ''}${
+        open ? ' is-open' : ''
+      }`}
+    >
       <div className="gcfg__head">
         <span className="gcfg__name">{name.trim() || '—'}</span>
         <span className="gcfg__id" dir="ltr">
@@ -129,6 +135,27 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
               onLabel="ظاهرة"
               offLabel="مخفية"
               onChange={setPublished}
+            />
+          </div>
+
+          {/* Different from hiding, and the hint says how: the card stays,
+              which is the whole point — it announces a game nobody can
+              open yet. */}
+          <div className="gcfg__row">
+            <div>
+              <span className="gcfg__rowlabel">قريباً</span>
+              <p className="gcfg__hint">
+                البطاقة تظل ظاهرة وعليها «قريباً»، وما أحد يقدر يفتح اللعبة —
+                لا من الزر ولا بكتابة الرابط. المنع في قاعدة البيانات مو في
+                الشاشة.
+              </p>
+            </div>
+            <Toggle
+              ariaLabel="قريباً"
+              on={soon}
+              onLabel="قريباً"
+              offLabel="مفتوحة"
+              onChange={setSoon}
             />
           </div>
 

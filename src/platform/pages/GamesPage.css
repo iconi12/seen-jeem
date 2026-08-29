@@ -38,6 +38,9 @@
 
 /* ── Card ────────────────────────────────── */
 .gcard {
+  /* The veil is positioned against this, and the blur is clipped by it. */
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -48,6 +51,12 @@
   box-shadow: var(--shadow-card);
 }
 
+.gcard__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 
 
 .gcard__name {
@@ -55,6 +64,53 @@
   font-size: 28px;
   font-weight: 800;
   color: var(--ink);
+}
+
+/* ── قريباً ───────────────────────────────
+   Grey, softly blurred, and unclickable, with the word held sharp on top.
+
+   The blur is deliberately light. Enough that the card reads as switched
+   off at a glance, not so much that the game's name and description stop
+   being legible — the card is on the page to ANNOUNCE the game, so making
+   it unreadable would defeat the point of showing it at all. */
+.gcard--soon .gcard__inner {
+  filter: grayscale(1) blur(2px);
+  opacity: 0.55;
+  /* Nothing inside can be clicked, hovered or selected. The button is also
+     `disabled`, which is what keeps it out of the tab order. */
+  pointer-events: none;
+  user-select: none;
+}
+
+.gcard--soon {
+  background: var(--surface-alt);
+}
+
+.gcard__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  /* A wash rather than a solid: the card stays visible through it, which
+     is the difference between "coming soon" and "gone". */
+  background: rgba(246, 247, 251, 0.35);
+  /* The veil covers the whole card, so it must not be what swallows a
+     click meant for something else — there is nothing else here. */
+  pointer-events: none;
+}
+
+.gcard__veiltext {
+  padding: 10px 26px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--brand-border);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
 }
 
 .gcard__desc {

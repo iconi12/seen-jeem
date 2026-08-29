@@ -38,6 +38,13 @@
   border-inline-start: 4px solid var(--warn);
 }
 
+/* A different edge colour from hidden, because they are different states
+   and an admin scanning the list needs to tell them apart at a glance:
+   hidden is gone from the site, قريباً is on the site and shut. */
+.gcfg--soon {
+  border-inline-start: 4px solid #3f51b5;
+}
+
 .gcfg__head {
   display: flex;
   align-items: center;
