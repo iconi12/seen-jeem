@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--page);
 }
 
 .games__main {
@@ -94,7 +94,7 @@
   place-items: center;
   /* A wash rather than a solid: the card stays visible through it, which
      is the difference between "coming soon" and "gone". */
-  background: rgba(246, 247, 251, 0.35);
+  background: var(--veil);
   /* The veil covers the whole card, so it must not be what swallows a
      click meant for something else — there is nothing else here. */
   pointer-events: none;
@@ -103,7 +103,7 @@
 .gcard__veiltext {
   padding: 10px 26px;
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--veil-chip);
   border: 1px solid var(--brand-border);
   box-shadow: var(--shadow-card);
   color: var(--ink);

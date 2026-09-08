@@ -81,14 +81,18 @@ export function BoardPage() {
         </Button>
       </header>
 
-      <main className="hf__main">
-        {buzzedName && (
-          <div className="hf-buzz">
-            <span className="hf-buzz__label">أسرع جرس</span>
-            <span className="hf-buzz__name">{buzzedName}</span>
-          </div>
-        )}
+      {/* Over the board, not in the column above it. In the column it was a
+          line of text among other lines and the room had to hunt for it;
+          this is the one moment in a round where everybody needs to know
+          the same thing at the same instant. */}
+      {buzzedName && (
+        <div className="hf-buzz" role="status" aria-live="assertive">
+          <span className="hf-buzz__label">أسرع جرس</span>
+          <span className="hf-buzz__name">{buzzedName}</span>
+        </div>
+      )}
 
+      <main className="hf__main">
         <HexBoard
           cells={state.cells}
           active={state.active}

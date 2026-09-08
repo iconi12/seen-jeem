@@ -8,7 +8,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--page);
 }
 .sj-screen--tint {
   background: var(--brand-tint);
@@ -466,8 +466,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--r-pill);
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-size: 15px;
   display: flex;
   align-items: center;
@@ -648,9 +648,12 @@
   border: 1px solid var(--brand-border);
   padding: 10px 15px;
 }
+/* `--btn`, not `--brand`: `--brand` is the light heading colour and the
+   white name and score on it measured 1.91:1 — the ACTIVE team's card was
+   the least readable thing on the board. */
 .sj-score--active {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--btn);
+  border-color: var(--btn);
   padding: 11px 16px;
 }
 .sj-score__row {
@@ -674,8 +677,10 @@
   line-height: 1;
 }
 .sj-score--active .sj-score__name,
-.sj-score--active .sj-score__value {
-  color: #fff;
+.sj-score--active .sj-score__value,
+.sj-score--active .sj-adjust__step,
+.sj-score--active .sj-life {
+  color: var(--on-accent);
 }
 
 /* The score card sizes with the board too, so a short screen does not spend
@@ -702,7 +707,7 @@
   font-size: 12px;
   font-weight: 700;
   background: var(--brand-tint);
-  color: #8a8ba1;
+  color: var(--ink-faint);
   border: none;
   font-family: inherit;
 }
@@ -835,7 +840,7 @@
   font-weight: 700;
 }
 .sj-menu__item--danger:hover {
-  background: rgba(214, 69, 80, 0.08);
+  background: var(--danger-soft);
 }
 
 /* ── Board grid ──────────────────────────── */
@@ -897,7 +902,7 @@
 .sj-endgame:hover {
   color: var(--danger);
   border-color: var(--danger);
-  background: rgba(214, 69, 80, 0.06);
+  background: var(--danger-soft);
 }
 
 .sj-board {
@@ -1136,6 +1141,135 @@
   color: var(--brand);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
+}
+
+/* ── The countdown ───────────────────────────
+   Colour is never the only signal: the numbers themselves are the message,
+   and the two moments that matter — the handover and running out — are also
+   said in words. This is the glance-value on top of that, not instead. */
+.sj-stopwatch--count {
+  transition: border-color var(--t-base), background var(--t-base);
+}
+.sj-stopwatch--warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+.sj-stopwatch--warn .sj-stopwatch__value {
+  color: var(--warn-ink);
+}
+.sj-stopwatch--danger,
+.sj-stopwatch--steal,
+.sj-stopwatch--out {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.sj-stopwatch--danger .sj-stopwatch__value,
+.sj-stopwatch--steal .sj-stopwatch__value,
+.sj-stopwatch--out .sj-stopwatch__value {
+  color: var(--danger-ink);
+}
+/* A pulse on the last five seconds. Scale only — no opacity — so the
+   digits never become hard to read at the moment they matter most. */
+.sj-stopwatch--danger {
+  animation: sj-tick 1s ease-in-out infinite;
+}
+@keyframes sj-tick {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sj-stopwatch--danger {
+    animation: none;
+  }
+}
+
+/* Who the question belongs to now, under the clock. */
+.sj-steal,
+.sj-timeout {
+  margin: 10px 0 0;
+  padding: 6px 18px;
+  border-radius: var(--r-pill);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger-ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+/* ── The red card ────────────────────────────
+   Covers the screen: the whole point is that the room stops. It is safe to
+   cover the question because nothing is counting while it is up — the
+   stealing team's fifteen seconds start when it comes down. */
+.sj-timeup {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  /* Near-neutral, faintly warm. A heavily red backdrop turned the whole
+     board muddy purple behind the card and made the card itself read as
+     less red, not more — the card carries the colour on its own. */
+  background: rgba(34, 20, 30, 0.52);
+  animation: sj-in 0.16s ease-out;
+}
+.sj-timeup__card {
+  width: 520px;
+  max-width: 100%;
+  padding: 34px 32px 30px;
+  border-radius: var(--r-xl);
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(160deg, #e04b57, #b3232f);
+  border: 1px solid #f0a3a9;
+  box-shadow: var(--shadow-modal);
+  animation: sj-in 0.22s ease-out;
+}
+.sj-timeup__label {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  /* Not full white: it is the smaller half of the sentence, and at full
+     opacity it competes with the team name below. */
+  color: rgba(255, 255, 255, 0.86);
+}
+.sj-timeup__title {
+  margin: 10px 0 0;
+  font-size: 30px;
+  font-weight: 800;
+}
+.sj-timeup__team {
+  margin: 4px 0 0;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.25;
+  word-break: break-word;
+}
+.sj-timeup__sub {
+  margin: 10px 0 22px;
+  font-size: 20px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+/* The button is on a red field, so it has to stop being brand blue. */
+.sj-timeup__card .pbtn {
+  background: #fff;
+  color: var(--danger-ink);
+  border-color: #fff;
+}
+.sj-timeup__card .pbtn:hover {
+  background: #ffe9ea;
+  border-color: #ffe9ea;
+}
+
+@media (max-width: 720px) {
+  .sj-timeup__team {
+    font-size: 34px;
+  }
+  .sj-timeup__title {
+    font-size: 24px;
+  }
 }
 
 /* ── Reveal ──────────────────────────────── */

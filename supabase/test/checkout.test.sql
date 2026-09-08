@@ -538,4 +538,77 @@ begin
     'with no invoice on the order, provider_ref falls back to the payment id');
 end $$;
 
+
+-- ── An order that costs nothing ─────────────────────────────
+--
+-- A 100% coupon is a legitimate thing to hand out, and it used to leave
+-- the customer with an order that could never be paid: the payment page
+-- refuses anything under 1 SAR, and nothing else could move an order to
+-- `paid`. The prize was an error message.
+
+\echo '-- a free order completes itself ------------------------'
+
+do $$
+declare
+  v_user  uuid := '11111111-1111-1111-1111-111111111111';
+  v_pkg   uuid;
+  v_res   jsonb;
+  v_o     public.orders%rowtype;
+  v_before integer;
+  v_after  integer;
+  v_games  integer;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+  update public.profiles set is_admin = true where id = v_user;
+
+  perform public.admin_save_coupon(
+    null, 'ALLFREE', 'percent', 100, 0, null, null, null, true);
+
+  select id, games into v_pkg, v_games
+    from public.packages where is_published order by games limit 1;
+
+  select coalesce(games_remaining, 0) into v_before
+    from public.entitlements where user_id = v_user;
+
+  v_res := public.create_order(
+    jsonb_build_array(jsonb_build_object('package_id', v_pkg, 'quantity', 1)),
+    'ALLFREE');
+
+  perform test_assert((v_res ->> 'total')::numeric = 0, 'the order costs nothing');
+  perform test_assert(v_res ->> 'status' = 'paid',
+    'and is reported as settled, not left awaiting a payment that cannot happen');
+
+  select * into v_o from public.orders where id = (v_res ->> 'order_id')::uuid;
+  perform test_assert(v_o.status = 'paid', 'the row says paid too');
+  perform test_assert(v_o.provider = 'coupon',
+    'and records WHY it was never charged: ' || coalesce(v_o.provider, 'null'));
+
+  select coalesce(games_remaining, 0) into v_after
+    from public.entitlements where user_id = v_user;
+  perform test_assert(v_after = v_before + v_games,
+    format('the games actually landed (%s -> %s)', v_before, v_after));
+
+  perform test_assert(
+    (select redeemed_count from public.coupons where code = 'ALLFREE') = 1,
+    'and the coupon was spent');
+end $$;
+
+-- A basket that still costs something must NOT take this path.
+do $$
+declare
+  v_user uuid := '11111111-1111-1111-1111-111111111111';
+  v_pkg  uuid;
+  v_res  jsonb;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+  select id into v_pkg from public.packages where is_published order by games limit 1;
+
+  v_res := public.create_order(
+    jsonb_build_array(jsonb_build_object('package_id', v_pkg, 'quantity', 1)), null);
+
+  perform test_assert((v_res ->> 'total')::numeric > 0, 'a normal basket costs something');
+  perform test_assert(v_res ->> 'status' = 'pending_payment',
+    'and is still left unpaid until money actually moves: ' || (v_res ->> 'status'));
+end $$;
+
 \echo 'CHECKOUT CHECKS PASSED'

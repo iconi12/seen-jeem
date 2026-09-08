@@ -13,7 +13,7 @@
   border: 1px solid var(--brand-border);
   border-radius: var(--r-md);
   background: var(--surface);
-  color: var(--btn);
+  color: var(--brand);
   transition:
     background var(--t-fast),
     border-color var(--t-fast);

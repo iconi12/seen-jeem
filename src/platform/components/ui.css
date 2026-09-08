@@ -118,8 +118,8 @@
   color: var(--brand);
 }
 .pseg__opt[aria-pressed='true'] {
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -137,9 +137,9 @@
   font-weight: 700;
 }
 .ppill--solid {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  border-color: var(--btn);
+  color: var(--on-accent);
   padding: 11px 26px;
   font-size: 20px;
 }
@@ -163,7 +163,7 @@
 .pmodal__backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(27, 28, 48, 0.42);
+  background: rgba(4, 6, 16, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,8 +206,12 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  background: var(--ink);
-  color: #fff;
+  /* Was `--ink` under white text: an inverted panel, which on a dark
+     page put white on white. It stands apart by being the RAISED surface
+     with a border now, which works whichever way the theme runs. */
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--brand-border);
   border-radius: 14px;
   padding: 14px 22px;
   box-shadow: 0 12px 32px rgba(27, 28, 48, 0.3);
@@ -232,14 +236,27 @@
 
 /* ── App shell ───────────────────────────── */
 .ptopbar {
-  height: 80px;
+  /* `min-height`, not `height`, and it WRAPS — at every width, not only on
+     a phone. The wrap used to start at 767px, and a signed-in 768px screen
+     (a small tablet, and the width a phone lands on the moment it is
+     turned sideways) held one nowrap row that came to 778px. In RTL an
+     overflowing bar does not just clip: it drags every page on the site
+     sideways. Wrapping when it has to costs nothing at any width that
+     already fits — a desktop still gets exactly one 80px row. */
+  min-height: 80px;
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: 28px;
   padding: 0 48px;
-  border-bottom: 1px solid var(--brand-border);
-  background: var(--surface);
+  /* No panel and no rule under it — the logo and the buttons sit straight
+     on the page. This bar was the only element painting `--surface` right
+     across the width, which put a seam across every screen the moment the
+     ground stopped being the same colour as a card. */
+  border-bottom: 0;
+  background: transparent;
 }
 .plogo {
   display: flex;
@@ -251,8 +268,8 @@
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -342,16 +359,47 @@
     padding-inline: 20px;
   }
   .ptopbar {
-    height: 62px;
-    gap: 10px;
-    /* Tighter than the footer's: the bar carries the logo, the play chip
-       and the account nav, and at 320px those add up to more than the
-       screen. Everything in it is nowrap, so it overflows rather than
-       wrapping, and an RTL overflow drags the whole page sideways. */
+    /* The wrap itself lives on the base rule now. What is left here is the
+       phone's own sizing: a shorter bar, tighter gaps, smaller type — the
+       things that let a 430px phone with an account still come out on ONE
+       row even though it is allowed to take two.
+       Wrapping hides nothing, which is why it beats dropping a control —
+       «الباقات» is how someone on a phone reaches the packages from a page
+       that is not the landing page. */
+    min-height: 62px;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 8px 10px;
+    padding-block: 9px;
     padding-inline: 16px;
+  }
+  /* The spacer pushes the nav to the far edge on one row, and must be
+     allowed to collapse to nothing once the nav takes a row of its own. */
+  .ptopbar__spacer {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .anav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .ptopbar__link {
     font-size: 15px;
+  }
+  /* A segmented control is sized by its longest option, and three Arabic
+     options at 19px/30px padding come to 304px — wider than a 320px phone
+     before the card's own padding is counted. It shares the row it is
+     given instead: the options divide the width rather than dictating it. */
+  .pseg {
+    display: flex;
+    max-width: 100%;
+  }
+  .pseg__opt {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 11px 8px;
+    font-size: 16px;
+    white-space: nowrap;
   }
   .plogo__text {
     font-size: 22px;

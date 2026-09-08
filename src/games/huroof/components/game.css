@@ -15,7 +15,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--page);
 }
 
 .hf__bar {
@@ -92,9 +92,42 @@
   fill: #fff;
 }
 
+/* ── The chosen hexagon ──────────────────────
+   It used to be a thicker outline and nothing else. An outline is a
+   detail: on a television across a room the whole board is a field of
+   pale outlines, and one of them being slightly heavier is not a signal
+   anybody picks up. It is now the only FILLED unclaimed hexagon on the
+   board, and the only one drawn bigger than its neighbours — two signals
+   that survive distance, and neither of them colour alone. */
 .hf-hex--active polygon {
+  fill: var(--btn);
   stroke: var(--btn);
   stroke-width: 6;
+}
+.hf-hex--active text {
+  fill: #fff;
+  /* Bigger than the rest, which is the point — and it grows again with
+     the hexagon under it, so the two together read from the sofa. */
+  font-size: 44px;
+}
+.hf-hex--active {
+  /* `fill-box` makes the origin this hexagon's own centre rather than the
+     whole SVG's, so it grows in place instead of sliding across the
+     board. It is drawn last (see HexBoard) so nothing clips it. */
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.13);
+  transition: transform var(--t-base);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hf-hex--active { transition: none; }
+}
+
+/* Hover must not out-shout the real choice: the chosen hexagon keeps its
+   fill even while the cursor is over it. */
+.hf-hex--open.hf-hex--active:hover polygon {
+  fill: var(--btn);
+  stroke: var(--btn);
 }
 
 /* ── Painted edges: the board says which way each team runs ── */
@@ -149,6 +182,30 @@
   color: var(--ink-muted);
   text-align: center;
 }
+/* TEMPORARY — see SHOW_QR_LINKS in QrPanel.tsx. Delete this block when
+   the flag goes. */
+.hf-qr__link {
+  max-width: 230px;
+  /* `anywhere`, not `break-word`: a room URL is one long unbroken token
+     and `break-word` leaves it overflowing the panel it sits in. */
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--ink-faint);
+  /* Selectable on purpose — copying it is half the reason it is here. */
+  user-select: all;
+}
+.hf-qr__link:hover {
+  color: var(--btn);
+  text-decoration: underline;
+}
+.hf-qr__link:focus-visible {
+  outline: 2px solid var(--btn);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .hf-qrs {
   display: flex;
   flex-wrap: wrap;
@@ -157,21 +214,127 @@
 }
 
 /* ── Buzz winner, shown large on the main screen ── */
+/* ── Who pressed first ───────────────────────
+   A popup across the top of the main screen rather than a line in the
+   column above the board. It used to be two lines of text stacked with
+   everything else on the page, so the room had to look for it — and this
+   is the one moment in a round where everybody has to know the same thing
+   at the same instant. Fixed, so it is in the same place whether or not
+   the board has been scrolled. */
 .hf-buzz {
+  position: fixed;
+  z-index: 60;
+  top: 16px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: min(92vw, 760px);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  align-items: baseline;
+  gap: 18px;
+  padding: 14px 34px;
+  border-radius: var(--r-pill);
+  background: var(--btn);
+  color: #fff;
+  box-shadow: var(--shadow-modal);
+  animation: hf-buzz-in 0.18s ease-out;
 }
 .hf-buzz__label {
-  font-size: 16px;
-  color: var(--ink-muted);
+  font-size: 17px;
+  font-weight: 700;
+  /* Not full white: it labels the name, and at the same weight the two
+     compete for the glance this popup exists to win. */
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
 }
 .hf-buzz__name {
   font-size: 40px;
   font-weight: 800;
-  color: var(--brand);
+  line-height: 1.15;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes hf-buzz-in {
+  from { transform: translateY(-14px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hf-buzz { animation: none; }
+}
+@media (max-width: 767px) {
+  .hf-buzz {
+    padding: 10px 20px;
+    gap: 12px;
+  }
+  .hf-buzz__label { font-size: 14px; }
+  .hf-buzz__name { font-size: 26px; }
+}
+
+/* ── «إعادة الجرس» ───────────────────────────
+   Round, and pinned to the right edge of the phone so it does not move
+   when the page does. It was the last thing in a scrolling column, which
+   put it off-screen exactly when it is wanted: mid-argument about who
+   pressed first. */
+.hf-rebell {
+  position: fixed;
+  z-index: 50;
+  /* `inset-inline-start` resolves to the RIGHT edge in RTL, which is the
+     side asked for and the side a thumb is already on. */
+  inset-inline-start: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 84px;
+  height: 84px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--danger);
+  color: #2a0509;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
   line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(27, 28, 48, 0.3);
+  transition: transform 0.08s ease-out;
+}
+.hf-rebell svg {
+  width: 24px;
+  height: 24px;
+}
+.hf-rebell:active {
+  transform: scale(0.95);
+}
+.hf-rebell:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.hf-host__buzzed {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--brand);
+}
+.hf-host__buzzedlabel {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 /* ── Host phone ──────────────────────────── */
@@ -181,8 +344,15 @@
   flex-direction: column;
   gap: 16px;
   padding: 22px 18px 34px;
-  background: var(--surface);
+  background: var(--page);
 }
+/* Room under the last control for the floating «إعادة الجرس» to hover
+   over. Declared after `.hf-host` on purpose: that rule sets `padding` as
+   a shorthand, so an earlier `padding-bottom` longhand loses to it. */
+.hf-host--buzzed {
+  padding-bottom: 124px;
+}
+
 .hf-host__idle {
   margin: auto;
   max-width: 320px;
@@ -204,8 +374,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 16px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-size: 34px;
   font-weight: 800;
 }
@@ -270,7 +440,7 @@
   justify-content: center;
   gap: 20px;
   padding: 24px 20px;
-  background: var(--surface);
+  background: var(--page);
   text-align: center;
 }
 .hf-buzzer {
@@ -278,8 +448,8 @@
   aspect-ratio: 1;
   border-radius: 50%;
   border: none;
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-family: inherit;
   font-size: 34px;
   font-weight: 800;
@@ -314,8 +484,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 24px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-size: 52px;
   font-weight: 800;
   flex: none;
@@ -371,10 +541,15 @@
 .hf-award:active {
   transform: translateY(1px);
 }
+/* Dark ink, not white: white on #1fa97a is 2.99:1 and on #e8833a is
+   2.71:1 — both under the minimum even for a large bold label. The team
+   colours themselves are unchanged. */
 .hf-award--a {
+  color: #04231a;
   background: var(--hf-a);
 }
 .hf-award--b {
+  color: #2b1403;
   background: var(--hf-b);
 }
 
@@ -433,8 +608,8 @@
   margin: 0;
   padding: 14px 18px;
   border-radius: var(--r-md);
-  background: #fdecee;
-  color: #8f2b34;
+  background: var(--danger-soft);
+  color: var(--danger-ink);
   font-size: 16px;
   line-height: 1.7;
 }

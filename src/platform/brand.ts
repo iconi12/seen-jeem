@@ -9,7 +9,25 @@
 
 export const BRAND_NAME = 'فطنة';
 
-export const BRAND_TAGLINE = 'ألعاب جماعية تُلعب على شاشة واحدة';
+/**
+ * The headline, and the one line that has to sound like nobody else.
+ *
+ * It is built on the product's own name — فطنة → الفطنة → أفطنهم — which
+ * is the part a competitor cannot copy without renaming themselves. The
+ * old line («ألعاب جماعية تُلعب على شاشة واحدة») described the category,
+ * not the brand: true of every party quiz on the market, and written in
+ * فصحى while the rest of the site talks the way the players do.
+ *
+ * The practical facts did not disappear, they moved down: the headline
+ * sets the tone, the blurb says what happens, and the note answers "what
+ * do I need to play?" — in that order, because that is the order somebody
+ * landing on the page actually asks them in.
+ */
+export const BRAND_TAGLINE = 'الفطنة لها ميدان';
+
+/** Under the headline: what the game actually is, in the room's own words. */
+export const BRAND_BLURB =
+  'أسئلة، معلومات، وسرعة بديهة. جمّعوا اللي حولكم، قسّموا فريقين، وبيّنوا مين أفطنهم.';
 
 /**
  * The packages a player can buy, in Saudi riyals.
@@ -37,7 +55,7 @@ export const PACKAGES: readonly Package[] = [
     games: 1,
     price: 10,
     currency: CURRENCY,
-    perks: ['تصلح لأي لعبة', 'سين جيم أو حروف', 'بلا اشتراك ولا تجديد'],
+    perks: ['تصلح لأي لعبة', 'السؤال وجوابه أو حروف', 'بلا اشتراك ولا تجديد'],
   },
   {
     id: 'double',

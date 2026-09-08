@@ -3,10 +3,10 @@ import { QuestionImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
-import { Stopwatch } from '../components/Stopwatch';
+import { Countdown, Stopwatch } from '../components/Stopwatch';
 import { useGame } from '../state/GameContext';
-import { currentCell } from '../state/gameReducer';
-import { LIFELINE_LABELS, type LifelineKey } from '../types';
+import { clockTeam, currentCell, isTimed, otherTeam } from '../state/gameReducer';
+import { LIFELINE_LABELS, STEAL_SECONDS, type LifelineKey } from '../types';
 import '../components/game.css';
 import { ROUTE } from '../route';
 
@@ -30,7 +30,14 @@ export function QuestionPage() {
 
   if (!cell) return null;
 
-  const team = state.teams[state.activeTeam];
+  // Whose question it is right now — the team whose turn it is, or the
+  // other team once the first team's clock has run out.
+  const onTheClock = clockTeam(state);
+  const team = state.teams[onTheClock];
+  const ranOut = state.teams[otherTeam(onTheClock)];
+  const timed = isTimed(state.settings);
+  const stealing = state.timerStage === 'steal';
+  const timeOver = state.timerStage === 'over';
   const value = state.doubleActive ? cell.value * 2 : cell.value;
 
   return (
@@ -38,7 +45,22 @@ export function QuestionPage() {
       <div className="sj-question">
         {/* Clock first so a question with an image keeps the image directly
             under its text, rather than pushed off-screen by the clock. */}
-        <Stopwatch elapsed={state.elapsed} />
+        {timed ? (
+          <Countdown remaining={state.remaining} stage={state.timerStage} />
+        ) : (
+          <Stopwatch elapsed={state.elapsed} />
+        )}
+
+        {stealing && (
+          <p className="sj-steal" role="status">
+            سؤال مسروق — دور <bdi>{team.name}</bdi>
+          </p>
+        )}
+        {timeOver && (
+          <p className="sj-timeout" role="status">
+            انتهى الوقت — ما جاوب أحد
+          </p>
+        )}
 
         <div className="sj-question__pill">
           <Pill solid glow={state.doubleActive}>
@@ -72,7 +94,9 @@ export function QuestionPage() {
                 key={k}
                 type="button"
                 className="sj-biglife"
-                disabled={team.lifelines[k]}
+                // Out of time is out of time: adding fifteen seconds to a
+                // stopped clock would do nothing but burn the lifeline.
+                disabled={team.lifelines[k] || (k === 'extraTime' && timed && timeOver)}
                 onClick={() => dispatch({ type: 'useLifeline', key: k })}
               >
                 {LIFELINE_LABELS[k]}
@@ -90,6 +114,36 @@ export function QuestionPage() {
           </Button>
         </div>
       </div>
+
+      {/* The red card.
+          It covers the screen on purpose — the point is that everyone in
+          the room stops and looks — but it holds the fifteen seconds still
+          while it is up, so the stealing team is not reading this notice
+          out of the time they were given to answer. */}
+      {state.timerStage === 'handover' && (
+        <div
+          className="sj-timeup"
+          role="alertdialog"
+          aria-label="انتهى الوقت"
+          onClick={() => dispatch({ type: 'startSteal' })}
+        >
+          <div className="sj-timeup__card" onClick={(e) => e.stopPropagation()}>
+            <p className="sj-timeup__label">
+              انتهى وقت <bdi>{ranOut.name}</bdi>
+            </p>
+            <h2 className="sj-timeup__title">راح السؤال لـ</h2>
+            <p className="sj-timeup__team">
+              <bdi>{team.name}</bdi>
+            </p>
+            <p className="sj-timeup__sub">
+              عندهم {ar(STEAL_SECONDS)} ثانية
+            </p>
+            <Button size="lg" onClick={() => dispatch({ type: 'startSteal' })}>
+              يلا
+            </Button>
+          </div>
+        </div>
+      )}
 
       {state.toast && <Toast message={state.toast} />}
     </div>

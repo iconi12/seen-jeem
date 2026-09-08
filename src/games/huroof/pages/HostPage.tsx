@@ -30,10 +30,32 @@ export function HostPage() {
   // is on all of them. A room that cannot connect looks exactly like a room
   // nobody has joined — a phone waiting on a blank screen — and the branch
   // that renders while waiting is precisely the one that needs to say so.
+  const buzzed = snapshot?.buzzedName ?? null;
+
   const wrap = (body: ReactNode) => (
     <>
       <RoomStatusBar status={roomStatus} />
       {body}
+      {/* Fixed to the right edge and round, so it is in the same place
+          whatever the phone is scrolled to. It is the one control the host
+          reaches for under pressure — while a player is arguing that they
+          pressed first — and hunting for it at the bottom of a scrolled
+          page is exactly the wrong moment to be scrolling. */}
+      {buzzed && (
+        <button
+          type="button"
+          className="hf-rebell"
+          onClick={() => send({ kind: 'clearBuzz', token })}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+               strokeLinecap="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            <path d="M3 3l18 18" />
+          </svg>
+          <span>إعادة الجرس</span>
+        </button>
+      )}
     </>
   );
 
@@ -93,14 +115,20 @@ export function HostPage() {
   }
 
   return wrap(
-    <div className="hf-host">
+    <div className={`hf-host${buzzed ? ' hf-host--buzzed' : ''}`}>
       <div className="hf-host__head">
         <span className="hf-host__letter">{cell.letter}</span>
-        <span className="hf-host__turn">
-          الإجابة تبدأ بحرف {cell.letter}
-          {snapshot?.buzzedName ? ` — ضغط ${snapshot.buzzedName}` : ''}
-        </span>
+        <span className="hf-host__turn">الإجابة تبدأ بحرف {cell.letter}</span>
       </div>
+
+      {/* Its own line, not a suffix on the letter line. Who pressed first
+          decides who answers, and it was reading as a footnote. */}
+      {buzzed && (
+        <p className="hf-host__buzzed">
+          <span className="hf-host__buzzedlabel">أسرع جرس</span>
+          <bdi>{buzzed}</bdi>
+        </p>
+      )}
 
       {loading && <p className="hf-host__q">جاري جلب الأسئلة…</p>}
       {error && <p className="hf-setup__error">{error}</p>}
@@ -174,15 +202,6 @@ export function HostPage() {
         </button>
       </div>
 
-      {snapshot?.buzzedName && (
-        <button
-          type="button"
-          className="hf-host__pick"
-          onClick={() => send({ kind: 'clearBuzz', token })}
-        >
-          إعادة الجرس
-        </button>
-      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--page);
 }
 
 .hub > main {
@@ -50,152 +50,330 @@
   margin-top: 36px;
 }
 
-/* ── Hero ────────────────────────────────── */
-.hero {
-  width: min(1120px, 100%);
+/* ── The hero ─────────────────────────────────────────────────── */
+.hero--stage {
+  display: block;
+  width: min(1000px, 100%);
   margin: 0 auto;
-  padding: 72px 24px 64px;
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 56px;
+  padding: 44px 24px 76px;
+  text-align: center;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
   align-items: center;
 }
 
-
-.hero__title {
-  font-size: 54px;
-  font-weight: 800;
-  color: var(--brand);
-  line-height: 1.2;
-  margin: 18px 0 0;
-  text-wrap: pretty;
+.hero--stage .hero__title {
+  margin: 0;
+  font-size: clamp(36px, 5.6vw, 64px);
+  line-height: 1.16;
+  text-wrap: balance;
 }
-
-.hero__sub {
-  font-size: 20px;
-  color: var(--ink-muted);
-  line-height: 1.9;
-  margin: 18px 0 0;
+.hero--stage .hero__sub {
+  margin: 18px auto 0;
   max-width: 560px;
 }
-
-.hero__actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 30px;
-  flex-wrap: wrap;
+.hero--stage .hero__actions {
+  justify-content: center;
+  margin-top: 26px;
 }
 
-.hero__note {
-  font-size: 15px;
-  color: var(--ink-faint);
-  margin: 16px 0 0;
-}
+/* ── The two boards, as a deck ──────────────────────────────────
+   Cards laid on top of one another and fanned from the right — the front
+   one whole, the one behind it sliding out to its left. It is how a deck
+   is put down on a table, and it says "there is more than one of these"
+   in a way two panels side by side never did: side by side, the pair read
+   as a diagram of two things; overlapped, they read as a set.
 
-/* ── Artwork ──────────────────────────────
-   Miniatures of the real boards.
-
-   Everything inside is sized in `em`, and the single pixel value is the
-   font-size on the wrapper. That is the whole responsive strategy: the
-   phone gets the same picture at a smaller scale, not a different layout
-   with re-tuned paddings. Change the clamp and the whole thing follows.  */
-.heroart {
-  font-size: clamp(8.4px, 2.7vw, 14px);
+   Right to left because the page is: the first card in the DOM lands on
+   the right in RTL, and the stack fans the way the language runs. */
+.screens {
   position: relative;
-  width: 30em;
-  /* Explicit, because both cards are absolutely positioned and would
-     otherwise collapse the box to nothing. In em like everything else, so
-     the whole stack still scales from the one font-size above. */
-  height: 33em;
-  max-width: 100%;
-  margin-inline: auto;
+  display: flex;
+  justify-content: center;
+  /* Stretch, so the two cards come out the SAME height. The boards are
+     honestly different shapes — one wide, one square — and a deck whose
+     cards are different sizes reads as a mistake rather than as a deck.
+     The board sits centred in its card; the card is the constant. */
+  align-items: stretch;
+  margin-top: 52px;
+  width: 100%;
 }
 
-/* سين جيم behind, to the inline-start — the right, in RTL. */
-.heroart .boardart {
-  position: absolute;
-  z-index: 1;
-  top: 1em;
-  inset-inline-start: 1em;
-  width: 19em;
+.screen {
   margin: 0;
-  transform: rotate(2.5deg);
-}
-
-/* حروف in front, to the left and lower. */
-.heroart .hexart {
-  position: absolute;
-  z-index: 2;
-  bottom: 1em;
-  inset-inline-end: 0;
-  width: 21em;
-  margin: 0;
-  transform: rotate(-3deg);
-  box-shadow: 0 20px 46px rgba(31, 41, 71, 0.2);
-}
-
-.boardart {
-  width: 26em;
-  max-width: 100%;
-  margin-inline: auto;
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 0.54em;
-  padding: 1.34em;
+  align-items: center;
+}
+
+/* Two cards dropped on a table, from the sketch:
+   حروف in FRONT and to the LEFT, سين جيم BEHIND it, up and to the right.
+
+   In RTL the first child of the row lands on the right, so سين جيم is
+   first in the DOM and حروف second — and then حروف is pulled back over it
+   by a negative margin. A NEGATIVE MARGIN rather than a transform: a
+   transform would leave the row still reserving the full width of both
+   cards and the deck would sit off-centre under a centred headline. The
+   margin gives the space back, so the pair centres on what is visible. */
+.screen--hf {
+  position: relative;
+  z-index: 2;
+  /* How far حروف is pulled over the card behind it. A FLAT number, and a
+     small one, and both of those are the same lesson.
+     Flat, because the old `clamp(…, -9.4vw, …)` grew the overlap with the
+     window: the wider the screen — the more room there was — the more of
+     the other game it hid.
+     Small, because of WHAT it hides. The tile behind is a category with
+     three questions down each side, one side per team, and the sides are
+     at its two edges. An overlap of 86px reaches past the card's padding
+     and swallows the near side whole, and what is left reads as a single
+     column of point values — the exact "it looks like a straight ladder"
+     the picture was redrawn to stop saying. At 56px the near column is
+     cut in half instead of erased: you can still see there are two of
+     them, which is the one fact this picture exists to carry. */
+  margin-inline-start: -56px;
+  /* Lower than the card behind it, and leaning the other way. Two cards
+     squared off on the same baseline read as one mis-clipped card. */
+  transform: translateY(18px) rotate(-3deg);
+  transform-origin: 100% 50%;
+}
+
+.screen--sj {
+  position: relative;
+  z-index: 1;
+  transform: translateY(-14px) rotate(4deg);
+  transform-origin: 0 50%;
+}
+
+.screen__glass {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: var(--r-xl);
   background: var(--surface);
   border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  box-shadow: 0 18px 44px rgba(63, 81, 181, 0.16);
-  transform: rotate(-1.5deg);
+  /* The shadow is what makes the overlap read as depth instead of as two
+     shapes that happen to intersect. */
+  box-shadow: var(--shadow-lift);
 }
 
-.boardart__row {
+/* One knob each, chosen so the two cards come out the same width — a deck
+   of two different sizes is a mistake, not a deck. */
+/* The tile is 36.3em wide by its own real proportions, so this is the
+   one number that sizes it. Chosen so the card comes out close to the
+   حروف card in height — the deck wants two cards, not a card and a
+   billboard. */
+.screen--sj .sjm { font-size: 10.6px; }
+
+/* The card is already a panel with a border; the tile's own frame inside
+   it made two rounded rectangles nested in the same colour. The card is
+   the frame — same as the حروف board, which is borderless inside its. */
+/* Only in the HERO. On the small card the tile keeps its frame: at 225px
+   wide the three cells down each side, with 59% of the width empty between
+   them, stop reading as one object and become six boxes scattered on a
+   tint. The frame is what says "this is a tile". The hero is big enough
+   not to need it, and there the card's own border was already doing the
+   job — two rounded rectangles nested in the same colour. */
+.screen--sj .sjm__tile {
+  border: 0;
+  background: transparent;
+  /* The padding stays — it is part of the tile's real 1.51:1 proportion,
+     and dropping it squeezed the shape to 1.43. Only the frame goes. */
+}
+.screen--hf .hexart {
+  font-size: 12.3px;
+  width: 26em;
+  margin: 0;
+  transform: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* The overlap shrinks WITH the cards. It is one number in three places
+   and it is the same number each time: the card's 16px padding, plus the
+   tile's own 1em, plus half of the near column's 5.6em — enough to cut
+   that column in half and not enough to erase it. */
+@media (max-width: 1023px) {
+  .screen--sj .sjm { font-size: 8.6px; }
+  .screen--hf .hexart { font-size: 10.2px; }
+  .screen--hf { margin-inline-start: -49px; }
+}
+
+/* Small tablets and big phones: the same side-by-side deck, one size down,
+   with the overlap given in pixels. A percentage overlap resolves against
+   the row — which is the viewport — so it grew exactly where there was
+   least room to give. */
+@media (max-width: 767px) {
+  .hero--stage { padding: 24px 16px 52px; }
+  .hero--stage .hero__actions .pbtn { width: 100%; }
+  .screens { margin-top: 36px; }
+  .screen--hf {
+    margin-inline-start: -42px;
+    transform: translateY(12px) rotate(-3deg);
+  }
+  .screen--sj { transform: translateY(-10px) rotate(4deg); }
+  .screen--sj .sjm { font-size: 7px; }
+  .screen--hf .hexart { font-size: 8.8px; }
+}
+
+/* ── Phones: the deck stands up ──────────
+   Two cards side by side cannot both be legible on a 320px screen. The
+   arithmetic is not close: even overlapped by more than half, the pair
+   comes to about 410px, and the only way to fit it is to shrink the
+   boards until the point values are a few pixels tall — a picture whose
+   whole job is to say what the games look like, too small to say it.
+   And an RTL overflow does not merely crop: it drags every page on the
+   site sideways.
+
+   So below this width the deck fans DOWNWARD instead of across. It is
+   still a deck — two cards, overlapping, each leaning the other way —
+   and each card now gets the full width of the screen, which is what
+   makes the boards readable at all down here. */
+@media (max-width: 640px) {
+  .screens {
+    flex-direction: column;
+    align-items: center;
+    /* The cards are honestly different heights once they are not being
+       stretched into a row, and that is fine when they are stacked. */
+    align-items: center;
+  }
+  .screen {
+    /* Room for what the tilt adds: a rotated box is wider than the box.
+       At 4° a 230px-wide card reaches about 240px, and the 5% left here
+       is what keeps that off the edge. */
+    width: min(230px, 86%);
+  }
+  .screen--sj {
+    transform: rotate(4deg);
+    transform-origin: 50% 50%;
+  }
+  .screen--hf {
+    /* Pulled up over the card above it — the same overlap the row had,
+       turned ninety degrees. */
+    margin-inline-start: 0;
+    margin-top: -46px;
+    transform: rotate(-4deg);
+    transform-origin: 50% 50%;
+  }
+  .screen--sj .sjm { font-size: 5.4px; }
+  .screen--hf .hexart { font-size: 7.5px; }
+}
+
+/* ── The games ───────────────────────────
+   The same picture at card size, tilted the other way from the hero's so
+   the two places are not the same image twice. */
+.hubgame__art .sjm {
+  /* The tile is 24.06em tall by its real proportion, and the banner gives
+     it 168px, so this is as big as it goes: 6.9px → 250 × 166. It was
+     5.4px, which shrank the point values to specks. */
+  font-size: 6.9px;
+  padding: 0;
+  transform: rotate(-3deg);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ONE category from the السؤال وجوابه board — copied from the board,
+   not invented for the page.
+
+   Every number below is the real one, measured off the running game and
+   converted from its `--u` unit into `em`, so the only pixel value is the
+   font-size on the wrapper:
+
+     tile      507 × 336  →  36.3 × 24.06u   (1.51:1, wide — NOT square)
+     cell      78 × 96    →  5.6 × 6.88u     (taller than wide)
+     middle    59% of the tile's width
+     gaps      0.8u between columns, 0.6u between cells
+     type      1.6u for both the values and the category name
+
+   An ANSWERED cell is grey with a tick: `.sj-cell--used` sets background
+   and border to --grey-used and the ✓ to --ink-faint. The first version
+   of this picture painted answered cells green and orange, which is the
+   حروف idea — سين جيم never colours a cell by team, and a picture that
+   invents a rule the game does not have is worse than no picture.
+
+   `em` throughout so one number scales the whole thing. The cell sets its
+   own font-size, so its width and radius are declared on the SIDE (which
+   does not) — otherwise 5.6em would resolve against 1.6em and come out
+   sixty per cent too wide.
+   ══════════════════════════════════════════════════════════════ */
+
+.sjm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sjm__tile {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.54em;
-}
-
-.boardart__head {
-  background: var(--brand);
-  color: #fff;
-  border-radius: 0.67em;
-  padding: 0.67em 0.27em;
-  text-align: center;
-  font-size: 1em;
-  font-weight: 700;
-}
-
-.boardart__cell {
-  /* Its own font-size, so its padding and radius are in its own em. */
-  font-size: 1.2em;
-  border: max(1px, 0.11em) solid var(--brand-border);
-  border-radius: 0.56em;
-  padding: 0.67em 0.22em;
-  text-align: center;
-  font-weight: 800;
-  color: var(--brand);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8em;
+  padding: 1em;
+  width: 36.3em;
+  max-width: 100%;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
   background: var(--surface);
 }
-.boardart__cell.is-used {
+
+.sjm__side {
+  display: grid;
+  /* The cell's width lives here, in the wrapper's em. */
+  /* Both of the cell's dimensions live here, in the wrapper's em, and both
+     are the measured ones: 5.6u × 6.88u. Giving the rows a real height
+     rather than `1fr` inside an `aspect-ratio` box is what finally made
+     the tile come out at the board's own 1.51:1 — the aspect box was
+     being pushed 5% taller by its own content and the shape drifted. */
+  grid-template-columns: 5.6em;
+  grid-template-rows: repeat(3, 6.88em);
+  gap: 0.6em;
+}
+
+.sjm__cell {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  /* 1.6u, like the real cell. Everything below is therefore in units of
+     1.6u and divided accordingly: 0.75u radius → 0.47em. */
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--brand);
+  background: var(--surface);
+  border: max(1px, 0.09em) solid var(--brand-border);
+  border-radius: 0.47em;
+}
+
+/* Answered. Grey, and a tick where the number was. */
+.sjm__cell.is-used {
   background: var(--grey-used);
   border-color: var(--grey-used);
   color: var(--grey-used-ink);
 }
-
-/* The حروف board draws itself as one SVG, so it only needs a frame. */
-.hexart {
-  width: 26em;
-  max-width: 100%;
-  margin-inline: auto;
-  padding: 0.9em 1.1em;
-  background: var(--surface);
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  box-shadow: 0 18px 44px rgba(63, 81, 181, 0.16);
-  transform: rotate(1.5deg);
+.sjm__done {
+  font-size: 0.84em;
+  color: var(--ink-faint);
 }
-.hexart .hf-board {
-  width: 100%;
+
+.sjm__name {
+  align-self: center;
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--brand);
+  overflow-wrap: anywhere;
 }
 
 /* ── The games ───────────────────────────── */
@@ -246,16 +424,30 @@
   /* A fixed height, not one that follows the art: the two miniatures have
      different proportions, and without this the two cards' text would
      start at different heights side by side. */
-  height: 190px;
+  height: 200px;
   padding: 16px;
   background: var(--brand-tint);
+  /* A guard, not a layout tool. The banner has a FIXED height so the two
+     cards' text lines up, which means any miniature sized wrong bleeds
+     over the game's name instead of being cropped. It should crop. */
+  overflow: hidden;
 }
-.hubgame--huroof .hubgame__art {
-  background: #eaf7f2;
-}
-.hubgame__art .boardart,
+/* حروف used to get a green ground of its own. `--ok-soft` on a light page
+   was a pale wash; down here it is a solid dark-green block, and the board
+   sat in it like a picture in the wrong frame. Both cards take the same
+   ground now — the boards are different enough without help. */
+
+/* Both miniatures are sized to FIT the 190px banner (158px inside its
+   padding), rather than being given a size and left to overflow it. */
 .hubgame__art .hexart {
-  box-shadow: 0 8px 20px rgba(31, 41, 71, 0.12);
+  /* Square, so the height is the number that matters: 26em at 6.4px. */
+  font-size: 6.4px;
+  width: 26em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 
@@ -299,7 +491,7 @@
   background: var(--brand);
 }
 .hubgame--huroof .hubgame__facts li::before {
-  background: #1fa97a;
+  background: var(--hf-a, #1fa97a);
 }
 
 .hubgame .pbtn {
@@ -370,8 +562,8 @@
   position: absolute;
   top: -13px;
   inset-inline-start: 26px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 700;
   padding: 5px 14px;
@@ -503,7 +695,7 @@
   place-items: center;
   /* A wash rather than a solid: the card stays visible through it, which is
      the difference between "coming soon" and "gone". */
-  background: rgba(246, 247, 251, 0.35);
+  background: var(--veil);
   /* The veil covers the whole card, so it must not be what swallows a click
      meant for something else — there is nothing else here. */
   pointer-events: none;
@@ -512,7 +704,7 @@
 .hubgame__veiltext {
   padding: 10px 26px;
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--veil-chip);
   border: 1px solid var(--brand-border);
   box-shadow: var(--shadow-card);
   color: var(--ink);

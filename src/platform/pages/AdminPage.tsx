@@ -136,7 +136,7 @@ export function AdminPage() {
   );
 }
 
-/* ── سين جيم ─────────────────────────────── */
+/* ── السؤال وجوابه ───────────────────────── */
 
 function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const [sections, setSections] = useState<AdminSection[] | null>(null);

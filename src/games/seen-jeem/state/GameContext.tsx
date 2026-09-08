@@ -30,12 +30,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveGame(state);
   }, [state]);
 
-  // Stopwatch: runs for as long as a question is open.
+  // The clock: runs for as long as a question is open. Whether a tick
+  // counts up, counts down, or is held still behind the red card is the
+  // reducer's business, not this interval's.
   useEffect(() => {
     if (state.phase !== 'question') return;
     const id = window.setInterval(() => dispatch({ type: 'tick' }), 1000);
     return () => window.clearInterval(id);
   }, [state.phase]);
+
+  // Take the red card down on its own, so a host who is looking at the
+  // room rather than the screen does not leave the game frozen on it. The
+  // stealing team's fifteen seconds start when it goes.
+  useEffect(() => {
+    if (state.timerStage !== 'handover') return;
+    const id = window.setTimeout(() => dispatch({ type: 'startSteal' }), 2800);
+    return () => window.clearTimeout(id);
+  }, [state.timerStage]);
 
   // Score count-up animation.
   useEffect(() => {

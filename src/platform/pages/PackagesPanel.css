@@ -79,8 +79,8 @@
   font-weight: 800;
 }
 .pkg__chip--off {
-  background: rgba(224, 162, 27, 0.16);
-  color: #7a5504;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
 }
 
 .pkg__body {

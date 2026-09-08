@@ -72,8 +72,10 @@
    rather than a hairline. */
 .pbtn--ghost {
   background: transparent;
-  border-color: #b0bbe6;
-  color: var(--btn);
+  border-color: var(--btn-ghost-border);
+  /* `--brand`, not `--btn`: `--btn` is the colour a filled button is MADE
+     of, and as text on this ground it lands at 3.3:1. */
+  color: var(--brand);
 }
 .pbtn--ghost:hover:not(:disabled) {
   background: var(--brand-tint);

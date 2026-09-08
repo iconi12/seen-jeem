@@ -42,16 +42,16 @@
 
 /* Status, not decoration — and the words always say it too. */
 .astat--good {
-  border-color: rgba(31, 169, 122, 0.4);
-  background: rgba(31, 169, 122, 0.06);
+  border-color: var(--ok);
+  background: var(--ok-soft);
 }
 .astat--good .astat__value {
   color: var(--ok);
 }
 
 .astat--bad {
-  border-color: rgba(214, 69, 80, 0.4);
-  background: rgba(214, 69, 80, 0.06);
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 .astat--bad .astat__value {
   color: var(--danger);

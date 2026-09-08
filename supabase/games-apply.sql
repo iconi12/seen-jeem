@@ -74,7 +74,12 @@ create trigger game_config_touch_trg
 
 insert into public.game_config (id, name_ar, description_ar, facts_ar, sort_order)
 values
-  ('seen-jeem', 'سين جيم',
+  -- The id stays 'seen-jeem' — it is the key `games.game` and
+  -- `questions.game` carry, and the public route is /qa. Only the NAME
+  -- became «السؤال وجوابه». A database seeded before the rename keeps the
+  -- old name here (`do nothing` below) and is corrected by
+  -- rename-apply.sql.
+  ('seen-jeem', 'السؤال وجوابه',
    'ستّ فئات من اختياركم، وفريقان يتسابقان على ٣٦ سؤالاً.',
    array['ستّ فئات على ثلاثة مستويات',
          'ثلاث وسائل مساعدة لكل فريق',

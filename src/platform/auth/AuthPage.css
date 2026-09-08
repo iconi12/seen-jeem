@@ -49,12 +49,12 @@
 }
 
 .auth__error {
-  background: rgba(214, 69, 80, 0.08);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .auth__notice {
-  background: rgba(31, 169, 122, 0.1);
+  background: var(--ok-soft);
   color: var(--ok);
 }
 
@@ -68,7 +68,7 @@
 .auth__link {
   background: none;
   border: none;
-  color: var(--btn);
+  color: var(--brand);
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;

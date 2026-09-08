@@ -151,7 +151,7 @@
   justify-content: center;
   border-color: var(--danger);
   color: var(--danger);
-  background: rgba(214, 69, 80, 0.08);
+  background: var(--danger-soft);
   font-size: 18px;
   font-weight: 800;
 }

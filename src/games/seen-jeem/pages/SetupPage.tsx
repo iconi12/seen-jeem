@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CategoryImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, TextField, Toggle } from '@platform/components';
+import { Button, Card, SegmentedControl, TextField, Toggle } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { Footer, TopBar } from '@platform/components/Shell';
 import { AccountNav } from '@platform/components/AccountNav';
@@ -15,7 +15,14 @@ import {
   type CategoryOption,
 } from '../data/api';
 import { useGame } from '../state/GameContext';
-import { CATEGORIES_PER_GAME, DEFAULT_TEAM_NAMES, type TeamIndex } from '../types';
+import {
+  CATEGORIES_PER_GAME,
+  DEFAULT_TEAM_NAMES,
+  STEAL_SECONDS,
+  TIMER_CHOICES,
+  TIMER_UNLIMITED,
+  type TeamIndex,
+} from '../types';
 import '../components/game.css';
 import { ROUTE } from '../route';
 
@@ -293,6 +300,26 @@ export function SetupPage() {
 
           <h2 className="sj-subtitle">الإعدادات</h2>
           <div className="sj-settings">
+            <div className="sj-setting">
+              <div>
+                <div className="sj-setting__name">وقت السؤال</div>
+                {/* The consequence, not just the number: the second half of
+                    this rule is the part a host has to explain out loud
+                    before the first question, so the screen says it. */}
+                <div className="sj-setting__note">
+                  {state.settings.timerSeconds === TIMER_UNLIMITED
+                    ? 'الساعة تعدّ للأعلى بدون حد'
+                    : `إذا خلص الوقت راح السؤال للفريق الثاني ${ar(STEAL_SECONDS)} ثانية`}
+                </div>
+              </div>
+              <SegmentedControl
+                ariaLabel="وقت السؤال"
+                value={state.settings.timerSeconds}
+                options={TIMER_CHOICES}
+                onChange={(seconds) => dispatch({ type: 'setTimer', seconds })}
+              />
+            </div>
+
             <div className="sj-setting">
               <div>
                 <div className="sj-setting__name">وسائل المساعدة</div>

@@ -89,9 +89,9 @@
    the board deals 25 of 28, so three may sit out — but it is a different kind
    of fact from "few questions" and should not read as the palest blue. */
 .hfa-cell--0 {
-  background: rgba(214, 69, 80, 0.1);
+  background: var(--danger-soft);
   border-color: var(--danger);
-  color: #8f2b34;
+  color: var(--danger-ink);
 }
 
 .hfa-cell__letter {
@@ -158,7 +158,7 @@
   border: 1px solid var(--brand-border);
 }
 .hfa-key--0 {
-  background: rgba(214, 69, 80, 0.1);
+  background: var(--danger-soft);
   border-color: var(--danger);
 }
 .hfa-key--1 {
@@ -208,14 +208,14 @@
    un-applied migration. This says which it is. */
 .hfa-stale {
   border-color: var(--warn);
-  background: rgba(224, 162, 27, 0.08);
+  background: var(--warn-soft);
 }
 
 .hfa-stale__title {
   margin: 0 0 8px;
   font-size: 19px;
   font-weight: 800;
-  color: #8a6410;
+  color: var(--warn-ink);
 }
 
 .hfa-stale__body {

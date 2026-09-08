@@ -42,7 +42,7 @@
    and an admin scanning the list needs to tell them apart at a glance:
    hidden is gone from the site, قريباً is on the site and shut. */
 .gcfg--soon {
-  border-inline-start: 4px solid #3f51b5;
+  border-inline-start: 4px solid var(--btn);
 }
 
 .gcfg__head {
@@ -74,8 +74,8 @@
 .gcfg__chip {
   padding: 3px 12px;
   border-radius: var(--r-pill);
-  background: rgba(224, 162, 27, 0.16);
-  color: #7a5504;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
   font-size: 13px;
   font-weight: 800;
 }

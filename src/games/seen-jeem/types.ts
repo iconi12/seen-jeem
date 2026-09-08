@@ -86,16 +86,49 @@ export interface Cell {
 }
 
 /**
+ * How long a team has on a question. `0` means no limit — the clock counts
+ * up from 00:00 the way it did when there was no timer at all.
+ */
+export type TimerSeconds = 0 | 30 | 60;
+
+export const TIMER_UNLIMITED = 0;
+
+/** The order they appear in setup. */
+export const TIMER_CHOICES: readonly { value: TimerSeconds; label: string }[] = [
+  { value: 30, label: '٣٠ ثانية' },
+  { value: 60, label: '٦٠ ثانية' },
+  { value: TIMER_UNLIMITED, label: 'بلا وقت' },
+];
+
+/** The window the other team gets once the first team's clock runs out. */
+export const STEAL_SECONDS = 15;
+
+/** What «وقت إضافي» adds to whichever clock is running. */
+export const EXTRA_TIME_SECONDS = 15;
+
+/**
  * Stealing is always enabled and is therefore not a setting: it was never
  * read by the reducer, only stored, so keeping a toggle for it meant
  * offering players a switch that changed nothing.
- *
- * There is no timer duration either — the clock counts up from 00:00 with
- * no limit, so there is nothing to configure.
  */
 export interface Settings {
   lifelinesEnabled: boolean;
+  timerSeconds: TimerSeconds;
 }
+
+/**
+ * Where the question clock is.
+ *
+ * - `idle`     no clock: either no question is open, or the game is set to
+ *              «بلا وقت» and the stopwatch is counting up instead.
+ * - `main`     the team whose turn it is, counting down.
+ * - `handover` the clock hit zero. The red card is up and NOTHING is
+ *              counting — the other team's fifteen seconds must not start
+ *              while they are still reading why they got the question.
+ * - `steal`    the other team's fifteen seconds.
+ * - `over`     both ran out. Nobody answered in time.
+ */
+export type TimerStage = 'idle' | 'main' | 'handover' | 'steal' | 'over';
 
 export type Phase = 'setup' | 'board' | 'question' | 'reveal' | 'finished';
 
@@ -115,8 +148,15 @@ export interface GameState {
   cells: Cell[];
   /** Key of the cell currently open in the question/reveal view. */
   currentCellKey: string | null;
-  /** Seconds the current question has been open. Counts up from 0. */
+  /**
+   * Seconds the current question has been open. Counts up from 0 whatever
+   * the timer is set to — it is what the «بلا وقت» stopwatch shows, and it
+   * keeps running behind a countdown so the two never have to agree.
+   */
   elapsed: number;
+  /** Seconds left on the running clock. Zero unless `timerStage` is live. */
+  remaining: number;
+  timerStage: TimerStage;
   /** Whether the "double" lifeline is active on the current question. */
   doubleActive: boolean;
   /** Per-category points, [teamA, teamB]. */

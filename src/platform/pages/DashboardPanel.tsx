@@ -117,7 +117,7 @@ export function DashboardPanel() {
           }
         />
         <Stat
-          label="أسئلة سين جيم"
+          label="أسئلة السؤال وجوابه"
           value={ar(content.questions)}
           hint={`${ar(content.questions_pictured)} عليها صورة`}
         />

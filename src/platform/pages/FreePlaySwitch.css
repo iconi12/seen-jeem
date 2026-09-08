@@ -13,8 +13,8 @@
 /* On = the product is being given away. Amber, because it is a state
    somebody should notice they are still in six months from now. */
 .freeplay.is-on {
-  border-color: rgba(224, 162, 27, 0.55);
-  background: rgba(224, 162, 27, 0.09);
+  border-color: var(--warn);
+  background: var(--warn-soft);
 }
 
 .freeplay__text {
@@ -28,7 +28,7 @@
   font-weight: 800;
 }
 .freeplay.is-on .freeplay__head {
-  color: #7a5504;
+  color: var(--warn-ink);
 }
 
 .freeplay__sub {
@@ -41,7 +41,7 @@
 .freeplay__bad {
   margin: 6px 0 0;
   font-size: 14px;
-  color: #b42318;
+  color: var(--danger-ink);
 }
 
 @media (max-width: 640px) {

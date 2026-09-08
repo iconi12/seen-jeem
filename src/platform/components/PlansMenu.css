@@ -16,7 +16,7 @@
   border: 1px solid var(--brand-border);
   border-radius: var(--r-md);
   background: var(--surface);
-  color: var(--btn);
+  color: var(--brand);
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -99,7 +99,7 @@
   margin-inline-start: auto;
   font-size: 17px;
   font-weight: 800;
-  color: var(--btn);
+  color: var(--brand);
   white-space: nowrap;
 }
 .plans__cur {

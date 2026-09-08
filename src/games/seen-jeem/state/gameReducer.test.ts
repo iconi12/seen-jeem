@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { gameReducer, initialState, usedCount, winnerOf, type Action } from './gameReducer';
+import {
+  clockTeam,
+  gameReducer,
+  initialState,
+  usedCount,
+  winnerOf,
+  type Action,
+} from './gameReducer';
 import { DEFAULT_SELECTION, getCategory } from '../data/categories';
 import type { Category } from '../types';
 import { buildCells } from '../lib/board';
@@ -8,7 +15,12 @@ import {
   CATEGORIES_PER_GAME,
   CELLS_PER_GAME,
   DEFAULT_TEAM_NAMES,
+  EXTRA_TIME_SECONDS,
   SCORE_STEP,
+  STEAL_SECONDS,
+  TIMER_CHOICES,
+  TIMER_UNLIMITED,
+  type TimerSeconds,
 } from '../types';
 
 const rng = () => 0.5;
@@ -31,6 +43,19 @@ function fixtureCells() {
 
 function selected(): GameState {
   return gameReducer(initialState(), { type: 'setCategories', ids: [...DEFAULT_SELECTION] });
+}
+
+/** A started game with the question clock set to a given length. */
+function startedWith(seconds: TimerSeconds): GameState {
+  const timed = gameReducer(selected(), { type: 'setTimer', seconds });
+  return gameReducer(timed, { type: 'startGame', cells: fixtureCells(), gameId: null });
+}
+
+/** Opens the first cell and burns `seconds` ticks off the clock. */
+function openAndWait(state: GameState, seconds: number): GameState {
+  let next = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
+  for (let i = 0; i < seconds; i++) next = gameReducer(next, { type: 'tick' });
+  return next;
 }
 
 function started(): GameState {
@@ -76,8 +101,18 @@ describe('setup', () => {
     expect(next.selectedCategoryIds).toHaveLength(CATEGORIES_PER_GAME);
   });
 
-  it('has no timer duration to configure', () => {
-    expect('timerSeconds' in state.settings).toBe(false);
+  it('offers a question timer, defaulting to sixty seconds', () => {
+    expect(state.settings.timerSeconds).toBe(60);
+  });
+
+  it('takes the three choices and nothing else', () => {
+    expect(TIMER_CHOICES.map((c) => c.value)).toEqual([30, 60, TIMER_UNLIMITED]);
+    for (const choice of TIMER_CHOICES) {
+      const next = gameReducer(state, { type: 'setTimer', seconds: choice.value });
+      expect(next.settings.timerSeconds).toBe(choice.value);
+      // Changing the clock must not disturb anything else in settings.
+      expect(next.settings.lifelinesEnabled).toBe(state.settings.lifelinesEnabled);
+    }
   });
 });
 
@@ -348,11 +383,12 @@ describe('lifelines', () => {
     expect(twice).toBe(once);
   });
 
-  it('extra time no longer changes the clock, only records the spend', () => {
-    const state = started();
+  it('extra time only records the spend when there is no clock to extend', () => {
+    const state = startedWith(TIMER_UNLIMITED);
     const opened = gameReducer(state, { type: 'pickCell', key: state.cells[0]!.key });
     const next = gameReducer(opened, { type: 'useLifeline', key: 'extraTime' });
     expect(next.elapsed).toBe(opened.elapsed);
+    expect(next.remaining).toBe(opened.remaining);
     expect(next.teams[0].lifelines.extraTime).toBe(true);
   });
 
@@ -464,5 +500,136 @@ describe('score count-up', () => {
     );
     for (let i = 0; i < 40; i++) state = gameReducer(state, { type: 'animateScores' });
     expect(state.teams[0].shown).toBe(state.teams[0].score);
+  });
+});
+
+describe('the question timer', () => {
+  it('starts a question on the full clock', () => {
+    for (const seconds of [30, 60] as const) {
+      const opened = openAndWait(startedWith(seconds), 0);
+      expect(opened.remaining).toBe(seconds);
+      expect(opened.timerStage).toBe('main');
+    }
+  });
+
+  it('counts down a second per tick', () => {
+    const state = openAndWait(startedWith(30), 11);
+    expect(state.remaining).toBe(19);
+    // The stopwatch keeps counting up underneath, so how long a question
+    // actually took is still known.
+    expect(state.elapsed).toBe(11);
+  });
+
+  it('runs no clock at all on «بلا وقت»', () => {
+    const state = openAndWait(startedWith(TIMER_UNLIMITED), 90);
+    expect(state.timerStage).toBe('idle');
+    expect(state.remaining).toBe(0);
+    expect(state.elapsed).toBe(90);
+  });
+
+  it('hands the question to the other team when it hits zero', () => {
+    const state = openAndWait(startedWith(30), 30);
+    expect(state.timerStage).toBe('handover');
+    // The active team is untouched — the steal is a stage, not a turn, and
+    // whose turn it is next is settled by the award.
+    expect(state.activeTeam).toBe(0);
+    expect(clockTeam(state)).toBe(1);
+    expect(state.remaining).toBe(STEAL_SECONDS);
+  });
+
+  it('holds the fifteen seconds still while the red card is up', () => {
+    let state = openAndWait(startedWith(30), 30);
+    for (let i = 0; i < 5; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.timerStage).toBe('handover');
+    expect(state.remaining).toBe(STEAL_SECONDS);
+  });
+
+  it('starts the steal when the card comes down', () => {
+    const handover = openAndWait(startedWith(60), 60);
+    const stealing = gameReducer(handover, { type: 'startSteal' });
+    expect(stealing.timerStage).toBe('steal');
+    expect(stealing.remaining).toBe(STEAL_SECONDS);
+    const later = gameReducer(stealing, { type: 'tick' });
+    expect(later.remaining).toBe(STEAL_SECONDS - 1);
+  });
+
+  it('ignores startSteal at any other moment', () => {
+    const running = openAndWait(startedWith(60), 3);
+    expect(gameReducer(running, { type: 'startSteal' })).toBe(running);
+  });
+
+  it('ends with nobody when the steal runs out too', () => {
+    let state = gameReducer(openAndWait(startedWith(30), 30), { type: 'startSteal' });
+    for (let i = 0; i < STEAL_SECONDS; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.timerStage).toBe('over');
+    expect(state.remaining).toBe(0);
+  });
+
+  it('never counts past zero once it is over', () => {
+    let state = gameReducer(openAndWait(startedWith(30), 30), { type: 'startSteal' });
+    for (let i = 0; i < STEAL_SECONDS + 40; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.remaining).toBe(0);
+    expect(state.timerStage).toBe('over');
+  });
+
+  it('gives the next question a fresh clock', () => {
+    const over = openAndWait(startedWith(30), 30);
+    const back = gameReducer(over, { type: 'backToBoard' });
+    expect(back.timerStage).toBe('idle');
+    const again = gameReducer(back, { type: 'pickCell', key: back.cells[1]!.key });
+    expect(again.remaining).toBe(30);
+    expect(again.timerStage).toBe('main');
+  });
+
+  it('stops the clock the moment the answer is shown', () => {
+    const running = openAndWait(startedWith(60), 4);
+    const revealed = gameReducer(running, { type: 'reveal' });
+    expect(revealed.timerStage).toBe('idle');
+    expect(gameReducer(revealed, { type: 'tick' })).toBe(revealed);
+  });
+});
+
+describe('وقت إضافي against a running clock', () => {
+  it('adds fifteen to what is LEFT, not to what the game was set to', () => {
+    // The example from the request: pressed with 32 showing, reads 47.
+    const state = openAndWait(startedWith(60), 28);
+    expect(state.remaining).toBe(32);
+    const extended = gameReducer(state, { type: 'useLifeline', key: 'extraTime' });
+    expect(extended.remaining).toBe(32 + EXTRA_TIME_SECONDS);
+    expect(extended.remaining).toBe(47);
+  });
+
+  it('can push a thirty-second question past its own length', () => {
+    const state = openAndWait(startedWith(30), 2);
+    const extended = gameReducer(state, { type: 'useLifeline', key: 'extraTime' });
+    expect(extended.remaining).toBe(43);
+  });
+
+  it('buys the team the extra second it was pressed for', () => {
+    let state = openAndWait(startedWith(30), 29);
+    expect(state.remaining).toBe(1);
+    state = gameReducer(state, { type: 'useLifeline', key: 'extraTime' });
+    for (let i = 0; i < 15; i++) state = gameReducer(state, { type: 'tick' });
+    // Still the first team's question — without the lifeline it would have
+    // gone to the other team fifteen ticks ago.
+    expect(state.timerStage).toBe('main');
+    expect(state.remaining).toBe(1);
+  });
+
+  it('is spent by the STEALING team during a steal', () => {
+    const stealing = gameReducer(openAndWait(startedWith(30), 30), { type: 'startSteal' });
+    const extended = gameReducer(stealing, { type: 'useLifeline', key: 'extraTime' });
+    expect(extended.teams[1].lifelines.extraTime).toBe(true);
+    expect(extended.teams[0].lifelines.extraTime).toBe(false);
+    expect(extended.remaining).toBe(STEAL_SECONDS + EXTRA_TIME_SECONDS);
+  });
+
+  it('is refused — and not burned — once the time is over', () => {
+    let state = gameReducer(openAndWait(startedWith(30), 30), { type: 'startSteal' });
+    for (let i = 0; i < STEAL_SECONDS; i++) state = gameReducer(state, { type: 'tick' });
+    expect(state.timerStage).toBe('over');
+    const after = gameReducer(state, { type: 'useLifeline', key: 'extraTime' });
+    expect(after).toBe(state);
+    expect(after.teams[1].lifelines.extraTime).toBe(false);
   });
 });

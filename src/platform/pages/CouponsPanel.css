@@ -78,8 +78,8 @@
 .cpn__chip {
   padding: 3px 12px;
   border-radius: var(--r-pill);
-  background: rgba(224, 162, 27, 0.16);
-  color: #7a5504;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
   font-size: 13px;
   font-weight: 800;
 }
@@ -200,16 +200,16 @@
   color: var(--ink-muted);
 }
 .cpns__status--paid {
-  background: rgba(31, 169, 122, 0.14);
-  color: #11694b;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
 }
 .cpns__status--pending_payment {
-  background: rgba(224, 162, 27, 0.16);
-  color: #7a5504;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
 }
 .cpns__status--failed,
 .cpns__status--cancelled {
-  background: rgba(214, 69, 80, 0.12);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 

@@ -5,7 +5,7 @@ import { AccountNav } from '../components/AccountNav';
 import { Footer, TopBar } from '../components/Shell';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
-import { BRAND_TAGLINE, PACKAGES, type Package } from '../brand';
+import { BRAND_BLURB, BRAND_TAGLINE, PACKAGES, type Package } from '../brand';
 import { listPackages } from '../lib/packages';
 import { listGameCatalog } from '../lib/gameCatalog';
 import { useCart } from '../cart/CartContext';
@@ -102,17 +102,21 @@ export function HubPage() {
       </TopBar>
 
       <main>
-        {/* ── Hero ── */}
-        <section className="hero">
-          <div className="hero__text">
+        {/* ── Hero ──
+            One centred column, and the two boards under it as cards on a
+            table. The boards ARE the hero: the one thing a visitor has to
+            leave with is which games exist here, and a picture in a side
+            column is the part of a hero people skip. */}
+        <section className="hero hero--stage">
+          <div className="stage">
             <h1 className="hero__title">{BRAND_TAGLINE}</h1>
-            <p className="hero__sub">
-              اجمعوا اللي حولكم، قسّموا فريقين، وخلّوا الأسئلة تقرّر مين الأفضل.
-              كل اللي تحتاجونه شاشة وحدة — تلفاز أو لابتوب أو حتى جوال.
-            </p>
+            <p className="hero__sub">{BRAND_BLURB}</p>
             <div className="hero__actions">
+              {/* Signing up, not playing: nothing on this page can be
+                  played without an account, and «ابدأ اللعب» promised
+                  otherwise. */}
               <Button size="lg" onClick={() => navigate(startPath)}>
-                ابدأ اللعب
+                {session ? 'ابدأ اللعب' : 'إنشاء حساب'}
               </Button>
               {resumable && session && (
                 <Button
@@ -129,9 +133,8 @@ export function HubPage() {
                 </Button>
               )}
             </div>
-            <p className="hero__note">بدون تحميل ولا تعقيد — افتحوا الصفحة والعبوا.</p>
+            <HeroArt />
           </div>
-          <HeroArt />
         </section>
 
         {/* ── The games ── */}
@@ -203,7 +206,7 @@ export function HubPage() {
             وسائل المساعدة
           </h2>
           <p className="section__sub">
-            في سين جيم، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة.
+            في السؤال وجوابه، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة.
           </p>
           <div className="helps">
             {HELPS.map((h) => (

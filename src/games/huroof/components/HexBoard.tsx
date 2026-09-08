@@ -16,6 +16,25 @@ const PAD = 18;
  * hit area too — with clip-path the corners stay clickable and neighbouring
  * hexagons steal each other's taps.
  */
+/**
+ * Drawing order: the chosen hexagon goes LAST.
+ *
+ * SVG has no z-index — later elements paint over earlier ones — and the
+ * chosen hexagon is drawn larger than its neighbours. Left in grid order,
+ * every hexagon after it in the list would clip the part that grew, and
+ * the highlight would be trimmed on two sides at random depending on where
+ * on the board it happened to be.
+ */
+function order(
+  cells: readonly Cell[],
+  active: number | null | undefined,
+): { cell: Cell; i: number }[] {
+  const list = cells.map((cell, i) => ({ cell, i }));
+  if (active === null || active === undefined || !list[active]) return list;
+  const chosen = list[active];
+  return [...list.filter((x) => x.i !== active), chosen];
+}
+
 export function HexBoard({
   cells,
   active,
@@ -48,7 +67,7 @@ export function HexBoard({
         <rect x={W - bar} y={PAD} width={bar} height={l.height} rx={bar / 2} />
       </g>
 
-      {cells.map((cell, i) => {
+      {order(cells, active).map(({ cell, i }) => {
         const p = l.centres[i]!;
         const cx = p.x + PAD;
         const cy = p.y + PAD;

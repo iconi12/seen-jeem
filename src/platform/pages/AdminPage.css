@@ -127,7 +127,7 @@
   margin: 0;
   padding: 12px 18px;
   border-radius: var(--r-md);
-  background: rgba(31, 169, 122, 0.1);
+  background: var(--ok-soft);
   color: var(--ok);
   font-size: 16px;
   font-weight: 700;
@@ -282,7 +282,7 @@ select.pfield {
   margin-top: 14px;
   padding: 12px 16px;
   border-radius: var(--r-md);
-  background: rgba(214, 69, 80, 0.07);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 .admin__issueshead {

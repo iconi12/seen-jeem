@@ -60,11 +60,25 @@ export function useRoomGuest(roomCode: string | null) {
 
   useEffect(() => {
     if (!roomCode) return;
+
+    // Declared before the channel so `onMessage` can stop the retry the
+    // moment the first snapshot lands.
+    let retry = 0;
+    let stop = 0;
+
     const channel = openRoomChannel({
       roomCode,
       onStatus: setStatus,
       onMessage: (m) => {
-        if (m.kind === 'state') setSnapshot(m.snapshot);
+        if (m.kind !== 'state') return;
+        // The handshake is over. Every extra `hello` made the main screen
+        // publish its whole snapshot again, and each of those republishes
+        // was a fresh object on this side — which is what drove the host
+        // phone to refetch its questions ten times in fifteen seconds.
+        window.clearInterval(retry);
+        window.clearTimeout(stop);
+        retry = 0;
+        setSnapshot(m.snapshot);
       },
     });
     channelRef.current = channel;
@@ -72,8 +86,8 @@ export function useRoomGuest(roomCode: string | null) {
 
     // The main screen may not be listening yet. Ask again for a few seconds
     // rather than showing a permanently blank phone.
-    const retry = window.setInterval(() => channel.send({ kind: 'hello' }), 1500);
-    const stop = window.setTimeout(() => window.clearInterval(retry), 15000);
+    retry = window.setInterval(() => channel.send({ kind: 'hello' }), 1500);
+    stop = window.setTimeout(() => window.clearInterval(retry), 15000);
 
     return () => {
       window.clearInterval(retry);

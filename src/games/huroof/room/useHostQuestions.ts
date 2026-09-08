@@ -45,6 +45,27 @@ export function useHostQuestions(
   // rather than asking the server to absorb the same row repeatedly.
   const recorded = useRef(new Set<string>());
 
+  /**
+   * The cell's identity is NOT a dependency — its contents are.
+   *
+   * `cell` is `snapshot.state.cells[hex]`, and every snapshot arrives from
+   * the room channel freshly deserialised, so that object is new on every
+   * broadcast even when nothing about the hexagon changed. Depending on it
+   * refetched the whole shortlist on:
+   *
+   *   • each `hello` retry during the join handshake — one every 1.5s for
+   *     the first fifteen seconds, so about ten fetches before the host has
+   *     touched anything;
+   *   • every buzz, because a buzz changes the main screen's snapshot;
+   *   • every «إعادة الجرس», for the same reason.
+   *
+   * Each refetch dropped the list, showed «جاري جلب الأسئلة…», and put the
+   * host back on question one — mid-round, while somebody was answering.
+   * Keying off the ids means the effect runs when the hexagon actually
+   * changes and at no other time.
+   */
+  const idsKey = (cell?.questionIds ?? []).join(',');
+
   useEffect(() => {
     if (hex === null) {
       setQuestions([]);
@@ -54,8 +75,9 @@ export function useHostQuestions(
     }
 
     if (demo) {
+      const ids = idsKey ? idsKey.split(',') : [];
       setQuestions(
-        (cell?.questionIds ?? []).flatMap((id) => {
+        ids.flatMap((id) => {
           const q = demo.byId.get(id);
           return q ? [{ id, textAr: q.textAr, answerAr: q.answerAr, isRepeat: false }] : [];
         }),
@@ -88,7 +110,7 @@ export function useHostQuestions(
     return () => {
       live = false;
     };
-  }, [hostToken, hex, cell, demo]);
+  }, [hostToken, hex, idsKey, demo]);
 
   const markSeen = useMemo(
     () => (questionId: string) => {

@@ -125,7 +125,7 @@
 }
 .co__drop:hover {
   color: var(--danger);
-  background: rgba(214, 69, 80, 0.08);
+  background: var(--danger-soft);
 }
 
 /* ── The coupon ──────────────────────────── */
@@ -206,15 +206,15 @@
 .co__wall {
   margin-top: 20px;
   padding: 14px 16px;
-  border: 1px solid rgba(224, 162, 27, 0.5);
+  border: 1px solid var(--warn);
   border-radius: var(--r-lg);
-  background: rgba(224, 162, 27, 0.09);
+  background: var(--warn-soft);
 }
 .co__wallhead {
   margin: 0 0 4px;
   font-size: 16px;
   font-weight: 800;
-  color: #7a5504;
+  color: var(--warn-ink);
 }
 .co__wall p {
   margin: 0;
@@ -229,18 +229,18 @@
 .co__alarm {
   margin-top: 20px;
   padding: 14px 16px;
-  border: 2px solid #b42318;
+  border: 2px solid var(--danger);
   border-radius: var(--r-lg);
-  background: rgba(180, 35, 24, 0.08);
+  background: var(--danger-soft);
 }
 .co__alarm .co__wallhead {
-  color: #8a1c13;
+  color: var(--danger-ink);
 }
 .co__alarm p {
   margin: 0;
   font-size: 15px;
   line-height: 1.8;
-  color: #6b1610;
+  color: var(--danger-ink);
 }
 
 .co__actions {

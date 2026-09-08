@@ -418,9 +418,11 @@ begin
   perform test_assert((v_rows -> 0 ->> 'id') = 'seen-jeem'
                   and (v_rows -> 1 ->> 'id') = 'huroof',
     'in the order the registry had them');
-  -- Applying the migration must not change a word on the page.
-  perform test_assert((v_rows -> 0 ->> 'name_ar') = 'سين جيم',
-    'with the names they already had');
+  -- The seed carries the old name and the rename migration corrects it, so
+  -- what the page reads is the NEW name. Asserting it here is what catches a
+  -- rename that was applied to the code and forgotten in the database.
+  perform test_assert((v_rows -> 0 ->> 'name_ar') = 'السؤال وجوابه',
+    'with السؤال وجوابه renamed in the catalog too');
   perform test_assert(
     array_length((select facts_ar from public.list_game_catalog() where id = 'huroof'), 1) = 3,
     'and three fact lines each');
@@ -432,8 +434,13 @@ declare v_rows jsonb;
 begin
   perform set_config('test.user_id', '11111111-1111-1111-1111-111111111111', false);
 
+  -- 0, not 1. السؤال وجوابه already sits at 1, so passing 1 here made a TIE
+  -- and the row that came out first was decided by `order by …, name_ar` —
+  -- the test was quietly asserting that «حروف» sorts before the other game's
+  -- name, and it went red the day that name changed. A number that is
+  -- genuinely lower tests the field it claims to test.
   perform public.admin_save_game('huroof', 'حروف الجديدة', 'وصف جديد',
-    array['سطر', '', '  ', 'سطر آخر'], 1, true);
+    array['سطر', '', '  ', 'سطر آخر'], 0, true);
 
   perform test_assert(
     (select name_ar from public.list_game_catalog() where id = 'huroof') = 'حروف الجديدة',

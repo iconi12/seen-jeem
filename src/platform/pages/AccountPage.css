@@ -154,11 +154,11 @@
   color: var(--brand);
 }
 .gamerow__status--finished {
-  background: rgba(31, 169, 122, 0.12);
+  background: var(--ok-soft);
   color: var(--ok);
 }
 .gamerow__status--active {
-  background: rgba(224, 162, 27, 0.14);
+  background: var(--warn-soft);
   color: var(--warn);
 }
 

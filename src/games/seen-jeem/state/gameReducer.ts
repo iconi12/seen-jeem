@@ -1,6 +1,64 @@
+import { ar } from '@platform/lib/arabic';
 import { emptyCategoryPoints } from '../lib/board';
-import type { Cell, GameState, LifelineKey, Settings, Team, TeamIndex } from '../types';
-import { CATEGORIES_PER_GAME, DEFAULT_TEAM_NAMES, LIFELINE_LABELS } from '../types';
+import type {
+  Cell,
+  GameState,
+  LifelineKey,
+  Settings,
+  Team,
+  TeamIndex,
+  TimerSeconds,
+} from '../types';
+import {
+  CATEGORIES_PER_GAME,
+  DEFAULT_TEAM_NAMES,
+  EXTRA_TIME_SECONDS,
+  LIFELINE_LABELS,
+  STEAL_SECONDS,
+  TIMER_UNLIMITED,
+} from '../types';
+
+/**
+ * Sixty by default. The request was for the timer to come back, and a
+ * default of «بلا وقت» would have brought it back switched off — but it is
+ * one control on the setup screen away either way.
+ */
+export const DEFAULT_TIMER_SECONDS: TimerSeconds = 60;
+
+/** True when the game is counting down rather than counting up. */
+export function isTimed(settings: Settings): boolean {
+  return settings.timerSeconds !== TIMER_UNLIMITED;
+}
+
+/** The clock as it should be the moment a question opens. */
+function clockStart(settings: Settings): Pick<GameState, 'remaining' | 'timerStage'> {
+  return isTimed(settings)
+    ? { remaining: settings.timerSeconds, timerStage: 'main' }
+    : { remaining: 0, timerStage: 'idle' };
+}
+
+/** No clock at all — on the board, or once the question is answered. */
+const CLOCK_IDLE: Pick<GameState, 'remaining' | 'timerStage'> = {
+  remaining: 0,
+  timerStage: 'idle',
+};
+
+export function otherTeam(team: TeamIndex): TeamIndex {
+  return team === 0 ? 1 : 0;
+}
+
+/**
+ * Whose clock is running.
+ *
+ * During a steal it is the OTHER team on the hook, so it is their «وقت
+ * إضافي» and their «جاوب جوابين» that get spent — charging the first team
+ * for a lifeline the second team pressed would be a plain bug.
+ */
+export function clockTeam(state: GameState): TeamIndex {
+  return state.timerStage === 'handover' || state.timerStage === 'steal'
+    ? otherTeam(state.activeTeam)
+    : state.activeTeam;
+}
 
 /**
  * Teams no longer pick an emoji or colour — setup asks for names only —
@@ -34,10 +92,11 @@ export function initialState(): GameState {
     ],
     activeTeam: 0,
     selectedCategoryIds: [],
-    settings: { lifelinesEnabled: true },
+    settings: { lifelinesEnabled: true, timerSeconds: DEFAULT_TIMER_SECONDS },
     cells: [],
     currentCellKey: null,
     elapsed: 0,
+    ...CLOCK_IDLE,
     doubleActive: false,
     categoryPoints: {},
     toast: '',
@@ -51,7 +110,10 @@ export type Action =
   | { type: 'setTeamColor'; team: TeamIndex; color: string }
   | { type: 'toggleCategory'; id: string }
   | { type: 'setCategories'; ids: string[] }
-  | { type: 'setSetting'; key: keyof Omit<Settings, 'timerSeconds'>; value: boolean }
+  | { type: 'setSetting'; key: 'lifelinesEnabled'; value: boolean }
+  | { type: 'setTimer'; seconds: TimerSeconds }
+  /** Takes the red card down and starts the other team's fifteen seconds. */
+  | { type: 'startSteal' }
   | { type: 'startGame'; cells: Cell[]; gameId: string | null }
   | { type: 'pickCell'; key: string }
   /** Reopen an answered question read-only. Awards nothing. */
@@ -99,6 +161,7 @@ function startFrom(state: GameState, cells: Cell[], gameId: string | null): Game
     activeTeam: 0,
     currentCellKey: null,
     elapsed: 0,
+    ...CLOCK_IDLE,
     doubleActive: false,
     floating: null,
     toast: '',
@@ -136,6 +199,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'setSetting':
       return { ...state, settings: { ...state.settings, [action.key]: action.value } };
 
+    case 'setTimer':
+      return { ...state, settings: { ...state.settings, timerSeconds: action.seconds } };
+
     case 'startGame':
     case 'playAgain':
       return startFrom(state, action.cells, action.gameId);
@@ -148,6 +214,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         phase: 'question',
         currentCellKey: cell.key,
         elapsed: 0,
+        ...clockStart(state.settings),
         // doubleActive is deliberately preserved: دبل is declared on the
         // board before the question is opened, so resetting it here would
         // discard the choice the moment it is acted on.
@@ -159,15 +226,29 @@ export function gameReducer(state: GameState, action: Action): GameState {
       if (!cell || !cell.used) return state;
       // Straight to the answer, and never as the "current" question a
       // later award could pay out on.
-      return { ...state, phase: 'reveal', currentCellKey: cell.key };
+      return { ...state, phase: 'reveal', currentCellKey: cell.key, ...CLOCK_IDLE };
     }
 
     case 'useLifeline': {
       if (!state.settings.lifelinesEnabled) return state;
-      const team = state.teams[state.activeTeam];
+      // Not `activeTeam`: during a steal the OTHER team is the one on the
+      // clock, so it is their lifeline being spent.
+      const holder = clockTeam(state);
+      const team = state.teams[holder];
       if (team.lifelines[action.key]) return state;
 
-      const teams = mapTeam(state.teams, state.activeTeam, (t) => ({
+      // Adding fifteen seconds to a clock that is not running does nothing
+      // — so it must not cost the team the lifeline either.
+      if (
+        action.key === 'extraTime' &&
+        isTimed(state.settings) &&
+        state.timerStage !== 'main' &&
+        state.timerStage !== 'steal'
+      ) {
+        return state;
+      }
+
+      const teams = mapTeam(state.teams, holder, (t) => ({
         ...t,
         lifelines: { ...t.lifelines, [action.key]: true },
       }));
@@ -180,26 +261,55 @@ export function gameReducer(state: GameState, action: Action): GameState {
         case 'twoAnswers':
           return { ...base, toast: `${LIFELINE_LABELS.twoAnswers} — لكم محاولتان لهذه الإجابة` };
         case 'extraTime':
-          // Nothing to extend now that the clock counts up with no limit.
-          // The lifeline still records that it was spent; how much longer
-          // the team actually gets is the host's call.
-          return { ...base, toast: `${LIFELINE_LABELS.extraTime} — وقت إضافي للفريق` };
+          // Added to what is LEFT, not to what the game was set to: press it
+          // with 32 seconds showing and the clock reads 47. With no timer
+          // there is nothing to extend, and the lifeline is only a note that
+          // the host gave them longer.
+          return isTimed(state.settings)
+            ? {
+                ...base,
+                remaining: state.remaining + EXTRA_TIME_SECONDS,
+                toast: `${LIFELINE_LABELS.extraTime} — +${ar(EXTRA_TIME_SECONDS)} ثانية`,
+              }
+            : { ...base, toast: `${LIFELINE_LABELS.extraTime} — وقت إضافي للفريق` };
       }
       return base;
     }
 
+    case 'startSteal':
+      return state.timerStage === 'handover' ? { ...state, timerStage: 'steal' } : state;
+
     case 'tick': {
       if (state.phase !== 'question') return state;
-      return { ...state, elapsed: state.elapsed + 1 };
+      const elapsed = state.elapsed + 1;
+      // `idle` has no limit to count against, `handover` is deliberately
+      // frozen behind the red card, and `over` has already run out.
+      if (state.timerStage !== 'main' && state.timerStage !== 'steal') {
+        return { ...state, elapsed };
+      }
+
+      const remaining = state.remaining - 1;
+      if (remaining > 0) return { ...state, elapsed, remaining };
+
+      if (state.timerStage === 'main') {
+        // The question goes to the other team. The fifteen seconds are put
+        // on the clock now but do not start running until the red card is
+        // taken down — see `startSteal`.
+        return { ...state, elapsed, remaining: STEAL_SECONDS, timerStage: 'handover' };
+      }
+      return { ...state, elapsed, remaining: 0, timerStage: 'over' };
     }
 
     case 'reveal':
-      return state.phase === 'question' ? { ...state, phase: 'reveal' } : state;
+      // The clock stops the moment the answer is on screen.
+      return state.phase === 'question'
+        ? { ...state, phase: 'reveal', ...CLOCK_IDLE }
+        : state;
 
     case 'backToBoard':
       // doubleActive survives: backing out of a question does not spend
       // the lifeline, so it stays armed for the next pick.
-      return { ...state, phase: 'board', currentCellKey: null };
+      return { ...state, phase: 'board', currentCellKey: null, ...CLOCK_IDLE };
 
     case 'award': {
       const cell = currentCell(state);
@@ -238,7 +348,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         categoryPoints,
         doubleActive: false,
         currentCellKey: null,
-        activeTeam: state.activeTeam === 0 ? 1 : 0,
+        ...CLOCK_IDLE,
+        activeTeam: otherTeam(state.activeTeam),
         floating: winner === null ? null : { team: winner, text: `+${points}` },
         phase: done ? 'finished' : 'board',
       };
@@ -269,7 +380,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return state.floating ? { ...state, floating: null } : state;
 
     case 'endGame':
-      return { ...state, phase: 'finished', currentCellKey: null };
+      return { ...state, phase: 'finished', currentCellKey: null, ...CLOCK_IDLE };
 
     case 'reset':
       return initialState();

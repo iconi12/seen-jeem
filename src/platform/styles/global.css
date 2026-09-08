@@ -13,14 +13,14 @@ body,
 }
 
 /* Repeated from tokens.css on the element itself: some browsers apply
-   forced-dark heuristics before custom properties resolve. */
+   forced-colour heuristics before custom properties resolve. */
 html {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--page);
   color: var(--ink);
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
@@ -35,7 +35,7 @@ textarea {
 }
 
 a {
-  color: var(--btn);
+  color: var(--brand);
   text-decoration: none;
 }
 a:hover {
