@@ -1,27 +1,200 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, TextField } from '@platform/components';
 import { useRoomGuest } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
+import type { RoomMessage } from '../room/channel';
+import { getPlayerId, isUsableName } from '../lib/players';
+import { useBell, useBellOn } from '../lib/useBell';
+import { DEFAULT_TEAM_NAMES, TEAMS, type Team } from '../types';
 import '../components/game.css';
 
 /**
- * A player's phone: a name, then one big buzzer.
+ * A player's phone: a name, a side, then one big buzzer.
  *
  * Players never authenticate and never touch the database — the room channel
- * is all they get. The app also never asks which team they are on; the host
- * decides who a correct answer belongs to, the same way سين جيم works.
+ * is all they get.
+ *
+ * THE SIDE IS NEW, and it is not a cosmetic. The bell is no longer open to
+ * everybody all the time: the team that chose the letter gets the first
+ * fifteen seconds alone. A ring can only be judged against the ringer's
+ * team, and before this the app never asked — the host decided who a right
+ * answer belonged to, which is a judgement you cannot make fifteen seconds
+ * before the answer exists.
+ *
+ * Joining is a REQUEST, not a local flag: the name and the side go to the
+ * main screen, which is the only device that knows who else is here, and
+ * the phone waits to be let in.
  */
+
+/** How long to wait for the room to answer before offering to try again. */
+const JOIN_TIMEOUT_MS = 5000;
+
+const NAME_KEY = 'sj:huroof:playerName';
+const TEAM_KEY = 'sj:huroof:playerTeam';
+
+function rememberedTeam(): Team {
+  try {
+    const v = sessionStorage.getItem(TEAM_KEY);
+    if (v === 'A' || v === 'B') return v;
+  } catch {
+    /* private mode */
+  }
+  return 'A';
+}
+
 export function JoinPage() {
   const { code = '' } = useParams();
-  const { snapshot, send, status: roomStatus } = useRoomGuest(code || null);
-  const [name, setName] = useState('');
+
+  // Minted once and kept for the tab, so a reload rejoins as the SAME player
+  // rather than being told its own name is taken.
+  const id = useMemo(() => getPlayerId(), []);
+
+  const [name, setName] = useState(() => {
+    try {
+      return sessionStorage.getItem(NAME_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [team, setTeam] = useState<Team>(rememberedTeam);
   const [joined, setJoined] = useState(false);
+  /**
+   * What this phone is asking to be, once جاهز has been pressed.
+   *
+   * A request that is KEPT, not a one-shot send. It used to fire once and
+   * fail five seconds later if nobody answered — and nobody answers until
+   * the main screen reaches the board, which is after ابدأوا, which is
+   * after people have scanned. Holding it means pressing جاهز once is
+   * enough however early you scanned.
+   */
+  const [wanted, setWanted] = useState<{ name: string; team: Team } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const timer = useRef(0);
+  const refusedTimer = useRef(0);
+
+  const onMessage = useCallback(
+    (m: RoomMessage) => {
+      // Broadcast reaches every phone, so each one keeps only what is
+      // addressed to it.
+      if (m.kind === 'buzzRejected' && m.id === id) {
+        setRefused(
+          m.reason === 'notYourTeam'
+            ? 'الجرس مو لفريقكم الحين — انتظروا.'
+            : 'أحد سبقك.',
+        );
+        window.clearTimeout(refusedTimer.current);
+        refusedTimer.current = window.setTimeout(() => setRefused(null), 2500);
+        return;
+      }
+      if (m.kind !== 'joinResult' || m.id !== id) return;
+      window.clearTimeout(timer.current);
+      if (m.ok) {
+        setJoined(true);
+        setError(null);
+        return;
+      }
+      // A refusal is final — stop asking, or the retry below would hammer
+      // the room with a name it has already said no to.
+      setWanted(null);
+      setError(
+        m.reason === 'taken'
+          ? 'الاسم هذا مأخوذ في الجلسة. اختر غيره.'
+          : 'ما قدرنا ندخلك. جرّب مرة ثانية.',
+      );
+    },
+    [id],
+  );
+
+  const { snapshot, send, status: roomStatus } = useRoomGuest(code || null, onMessage);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(refusedTimer.current);
+    },
+    [],
+  );
 
   const state = snapshot?.state ?? null;
-  const armed = state?.phase === 'open';
+  const bellFor = snapshot?.bellFor ?? null;
+
+  /**
+   * Is a screen listening at all?
+   *
+   * `snapshot` is null until something in the room publishes one. That is
+   * the honest test for "nobody is home", and it is the difference between
+   * «the game has not started» and «something went wrong» — two states that
+   * used to print the same sentence.
+   */
+  const roomIsUp = snapshot !== null;
+
+  // Whether the room currently counts this phone as present. The main
+  // screen reloading, or the handover from the setup screen to the board,
+  // both empty the roster while the phone still thinks it is in.
+  const inRoster = snapshot?.players?.some((p) => p.id === id) ?? false;
+
+  /**
+   * Ask, and keep asking, until the room says yes.
+   *
+   * Every two seconds while a request is outstanding. It re-sends after the
+   * setup screen hands over to the board, and after the main screen is
+   * reloaded — both of which drop the roster and used to leave a player
+   * holding a buzzer the room had forgotten about.
+   */
+  useEffect(() => {
+    if (!wanted) return;
+    if (joined && inRoster) return;
+    if (!roomIsUp) return;
+
+    const ask = () => send({ kind: 'join', id, name: wanted.name, team: wanted.team });
+    ask();
+    // Only now does a silence mean something went wrong: there IS a screen
+    // listening and it is not answering.
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setError('الشاشة ما ردّت. جرّبوا مرة ثانية.');
+      setWanted(null);
+    }, JOIN_TIMEOUT_MS);
+
+    const again = window.setInterval(ask, 2000);
+    return () => window.clearInterval(again);
+  }, [wanted, joined, inRoster, roomIsUp, id, send]);
+
   const winner = snapshot?.buzzedName ?? null;
-  const iWon = !!winner && winner === name.trim();
+  // By id, not by name: on names, everybody sharing a name shared the win.
+  const iWon = snapshot?.buzzedId === id;
+
+  /* The bell rings on the phone that PRESSED, and on no other player's.
+     Everybody in the room hearing their own phone would be five bells for
+     one ring and would tell nobody anything. The `iWon` gate is why this
+     takes the enabled flag rather than just a key: every phone sees the
+     same buzz land, and only one of them is the one that rang it. */
+  const bell = useBell();
+  useBellOn(snapshot?.buzzedId ?? null, iWon);
+
+  // The team names the room is actually using, once it has told us.
+  const teamName = (t: Team) => state?.names[t] ?? DEFAULT_TEAM_NAMES[t];
+
+  const open = state?.phase === 'open';
+  const mine = bellFor === null || bellFor === team;
+  const armed = open && mine && !winner;
+
+  function join() {
+    const trimmed = name.trim();
+    if (!isUsableName(trimmed)) return;
+    try {
+      sessionStorage.setItem(NAME_KEY, trimmed);
+      sessionStorage.setItem(TEAM_KEY, team);
+    } catch {
+      /* private mode; the choice just will not survive a reload */
+    }
+    setError(null);
+    // The effect above does the sending, so that one press covers a room
+    // that is not listening yet as well as one that is.
+    setWanted({ name: trimmed, team });
+  }
 
   // Both branches go through here so the connection banner is on both. The
   // "waiting" branch is exactly the one a dead connection looks like.
@@ -36,19 +209,63 @@ export function JoinPage() {
     return wrap(
       <div className="hf-player">
         <h1 className="hf-setup__title">حروف</h1>
-        <p className="hf-q__hint">اكتب اسمك ليظهر على الشاشة إذا سبقت الجميع.</p>
+        <p className="hf-q__hint">اكتب اسمك واختر فريقك.</p>
+
         <div style={{ width: 'min(320px, 86vw)' }}>
           <TextField
             label="اسمك"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              // The old complaint is about the old name; keep it on screen
+              // while they fix it, not after.
+              if (error) setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') join();
+            }}
             maxLength={20}
           />
         </div>
-        <Button size="lg" disabled={!name.trim()} onClick={() => setJoined(true)}>
-          جاهز
+
+        {/* Two big targets rather than a dropdown: this is chosen once, on a
+            phone, by somebody standing up. */}
+        <div className="hf-teampick" role="radiogroup" aria-label="فريقك">
+          {TEAMS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={team === t}
+              className={`hf-teampick__btn hf-teampick__btn--${t}${
+                team === t ? ' is-on' : ''
+              }`}
+              onClick={() => setTeam(t)}
+            >
+              {teamName(t)}
+            </button>
+          ))}
+        </div>
+
+        {error && <p className="hf-setup__error">{error}</p>}
+
+        {/* Waiting, not failing. This is what an early scan looks like, and
+            it is the normal case — the code is on the setup screen so that
+            people CAN scan before the game starts. */}
+        {wanted && !error && (
+          <p className="hf-player__waiting">
+            {roomIsUp ? 'جاري الدخول…' : 'بانتظار الشاشة الرئيسية…'}
+            <br />
+            <span className="hf-player__waitsub">
+              {roomIsUp ? 'ثانية وتدخل.' : 'اسمك محجوز — أول ما تبدأ اللعبة تدخل تلقائياً.'}
+            </span>
+          </p>
+        )}
+
+        <Button size="lg" disabled={!isUsableName(name) || !!wanted} onClick={join}>
+          {wanted ? 'جاري…' : 'جاهز'}
         </Button>
-      </div>
+      </div>,
     );
   }
 
@@ -57,27 +274,37 @@ export function JoinPage() {
       <p className="hf-q__hint">
         {!state
           ? 'جاري الاتصال…'
-          : armed
-            ? winner
+          : !open
+            ? 'انتظروا فتح الخلية'
+            : winner
               ? iWon
                 ? 'أنت الأسرع!'
                 : `سبقك ${winner}`
-              : 'اضغط الآن'
-            : 'انتظروا فتح الخلية'}
+              : mine
+                ? 'اضغط الآن'
+                : `الجرس الآن: ${teamName(bellFor as Team)}`}
       </p>
 
       <button
         type="button"
-        className="hf-buzzer"
-        disabled={!armed || !!winner}
-        onClick={() =>
-          send({ kind: 'buzz', name: name.trim(), at: performance.now() })
-        }
+        className={`hf-buzzer${!mine && open && !winner ? ' hf-buzzer--locked' : ''}`}
+        disabled={!armed}
+        onClick={() => send({ kind: 'buzz', id, name: name.trim(), at: performance.now() })}
       >
         {name.trim()}
       </button>
 
-      {state && <p className="hf-q__hint">{state.names.A} — {state.names.B}</p>}
-    </div>
+      {/* Why the button did nothing. A locked bell has to read as a locked
+          door, not as a broken app. */}
+      {refused && <p className="hf-player__refused">{refused}</p>}
+
+      {bell.blocked && (
+        <button type="button" className="hf-sound hf-sound--inline" onClick={bell.prime}>
+          🔔 فعّلوا صوت الجرس
+        </button>
+      )}
+
+      {state && <p className="hf-q__hint">فريقك: {teamName(team)}</p>}
+    </div>,
   );
 }

@@ -41,6 +41,7 @@ drop function if exists public.start_game(uuid[], text, text, jsonb)          ca
 
 -- 4. Tables, children first.
 drop table if exists public.seen_questions    cascade;
+drop table if exists public.shown_questions   cascade;
 drop table if exists public.games             cascade;
 drop table if exists public.entitlements      cascade;
 drop table if exists public.questions         cascade;

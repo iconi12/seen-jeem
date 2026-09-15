@@ -48,7 +48,13 @@ export type Phase = 'board' | 'open' | 'done';
 export interface HuroofState {
   cells: Cell[];
   names: Record<Team, string>;
-  /** Whose turn it is to choose a hexagon. */
+  /**
+   * Whose turn it is to CHOOSE a hexagon — the team that took the last one.
+   *
+   * Not to be confused with `bellFor`, which is about the hexagon already
+   * open. They are the same team for the first fifteen seconds of a round
+   * and then they are not, which is exactly why they are two fields.
+   */
   turn: Team;
   phase: Phase;
   /** Index into `cells` of the open hexagon, or null on the board screen. */
@@ -56,4 +62,31 @@ export interface HuroofState {
   winner: Team | null;
   /** Hexagons claimed so far — drives the "how far in are we" readout. */
   claimed: number;
+
+  /**
+   * Who may ring the bell for the OPEN hexagon. `null` means everybody.
+   *
+   * Choosing a letter buys the team that chose it a head start: for
+   * BELL_EXCLUSIVE_MS the bell is theirs alone. It opens to the room when
+   * that time runs out, or the moment they ring and do not take the
+   * hexagon — a chance spent is a chance spent, so the rest of the
+   * fifteen seconds goes with it.
+   *
+   * The very first hexagon of a game has no owner to favour, so it starts
+   * open to both.
+   */
+  bellFor: Team | null;
 }
+
+/** The head start a team gets on the letter it chose. */
+export const BELL_EXCLUSIVE_MS = 15_000;
+
+/**
+ * How long a ring stands before the bell clears itself.
+ *
+ * Without it a room that forgets to award — somebody walks off with the
+ * host's phone, an argument runs long — is stuck: the bell reads as taken
+ * and nobody else can ring. Ten seconds is about as long as an answer
+ * takes out loud.
+ */
+export const BELL_ANSWER_MS = 10_000;

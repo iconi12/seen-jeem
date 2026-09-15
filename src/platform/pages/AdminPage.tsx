@@ -276,6 +276,20 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
             />
           </div>
 
+          {/* The CONSEQUENCE, not just the state. «غير منشور» on a switch
+              reads as a draft flag; it is actually a wall. `list_categories`
+              drops every category in an unpublished class, so a category
+              uploaded here — questions and all, with no error anywhere —
+              never reaches a single player. That is a thing to be told, not
+              to work out from a toggle. */}
+          {!section.is_published && section.categories.length > 0 && (
+            <p className="admin__hidden" role="status">
+              هذا القسم غير منشور، فاللاعبين ما يشوفون ولا فئة منه —
+              {' '}
+              {ar(section.categories.length)} فئة مخفية. انشره عشان تظهر.
+            </p>
+          )}
+
           {section.categories.length === 0 ? (
             <p className="admin__empty">لا توجد فئات في هذا القسم.</p>
           ) : (
@@ -484,6 +498,21 @@ function NewCategoryPanel({
 
   const blocked = parsed !== null && parsed.rows.length === 0;
 
+  /**
+   * The two ways an upload succeeds completely and still never reaches a
+   * player. Neither used to say anything at all.
+   *
+   *   • Its class is unpublished. `list_categories` drops every category in
+   *     one, so the category exists, holds all its questions, and is
+   *     invisible.
+   *   • It cannot fill a board. سين جيم needs two questions at EACH of
+   *     ١٠٠/٣٠٠/٥٠٠ and the picker hides anything short of that, so a file
+   *     that is all one value imports perfectly and is never offered.
+   */
+  const chosenSection = sections.find((s) => s.id === sectionId) ?? null;
+  const hiddenByClass = chosenSection !== null && !chosenSection.is_published;
+  const cannotFillABoard = parsed !== null && parsed.rows.length > 0 && parsed.games === 0;
+
   async function submit() {
     if (!name.trim() || busy || blocked) return;
     setBusy(true);
@@ -494,11 +523,21 @@ function NewCategoryPanel({
       if (parsed && parsed.rows.length > 0) {
         const result = await importQuestions(category.id, parsed.rows);
         setSummary(result);
+        // The warning travels with the good news. A toast that says only
+        // «أُضيفت الفئة» is exactly what made this look like it worked.
+        const caveat = hiddenByClass
+          ? ` — لكنها مخفية: قسم «${chosenSection?.title_ar ?? ''}» غير منشور.`
+          : parsed.games === 0
+            ? ' — لكنها ما تكفي مباراة بعد، فما راح تظهر للاعبين.'
+            : '';
         await onDone(
-          `أُضيفت الفئة «${category.name_ar}» مع ${ar(result.inserted)} سؤالاً.`,
+          `أُضيفت الفئة «${category.name_ar}» مع ${ar(result.inserted)} سؤالاً.${caveat}`,
         );
       } else {
-        await onDone(`أُضيفت الفئة «${category.name_ar}». ارفع ملف الأسئلة لاحقاً.`);
+        await onDone(
+          `أُضيفت الفئة «${category.name_ar}». ارفع ملف الأسئلة لاحقاً.` +
+            (hiddenByClass ? ' وقسمها غير منشور، فهي مخفية عن اللاعبين.' : ''),
+        );
       }
 
       setName('');
@@ -639,6 +678,22 @@ function NewCategoryPanel({
               ))}
             </ul>
           </div>
+        )}
+
+        {/* Before the press, while it can still be changed. Not an error —
+            both of these are legitimate things to do on purpose. */}
+        {hiddenByClass && (
+          <p className="admin__hidden" role="status">
+            قسم «{chosenSection?.title_ar}» غير منشور. الفئة راح تنحفظ كاملة،
+            بس ما يشوفها أي لاعب لين تنشر القسم.
+          </p>
+        )}
+        {cannotFillABoard && (
+          <p className="admin__hidden" role="status">
+            هذا الملف ما يكفي مباراة: كل مباراة تحتاج سؤالين على الأقل في كل
+            من ١٠٠ و٣٠٠ و٥٠٠. الفئة راح تنحفظ، بس ما تظهر في اختيار الفئات
+            لين تكتمل.
+          </p>
         )}
 
         {error && (

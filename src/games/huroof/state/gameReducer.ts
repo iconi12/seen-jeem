@@ -20,6 +20,15 @@ export type Action =
   | { type: 'start'; cells: Cell[]; names?: Partial<Record<Team, string>>; first: Team }
   | { type: 'pick'; index: number }
   | { type: 'award'; team: Team | null }
+  /**
+   * The head start is over: the bell belongs to the room now.
+   *
+   * Dispatched by the main screen when the fifteen seconds run out. It is
+   * an action rather than a clock reading inside the reducer because the
+   * reducer is pure — no Date.now, no timers — which is what makes every
+   * one of these transitions testable without waiting for real seconds.
+   */
+  | { type: 'openBell' }
   | { type: 'close' };
 
 export const EMPTY: HuroofState = {
@@ -30,6 +39,7 @@ export const EMPTY: HuroofState = {
   active: null,
   winner: null,
   claimed: 0,
+  bellFor: null,
 };
 
 export function other(team: Team): Team {
@@ -66,16 +76,35 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
       const cell = state.cells[action.index];
       // Claimed hexagons are history; they cannot be reopened or stolen.
       if (!cell || cell.owner) return state;
-      return { ...state, phase: 'open', active: action.index };
+      return {
+        ...state,
+        phase: 'open',
+        active: action.index,
+        // The first hexagon of the game is nobody's: no team has earned a
+        // head start yet, so the bell is open to the room from the off.
+        // `claimed` is the honest test for "first" — a hexagon is never
+        // left unclaimed, so zero claimed means nothing has been played.
+        bellFor: state.claimed === 0 ? null : state.turn,
+      };
     }
+
+    case 'openBell':
+      if (state.phase !== 'open' || state.bellFor === null) return state;
+      return { ...state, bellFor: null };
 
     case 'award': {
       if (state.phase !== 'open' || state.active === null) return state;
 
-      // Nobody got it. The hexagon stays open for a later turn and the pick
-      // passes on. (With buzzers the race simply re-runs — see spec §2.)
+      // Nobody got it — and the hexagon does NOT close.
+      //
+      // It used to: the round ended, the pick passed to the other team and
+      // the letter went back on the board unclaimed. That is not the game.
+      // A letter is played until somebody takes it; what a wrong answer
+      // costs is the head start, not the letter. So the hexagon stays
+      // open, the bell opens to the room, and the race simply re-runs
+      // with both teams in it.
       if (action.team === null) {
-        return { ...state, phase: 'board', active: null, turn: other(state.turn) };
+        return { ...state, bellFor: null };
       }
 
       const cells = state.cells.map((c, i) =>
@@ -87,17 +116,19 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
         ...state,
         cells,
         winner,
-        // Taking a hexagon also buys the right to choose the next one.
+        // Taking a hexagon also buys the right to choose the next one —
+        // and, through `pick`, the head start on it.
         turn: action.team,
         phase: winner ? 'done' : 'board',
         active: null,
+        bellFor: null,
         claimed: state.claimed + 1,
       };
     }
 
     case 'close':
       if (state.phase !== 'open') return state;
-      return { ...state, phase: 'board', active: null };
+      return { ...state, phase: 'board', active: null, bellFor: null };
 
     default:
       return state;

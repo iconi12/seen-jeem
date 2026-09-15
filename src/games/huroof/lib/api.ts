@@ -70,6 +70,9 @@ export class HuroofError extends Error {
       return 'ما عندكم ألعاب متبقية — اشتروا باقة وترجعون تلعبون.';
     }
     if (this.raw.includes('not_authenticated')) return 'سجّلوا الدخول أولاً.';
+    if (this.raw.includes('hex_question_cap')) {
+      return 'وصلتم أقصى عدد أسئلة لهذا الحرف في هذه اللعبة.';
+    }
     if (this.raw.includes('bad_or_expired_token')) {
       return 'انتهت صلاحية الرمز. اطلبوا رمزاً جديداً من الشاشة الرئيسية.';
     }
@@ -141,6 +144,26 @@ interface HostCellRow {
  */
 export async function hostCell(hostToken: string, hex: number): Promise<HostQuestion[]> {
   const rows = await rpc<HostCellRow[] | null>('huroof_host_cell', {
+    p_host_token: hostToken,
+    p_hex: hex,
+  });
+  return (rows ?? []).map((r) => ({
+    id: r.question_id,
+    textAr: r.text_ar,
+    answerAr: r.answer_ar,
+    isRepeat: r.is_repeat,
+  }));
+}
+
+/**
+ * Another shortlist for the same hexagon — the «التالي» button.
+ *
+ * The server APPENDS these to the board rather than only returning them, so
+ * a host phone that reloads still has them. Returns an empty list when the
+ * letter has nothing left, which is an answer and not a failure.
+ */
+export async function hostMore(hostToken: string, hex: number): Promise<HostQuestion[]> {
+  const rows = await rpc<HostCellRow[] | null>('huroof_host_more', {
     p_host_token: hostToken,
     p_hex: hex,
   });

@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useRoomGuest } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
 import { useHostQuestions } from '../room/useHostQuestions';
+import { useBell, useBellOn } from '../lib/useBell';
+import { ar } from '@platform/lib/arabic';
 import '../components/game.css';
 
 /**
@@ -24,7 +26,11 @@ export function HostPage() {
   const hex = state && state.phase === 'open' ? state.active : null;
   const cell = hex === null ? null : (state?.cells[hex] ?? null);
 
-  const { questions, loading, error, markSeen } = useHostQuestions(token, hex, cell);
+  const {
+    questions, loading, error, markSeen,
+    page, pageCount, next, prev, canPrev, canNext,
+    moreLoading, notice, dismissNotice,
+  } = useHostQuestions(token, hex, cell);
 
   // Every branch of this screen goes through here so the connection banner
   // is on all of them. A room that cannot connect looks exactly like a room
@@ -32,15 +38,79 @@ export function HostPage() {
   // that renders while waiting is precisely the one that needs to say so.
   const buzzed = snapshot?.buzzedName ?? null;
 
+  // The host hears it too: they are the one who has to decide whose ring it
+  // was, and on a phone in a hand the sound arrives before the screen does.
+  const bell = useBell();
+  useBellOn(snapshot?.buzzedId ?? null);
+
   const wrap = (body: ReactNode) => (
     <>
       <RoomStatusBar status={roomStatus} />
       {body}
-      {/* Fixed to the right edge and round, so it is in the same place
-          whatever the phone is scrolled to. It is the one control the host
-          reaches for under pressure — while a player is arguing that they
-          pressed first — and hunting for it at the bottom of a scrolled
-          page is exactly the wrong moment to be scrolling. */}
+
+      {bell.blocked && (
+        <button type="button" className="hf-sound" onClick={bell.prime}>
+          🔔 فعّلوا صوت الجرس
+        </button>
+      )}
+
+      {/* «التالي» / «السابق» — a PAGE of ten, not ten more on the end.
+          Fixed to the bottom right, because they are used mid-round on a
+          phone that has been scrolled somewhere. Only there when a hexagon
+          is open: there is no page to turn for a letter nobody has picked.
+
+          «السابق» appears only once there is a page to go back to, so the
+          common case — the first ten — is still one button. */}
+      {hex !== null && (
+        <div className="hf-pager">
+          {/* «التالي» FIRST, and that ordering is the whole point.
+              The row is RTL, so the first child sits at the right-hand
+              corner — under the thumb. With «السابق» first, it took that
+              corner the moment it appeared and «التالي» slid inward: the
+              host pressed التالي, and the spot they had just pressed was
+              now السابق. Press twice quickly and you go forward, then
+              straight back.
+              «التالي» is the anchor; «السابق» grows inward beside it. */}
+          <button
+            type="button"
+            className="hf-more hf-more--next"
+            disabled={moreLoading || !canNext}
+            onClick={next}
+          >
+            {moreLoading ? '…' : 'التالي'}
+          </button>
+          {canPrev && (
+            <button
+              type="button"
+              className="hf-more hf-more--prev"
+              disabled={moreLoading}
+              onClick={prev}
+            >
+              السابق
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* A background failure the host would otherwise never learn about:
+          a reveal that was not recorded, or a «التالي» that came back
+          empty. Above the two round buttons, dismissible, and it never
+          interrupts anything. */}
+      {notice && (
+        <button type="button" className="hf-notice" onClick={dismissNotice}>
+          {notice}
+          <span className="hf-notice__x" aria-hidden="true">✕</span>
+        </button>
+      )}
+
+      {/* Fixed and round, so it is in the same place whatever the phone is
+          scrolled to. It is the one control the host reaches for under
+          pressure — while a player is arguing that they pressed first — and
+          hunting for it at the bottom of a scrolled page is exactly the
+          wrong moment to be scrolling.
+          It sits on the LEFT because «التالي» has the right-hand corner and
+          two round buttons under the same thumb is how the wrong one gets
+          pressed. */}
       {buzzed && (
         <button
           type="button"
@@ -59,11 +129,13 @@ export function HostPage() {
     </>
   );
 
-  // Every new hexagon starts on its first question with the answer hidden.
+  // Every new hexagon — and every page — starts on its first question with
+  // the answer hidden. The cursor indexes the PAGE, so leaving it where it
+  // was would land on a different question after a page turn.
   useEffect(() => {
     setCursor(0);
     setRevealed(false);
-  }, [hex]);
+  }, [hex, page]);
 
   const current = questions[cursor] ?? null;
 
@@ -147,6 +219,12 @@ export function HostPage() {
             >
               أظهر الإجابة
             </button>
+          )}
+
+          {pageCount > 1 && (
+            <p className="hf-host__page">
+              صفحة {ar(page + 1)} من {ar(pageCount)}
+            </p>
           )}
 
           <ul className="hf-host__list">

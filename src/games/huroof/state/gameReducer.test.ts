@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeCell, gameReducer, other, startFrom, type Action } from './gameReducer';
+import { activeCell, gameReducer, startFrom, type Action } from './gameReducer';
 import { allCoords, indexOf } from '../lib/hex';
 import { BOARD_SIZE, DEFAULT_TEAM_NAMES, type Cell, type HuroofState } from '../types';
 
@@ -106,19 +106,83 @@ describe('awarding a hexagon', () => {
     expect(claim(fresh(), 3, 'B').turn).toBe('B');
   });
 
-  it('leaves the hexagon open when nobody answers, and passes the pick', () => {
+  it('KEEPS the hexagon open when nobody answers', () => {
+    // The rule that changed. A letter is played until somebody takes it —
+    // a wrong answer costs the head start, not the letter. It used to end
+    // the round and put the letter back on the board unclaimed.
     const start = fresh();
     const s = run(start, { type: 'pick', index: 3 }, { type: 'award', team: null });
+    expect(s.phase).toBe('open');
+    expect(s.active).toBe(3);
     expect(s.cells[3]?.owner).toBeNull();
     expect(s.claimed).toBe(0);
-    expect(s.turn).toBe(other(start.turn));
-    expect(s.phase).toBe('board');
   });
 
-  it('lets an unanswered hexagon be picked again later', () => {
-    let s = run(fresh(), { type: 'pick', index: 3 }, { type: 'award', team: null });
-    s = claim(s, 3, 'A');
-    expect(s.cells[3]?.owner).toBe('A');
+  it('and the bell opens to the room', () => {
+    let s = claim(fresh(), 0, 'A');           // A takes one, so A picks next
+    s = gameReducer(s, { type: 'pick', index: 3 });
+    expect(s.bellFor).toBe('A');
+    s = gameReducer(s, { type: 'award', team: null });
+    expect(s.bellFor).toBeNull();
+  });
+
+  it('so the other team can then take the same hexagon', () => {
+    let s = claim(fresh(), 0, 'A');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'award', team: null },
+               { type: 'award', team: 'B' });
+    expect(s.cells[3]?.owner).toBe('B');
+    expect(s.turn).toBe('B');
+    expect(s.phase).toBe('board');
+  });
+});
+
+describe('the bell', () => {
+  it('is open to both teams on the first hexagon of the game', () => {
+    // Nobody has earned a head start yet.
+    const s = gameReducer(fresh(), { type: 'pick', index: 3 });
+    expect(s.bellFor).toBeNull();
+  });
+
+  it('belongs to whoever chose the letter after that', () => {
+    let s = claim(fresh(), 0, 'B');
+    expect(s.turn).toBe('B');
+    s = gameReducer(s, { type: 'pick', index: 3 });
+    expect(s.bellFor).toBe('B');
+  });
+
+  it('opens to the room when the head start runs out', () => {
+    let s = claim(fresh(), 0, 'B');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'openBell' });
+    expect(s.bellFor).toBeNull();
+    // And the hexagon is still in play.
+    expect(s.phase).toBe('open');
+    expect(s.active).toBe(3);
+  });
+
+  it('cannot be re-closed once open — openBell only ever opens', () => {
+    let s = claim(fresh(), 0, 'B');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'openBell' }, { type: 'openBell' });
+    expect(s.bellFor).toBeNull();
+  });
+
+  it('is ignored when no hexagon is open', () => {
+    const s = fresh();
+    expect(gameReducer(s, { type: 'openBell' })).toBe(s);
+  });
+
+  it('clears when the hexagon is taken', () => {
+    let s = claim(fresh(), 0, 'B');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'award', team: 'B' });
+    expect(s.bellFor).toBeNull();
+  });
+
+  it('is fresh for each new hexagon', () => {
+    let s = claim(fresh(), 0, 'A');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'openBell' },
+               { type: 'award', team: 'B' });
+    // B took it, so B picks next and the head start is B's.
+    s = gameReducer(s, { type: 'pick', index: 7 });
+    expect(s.bellFor).toBe('B');
   });
 });
 

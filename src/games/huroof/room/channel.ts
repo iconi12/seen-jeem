@@ -16,12 +16,50 @@
  */
 
 import type { HuroofState, Team } from '../types';
+import type { Player } from '../lib/players';
 
 /** Everything the main screen publishes. Deliberately carries no question. */
 export interface RoomSnapshot {
   state: HuroofState;
   /** Name of whoever buzzed first on the open hexagon, if anyone has. */
   buzzedName: string | null;
+  /**
+   * Who has buzzed first, by id.
+   *
+   * The name is for showing; THIS is for deciding. A phone works out "did I
+   * win?" by comparing ids, because comparing names made two players called
+   * «سعود» into one person: either one pressing lit up both phones.
+   */
+  buzzedId: string | null;
+  /**
+   * Everyone who has joined this room, and which side each is on.
+   *
+   * The main screen is the only writer, so it is the only place that can
+   * know whether a name is free. Before this existed there was no roster at
+   * all — a phone set `joined` on itself and the room never heard about it.
+   */
+  players: Player[];
+
+  /**
+   * Whose bell it is right now; `null` means everybody's.
+   *
+   * Mirrored out of the game state so a phone can grey its own buzzer out
+   * without having to reason about turns. The main screen still refuses a
+   * ring it should not have received — a disabled button is a courtesy,
+   * not a rule.
+   */
+  bellFor: Team | null;
+
+  /**
+   * The countdown the main screen is showing, in whole seconds.
+   *
+   * SECONDS, not a deadline. A deadline would have to be read against each
+   * device's own clock, and phones in a living room are not in sync — a
+   * host phone two seconds fast would show a different number from the
+   * television. The main screen owns the clock and publishes the number it
+   * is displaying, so every screen says the same thing or says nothing.
+   */
+  countdown: { kind: 'exclusive' | 'answer'; left: number } | null;
 }
 
 export type RoomMessage =
@@ -32,8 +70,25 @@ export type RoomMessage =
   /** Host phone → main screen. The token is checked before these are obeyed. */
   | { kind: 'award'; token: string; team: Team | null }
   | { kind: 'clearBuzz'; token: string }
+  /**
+   * Player phone → main screen. "This is me, is this name free?"
+   *
+   * Sent again on a reload with the same id, which is why the answer has to
+   * ignore the asker's own entry.
+   */
+  | { kind: 'join'; id: string; name: string; team: Team }
+  /** Main screen → the one phone that asked. Broadcast; the id addresses it. */
+  | { kind: 'joinResult'; id: string; ok: boolean; reason?: 'taken' }
+  /**
+   * Player phone → main screen. A ring the room did not accept.
+   *
+   * Sent back to the one phone so it can say WHY rather than looking
+   * broken: pressing a bell that belongs to the other team has to feel
+   * like a locked door, not a dead button.
+   */
+  | { kind: 'buzzRejected'; id: string; reason: 'notYourTeam' | 'taken' }
   /** Player phone → main screen. `at` is the phone's own corrected clock. */
-  | { kind: 'buzz'; name: string; at: number };
+  | { kind: 'buzz'; id: string; name: string; at: number };
 
 export interface RoomChannel {
   send(message: RoomMessage): void;

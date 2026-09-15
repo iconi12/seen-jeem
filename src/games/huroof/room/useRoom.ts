@@ -9,7 +9,12 @@ import type { RoomChannel, RoomMessage, RoomSnapshot, RoomStatus } from './chann
 export function useRoomHost(
   roomCode: string | null,
   snapshot: RoomSnapshot,
-  onCommand: (message: RoomMessage) => void,
+  /**
+   * `reply` sends on the same channel. It exists because some commands need
+   * an answer to the one phone that asked — a join has to come back «ok» or
+   * «that name is taken», and the caller has no other handle on the channel.
+   */
+  onCommand: (message: RoomMessage, reply: (message: RoomMessage) => void) => void,
 ) {
   const channelRef = useRef<RoomChannel | null>(null);
   const [status, setStatus] = useState<RoomStatus>('connecting');
@@ -32,7 +37,8 @@ export function useRoomHost(
           return;
         }
         if (m.kind === 'state') return; // only the main screen publishes state
-        commandRef.current(m);
+        if (m.kind === 'joinResult') return; // this screen sends those, not reads them
+        commandRef.current(m, (out) => channel.send(out));
       },
     });
     channelRef.current = channel;
@@ -53,10 +59,23 @@ export function useRoomHost(
  * A joined device's side: mirror whatever the main screen publishes, and send
  * commands back. Returns null until the first snapshot lands.
  */
-export function useRoomGuest(roomCode: string | null) {
+export function useRoomGuest(
+  roomCode: string | null,
+  /**
+   * Everything that is NOT a state snapshot, handed straight through.
+   *
+   * A phone waiting to be let into the room needs to hear `joinResult`, and
+   * that is not state — it is addressed to one device and is gone once read.
+   * Held in a ref below so passing an inline function does not rebuild the
+   * channel on every render.
+   */
+  onMessage?: (message: RoomMessage) => void,
+) {
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
   const [status, setStatus] = useState<RoomStatus>('connecting');
   const channelRef = useRef<RoomChannel | null>(null);
+  const messageRef = useRef(onMessage);
+  messageRef.current = onMessage;
 
   useEffect(() => {
     if (!roomCode) return;
@@ -70,7 +89,10 @@ export function useRoomGuest(roomCode: string | null) {
       roomCode,
       onStatus: setStatus,
       onMessage: (m) => {
-        if (m.kind !== 'state') return;
+        if (m.kind !== 'state') {
+          messageRef.current?.(m);
+          return;
+        }
         // The handshake is over. Every extra `hello` made the main screen
         // publish its whole snapshot again, and each of those republishes
         // was a fresh object on this side — which is what drove the host

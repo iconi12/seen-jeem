@@ -650,4 +650,228 @@ begin
    where id = '11111111-1111-1111-1111-111111111111';
 end $$;
 
+
+-- ── The repeat ─────────────────────────────────────────────
+--
+-- The bug people actually hit: a question the host READ off the shortlist
+-- and never revealed came back in the next game. Only the revealed one was
+-- recorded, so the other nine were still "never served".
+--
+-- Written against outcomes, not against the tier column. The tiers are an
+-- implementation detail; "it does not come back while fresh ones exist" is
+-- the promise.
+--
+-- A NOTE ON THE RETRY LOOPS BELOW. The board deals 25 of the 28 letters and
+-- picks WHICH 25 at random, so a given letter sits out roughly one game in
+-- ten. A test that starts one game and expects its letter to be there is a
+-- test that fails one run in ten for a reason that has nothing to do with
+-- what it is checking. Dealing until the letter turns up is not papering
+-- over that — the letter being absent is not a result, it is the test not
+-- having run yet.
+
+\echo
+\echo '-- a shown question is not dealt again while fresh ones exist --'
+
+do $$
+declare
+  v_user   uuid := '11111111-1111-1111-1111-111111111111';
+  v_letter text := 'ب';
+  v_hex    smallint;
+  -- The loop variable does not survive the loop, so the token that actually
+  -- started the game is carried out in a declared variable.
+  v_tok    text;
+  v_first  uuid[];
+  v_second uuid[];
+  v_overlap int;
+  v_shown  int;
+  v_game   uuid;
+  r jsonb;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+  -- Earlier blocks in this file have already opened hexagons, so start from
+  -- a clean slate rather than asserting against whatever they left behind.
+  delete from public.shown_questions where user_id = v_user;
+
+  -- A pool comfortably bigger than two shortlists, so "no overlap" is a
+  -- real result rather than an arithmetic certainty.
+  insert into public.questions (game, text_ar, answer_ar, is_active)
+  select 'huroof', 'سؤال تكرار رقم ' || g, v_letter || 'يت' || g, true
+  from generate_series(1, 60) g;
+
+  for i in 1..12 loop
+    v_tok := 'REPEAT' || chr(65 + i) || 'AAAAAAAAAAAAAAA';
+    r := public.huroof_start('ZZRP' || chr(65 + i) || 'A', v_tok, 'أ', 'ب');
+    select (e.ord - 1)::smallint into v_hex
+      from jsonb_array_elements(r -> 'letters') with ordinality e(val, ord)
+     where e.val #>> '{}' = v_letter;
+    exit when v_hex is not null;
+  end loop;
+  perform test_assert(v_hex is not null, 'the stocked letter is dealt onto a board');
+
+  -- Nothing is recorded by dealing alone; the host has to OPEN the hexagon.
+  select count(*) into v_shown from public.shown_questions where user_id = v_user;
+  perform test_assert(v_shown = 0, 'dealing a board records nothing on its own');
+
+  select array_agg(question_id) into v_first
+    from public.huroof_host_cell(v_tok, v_hex);
+  perform test_assert(coalesce(array_length(v_first, 1), 0) = 10,
+    'the host phone is handed ten candidates');
+
+  select count(*) into v_shown from public.shown_questions where user_id = v_user;
+  perform test_assert(v_shown = 10,
+    'and opening the hexagon records all ten as shown — not just the revealed one');
+
+  -- A second game, same account, same letter.
+  v_hex := null;
+  for j in 1..12 loop
+    r := public.huroof_start('ZZRQ' || chr(65 + j) || 'A',
+                             'REPEATQ' || chr(65 + j) || 'AAAAAAAAAAAAAA', 'أ', 'ب');
+    v_game := (r ->> 'game_id')::uuid;
+    select (e.ord - 1)::smallint into v_hex
+      from jsonb_array_elements(r -> 'letters') with ordinality e(val, ord)
+     where e.val #>> '{}' = v_letter;
+    exit when v_hex is not null;
+  end loop;
+  perform test_assert(v_hex is not null, 'and dealt again in a later game');
+
+  select array_agg((value #>> '{}')::uuid) into v_second
+    from jsonb_array_elements(
+      (select board -> v_hex -> 'question_ids' from public.games where id = v_game));
+
+  select count(*) into v_overlap
+    from unnest(v_second) n where n = any (v_first);
+
+  perform test_assert(v_overlap = 0,
+    'and none of those ten come back in the next game');
+
+  delete from public.shown_questions where user_id = v_user;
+end $$;
+
+\echo
+\echo '-- the bank wraps rather than running out ----------------'
+
+-- The promise is ordering, NOT exclusion. A letter whose questions have all
+-- been shown must still deal a full board — a game that cannot start
+-- because the host has been thorough is a far worse bug than a repeat.
+
+do $$
+declare
+  v_user uuid := '11111111-1111-1111-1111-111111111111';
+  v_len  int;
+  r jsonb;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+
+  -- Mark every حروف question as both shown and seen: the worst case.
+  insert into public.shown_questions (user_id, question_id)
+  select v_user, q.id from public.questions q where q.game = 'huroof'
+  on conflict on constraint shown_questions_pkey do nothing;
+
+  insert into public.seen_questions (user_id, question_id)
+  select v_user, q.id from public.questions q where q.game = 'huroof'
+  on conflict (user_id, question_id) do nothing;
+
+  r := public.huroof_start('ZZWRAP', 'WRAPAAAAAAAAAAAAAAAAAA', 'أ', 'ب');
+  perform test_assert(jsonb_array_length(r -> 'letters') = public.huroof_hex_count(),
+    'a fully exhausted bank still deals a whole board');
+
+  select jsonb_array_length(e -> 'question_ids') into v_len
+    from public.games g, jsonb_array_elements(g.board) e
+   where g.id = (r ->> 'game_id')::uuid and e ->> 'letter' = 'ب';
+  perform test_assert(coalesce(v_len, 10) = 10,
+    'and still ten candidates on a stocked letter');
+
+  delete from public.shown_questions where user_id = v_user;
+  delete from public.seen_questions where user_id = v_user;
+end $$;
+
+
+-- ── «التالي» ───────────────────────────────────────────────
+
+\echo
+\echo '-- the host can ask for another shortlist ----------------'
+
+do $$
+declare
+  v_user  uuid := '11111111-1111-1111-1111-111111111111';
+  v_tok   text;
+  v_hex   smallint;
+  v_have  uuid[];
+  v_more  uuid[];
+  v_board int;
+  v_game  uuid;
+  v_ok    boolean;
+  r jsonb;
+begin
+  perform set_config('test.user_id', v_user::text, false);
+
+  for i in 1..12 loop
+    v_tok := 'MORE' || chr(65 + i) || 'AAAAAAAAAAAAAAAAA';
+    r := public.huroof_start('ZZMR' || chr(65 + i) || 'A', v_tok, 'أ', 'ب');
+    v_game := (r ->> 'game_id')::uuid;
+    select (e.ord - 1)::smallint into v_hex
+      from jsonb_array_elements(r -> 'letters') with ordinality e(val, ord)
+     where e.val #>> '{}' = 'ب';
+    exit when v_hex is not null;
+  end loop;
+  perform test_assert(v_hex is not null, 'the stocked letter is on the board');
+
+  select array_agg(question_id) into v_have
+    from public.huroof_host_cell(v_tok, v_hex);
+
+  select array_agg(question_id) into v_more
+    from public.huroof_host_more(v_tok, v_hex);
+
+  perform test_assert(coalesce(array_length(v_more, 1), 0) = 10,
+    'التالي hands over ten more');
+  perform test_assert(not exists (select 1 from unnest(v_more) n where n = any (v_have)),
+    'and not one of them was already on the hexagon');
+
+  -- The point of appending to the board: a host phone that reloads calls
+  -- huroof_host_cell again and must still see them.
+  select jsonb_array_length(board -> v_hex -> 'question_ids') into v_board
+    from public.games where id = v_game;
+  perform test_assert(v_board = 20,
+    'the new questions are written onto the board, so a reload keeps them');
+
+  select array_agg(question_id) into v_have
+    from public.huroof_host_cell(v_tok, v_hex);
+  perform test_assert(coalesce(array_length(v_have, 1), 0) = 20,
+    'and the phone gets all twenty back');
+
+  -- A bad token must not reveal a single question.
+  v_ok := false;
+  begin
+    perform public.huroof_host_more('NOTATOKENAAAAAAAAAAAAA', v_hex);
+  exception when others then
+    v_ok := (sqlerrm like '%bad_or_expired_token%');
+  end;
+  perform test_assert(v_ok, 'and a wrong token gets nothing');
+
+  v_ok := false;
+  begin
+    perform public.huroof_host_more(v_tok, 99::smallint);
+  exception when others then
+    v_ok := (sqlerrm like '%hex_out_of_range%');
+  end;
+  perform test_assert(v_ok, 'nor does a hexagon that is not on the board');
+
+  -- Lean on the button. The cap is 50, so ten more presses would be 220.
+  v_ok := false;
+  for i in 1..10 loop
+    begin
+      perform public.huroof_host_more(v_tok, v_hex);
+    exception when others then
+      v_ok := v_ok or (sqlerrm like '%hex_question_cap%');
+    end;
+  end loop;
+
+  select jsonb_array_length(board -> v_hex -> 'question_ids') into v_board
+    from public.games where id = v_game;
+  perform test_assert(v_board <= 50, 'a hexagon never grows past fifty questions');
+  perform test_assert(v_ok, 'and the button says so instead of silently doing nothing');
+
+  delete from public.shown_questions where user_id = v_user;
+end $$;
+
 \echo 'HUROOF CHECKS PASSED'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
@@ -8,6 +8,10 @@ import { useGame } from '../state/GameContext';
 import { buildBank, buildBoard, cellsFromLetters, NotEnoughLettersError } from '../lib/bank';
 import { HuroofError, startGame } from '../lib/api';
 import { makeHostToken, makeRoomCode } from '../room/channel';
+import type { RoomMessage, RoomSnapshot } from '../room/channel';
+import { useRoomHost } from '../room/useRoom';
+import { EMPTY } from '../state/gameReducer';
+import { nameTaken, teamCounts, withPlayer, type Player } from '../lib/players';
 import { withTransport } from '../room/transport';
 import { isSupabaseConfigured } from '@platform/lib/supabase';
 import { useAuth } from '@platform/auth/AuthProvider';
@@ -59,13 +63,63 @@ export function SetupPage() {
   const useDatabase = isSupabaseConfigured;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
+  /* ── The lobby ─────────────────────────────────────────────
+     The player QR is on THIS screen, which is the whole point of it being
+     here: people scan while somebody is still typing team names. But the
+     only device that answers a join used to be the board, and the board
+     does not exist until ابدأوا. So an early scanner sent their name into
+     an empty room and, after five seconds, was told the screen was not
+     open — while staring at the screen that was showing them the code.
+
+     It answers here now. The roster does not have to survive the handover
+     to the board: a phone that finds itself missing from the roster sends
+     its join again, which also covers the main screen being reloaded
+     mid-game. */
+  const [lobby, setLobby] = useState<Player[]>([]);
+  const lobbyRef = useRef<Player[]>([]);
+
+  const teamA = names.A.trim() || DEFAULT_TEAM_NAMES.A;
+  const teamB = names.B.trim() || DEFAULT_TEAM_NAMES.B;
+
+  // A snapshot with no board in it. `phase: 'board'` and no cells is
+  // exactly what a phone reads as "nothing is open yet", which is the
+  // truth, and the names are live so the team buttons on a phone say what
+  // is being typed here.
+  const lobbySnapshot: RoomSnapshot = useMemo(
+    () => ({
+      state: { ...EMPTY, names: { A: teamA, B: teamB } },
+      buzzedName: null,
+      buzzedId: null,
+      players: lobby,
+      bellFor: null,
+      countdown: null,
+    }),
+    [lobby, teamA, teamB],
+  );
+
+  const onCommand = useCallback((m: RoomMessage, reply: (out: RoomMessage) => void) => {
+    if (m.kind !== 'join') return;
+    if (nameTaken(lobbyRef.current, m.name, m.id)) {
+      reply({ kind: 'joinResult', id: m.id, ok: false, reason: 'taken' });
+      return;
+    }
+    lobbyRef.current = withPlayer(lobbyRef.current, {
+      id: m.id,
+      name: m.name.trim(),
+      team: m.team,
+    });
+    setLobby(lobbyRef.current);
+    reply({ kind: 'joinResult', id: m.id, ok: true });
+  }, []);
+
+  useRoomHost(codes?.code ?? null, lobbySnapshot, onCommand);
+
+  const counts = teamCounts(lobby);
+
   async function start() {
     if (!codes || busy) return;
     setBusy(true);
     setError(null);
-
-    const teamA = names.A.trim() || DEFAULT_TEAM_NAMES.A;
-    const teamB = names.B.trim() || DEFAULT_TEAM_NAMES.B;
 
     try {
       let cells: Cell[];
@@ -181,6 +235,15 @@ export function SetupPage() {
                 value={withTransport(`${origin}/huroof/join/${codes.code}`)}
               />
             </div>
+          )}
+
+          {codes && lobby.length > 0 && (
+            <p className="hf-lobby">
+              {/* No «·» between the numbers: beside an Arabic-Indic digit the
+                  middle dot is the same glyph as ٠, so «النمور ١ · الصقور ٢»
+                  reads as «١٠». There is a test for exactly this. */}
+              انضمّ {ar(lobby.length)} — {teamA}: {ar(counts.A)}، {teamB}: {ar(counts.B)}
+            </p>
           )}
 
           {error && (

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HuroofError, hostCell, hostSeen, type HostQuestion } from '../lib/api';
+import { HuroofError, hostCell, hostMore, hostSeen, type HostQuestion } from '../lib/api';
 import { buildBank } from '../lib/bank';
 import { isSupabaseConfigured } from '@platform/lib/supabase';
 import type { Cell } from '../types';
+import { HOST_PAGE_SIZE, clampPage, needsFetch, pageCount, pageSlice } from '../lib/paging';
 
 /**
  * The host phone's questions for whichever hexagon is open.
@@ -21,12 +22,40 @@ import type { Cell } from '../types';
  * put down mid-game has one hexagon's answers in memory, not twenty-five.
  */
 export interface HostQuestions {
+  /** The CURRENT PAGE, not everything loaded. Ten at a time. */
   questions: HostQuestion[];
   loading: boolean;
   /** Arabic, ready to show. */
   error: string | null;
   /** Records a question as played. Safe to call more than once. */
   markSeen: (questionId: string) => void;
+
+  /* ── Paging ──────────────────────────────
+     «التالي» turns a page rather than growing the list. Appending its ten
+     to the ten already there left a host scrolling thirty questions on a
+     phone hunting for the one they were half-way through reading. */
+
+  /** 0-based. */
+  page: number;
+  pageCount: number;
+  /** Forward a page, fetching another ten only if that page does not exist. */
+  next: () => void;
+  /** Back a page. Never fetches — those questions are already here. */
+  prev: () => void;
+  canPrev: boolean;
+  canNext: boolean;
+  moreLoading: boolean;
+  /**
+   * Anything that went wrong in the background: a failed «التالي», or a
+   * reveal that could not be recorded.
+   *
+   * Recording used to be swallowed by a bare `.catch()`. That is how a
+   * broken grant or an expired token looked like nothing at all — every
+   * reveal went into the void, the same questions came back next game, and
+   * there was no way to tell from the room that anything had happened.
+   */
+  notice: string | null;
+  dismissNotice: () => void;
 }
 
 export function useHostQuestions(
@@ -37,6 +66,15 @@ export function useHostQuestions(
   const [questions, setQuestions] = useState<HostQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  /**
+   * The letter has nothing left. Remembered so «التالي» can be disabled on
+   * the last page instead of asking the server the same question over and
+   * over and telling the host «ما بقي أسئلة» each time.
+   */
+  const [exhausted, setExhausted] = useState(false);
 
   // Demo only, and only built when there is no database to ask.
   const demo = useMemo(() => (isSupabaseConfigured ? null : buildBank()), []);
@@ -112,18 +150,124 @@ export function useHostQuestions(
     };
   }, [hostToken, hex, idsKey, demo]);
 
+  // A new hexagon is a fresh list: back to the first page, nothing
+  // complained about, and the bank is not known to be empty.
+  useEffect(() => {
+    setNotice(null);
+    setPage(0);
+    setExhausted(false);
+  }, [hex]);
+
   const markSeen = useMemo(
     () => (questionId: string) => {
       if (demo || recorded.current.has(questionId)) return;
       recorded.current.add(questionId);
-      // Deliberately not awaited and deliberately not surfaced: failing to
-      // record history must never stop the game in the room.
-      void hostSeen(hostToken, questionId).catch(() => {
+      // Not awaited: failing to record history must never stop the game in
+      // the room. It IS reported, though — see below.
+      void hostSeen(hostToken, questionId).catch((e: unknown) => {
         recorded.current.delete(questionId);
+        // This used to be a bare `.catch()` that swallowed everything. A
+        // reveal that is not recorded is precisely why the same question
+        // comes back next game, and silence made that impossible to notice
+        // from the room, let alone diagnose. It still never blocks anyone —
+        // it is a line of text the host can dismiss.
+        setNotice(
+          e instanceof HuroofError
+            ? `ما انحفظ إن السؤال انعرض: ${e.arabic}`
+            : 'ما انحفظ إن السؤال انعرض — ممكن يتكرر في لعبة جاية.',
+        );
       });
     },
     [demo, hostToken],
   );
 
-  return { questions, loading, error, markSeen };
+  /**
+   * «التالي» — ten more for this hexagon.
+   *
+   * The new ones are APPENDED to what is on screen rather than replacing it:
+   * the host may have been mid-way through reading one of the originals, and
+   * a list that empties itself under them is the same interruption the
+   * refetch bug used to cause.
+   */
+  /**
+   * Forward one page.
+   *
+   * The fetch is an implementation detail of turning the page: a page that
+   * is already here is shown at once and costs nothing — no request, and no
+   * further ten questions marked as shown, which is what flicking back and
+   * forth would otherwise do to the bank.
+   */
+  const next = useMemo(
+    () => () => {
+      if (hex === null || moreLoading) return;
+      const target = page + 1;
+
+      if (!needsFetch(questions.length, target)) {
+        setNotice(null);
+        setPage(target);
+        return;
+      }
+      // Demo mode has whatever travelled with the board and no server to
+      // ask, so there is no page beyond what is here.
+      if (demo || exhausted) return;
+
+      setMoreLoading(true);
+      setNotice(null);
+      hostMore(hostToken, hex)
+        .then((rows) => {
+          setMoreLoading(false);
+          if (!rows.length) {
+            setExhausted(true);
+            setNotice('ما بقي أسئلة جديدة لهذا الحرف.');
+            return;
+          }
+          // Guard against a double tap landing the same rows twice.
+          setQuestions((current) => {
+            const have = new Set(current.map((q) => q.id));
+            return [...current, ...rows.filter((r) => !have.has(r.id))];
+          });
+          setPage(target);
+        })
+        .catch((e: unknown) => {
+          setMoreLoading(false);
+          setNotice(e instanceof HuroofError ? e.arabic : 'تعذّر جلب أسئلة جديدة.');
+        });
+    },
+    [demo, exhausted, hex, hostToken, moreLoading, page, questions.length],
+  );
+
+  const prev = useMemo(
+    () => () => {
+      setNotice(null);
+      setPage((p) => Math.max(0, p - 1));
+    },
+    [],
+  );
+
+  const dismissNotice = useMemo(() => () => setNotice(null), []);
+
+  // A refetch can shrink the list under a page the host is standing on —
+  // reopening the same hexagon re-reads the board — so the page is clamped
+  // rather than trusted.
+  const total = questions.length;
+  const pages = pageCount(total, HOST_PAGE_SIZE);
+  const safePage = clampPage(page, total, HOST_PAGE_SIZE);
+
+  return {
+    questions: pageSlice(questions, safePage, HOST_PAGE_SIZE),
+    loading,
+    error,
+    markSeen,
+    page: safePage,
+    pageCount: pages,
+    next,
+    prev,
+    canPrev: safePage > 0,
+    // There is a next page if one is already loaded, or if the server has
+    // not yet told us the letter is empty.
+    canNext: safePage + 1 < pages || (!demo && !exhausted),
+    moreLoading,
+    notice,
+    dismissNotice,
+  };
 }

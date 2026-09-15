@@ -497,3 +497,21 @@ select.pfield {
   font-weight: 800;
   color: var(--brand);
 }
+
+
+/* "This saved, and nobody will see it."
+   Not an error — an unpublished class and a half-finished category are both
+   legitimate things to do on purpose. It is the CONSEQUENCE that was
+   missing: an upload could succeed completely, report success, and never
+   reach a player, with nothing anywhere saying so. */
+.admin__hidden {
+  margin: 0;
+  padding: 11px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}

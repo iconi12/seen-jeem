@@ -31,7 +31,16 @@ export function saveGame(state: HuroofState): void {
 export function loadGame(): HuroofState | null {
   const envelope = load<Envelope>(GAME_ID, KEY);
   if (!envelope || envelope.version !== VERSION) return null;
-  return isValid(envelope.state) ? envelope.state : null;
+  if (!isValid(envelope.state)) return null;
+
+  // `bellFor` arrived after games were already being saved, and a save from
+  // before it has the field missing rather than null. `undefined` is not
+  // "open to everybody" — it matches no team, so nobody could ring and the
+  // room would be wedged on the hexagon it was in the middle of. An open
+  // bell is the safe reading: the worst it costs is one letter where a team
+  // did not get its head start.
+  const state = envelope.state;
+  return { ...state, bellFor: state.bellFor ?? null };
 }
 
 export function clearGame(): void {
