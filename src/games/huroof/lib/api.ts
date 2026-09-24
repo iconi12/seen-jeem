@@ -88,6 +88,8 @@ export interface StartedGame {
   hostToken: string;
   /** The 25 board letters, already shuffled by the database. */
   letters: string[];
+  /** Dealt from the samples: the demo, not a purchased game. */
+  isFree: boolean;
 }
 
 interface StartRow {
@@ -95,6 +97,7 @@ interface StartRow {
   code: string;
   host_token: string;
   letters: string[];
+  is_free?: boolean;
 }
 
 export async function startGame(input: {
@@ -102,18 +105,26 @@ export async function startGame(input: {
   hostToken: string;
   teamA: string;
   teamB: string;
+  /**
+   * The demo. Deals the ten sample questions per letter, in an order fixed
+   * by the content rather than by the moment — so a second account gets the
+   * identical board and the free tier cannot be farmed with a new email.
+   */
+  free?: boolean;
 }): Promise<StartedGame> {
   const row = await rpc<StartRow>('huroof_start', {
     p_code: input.code,
     p_host_token: input.hostToken,
     p_team_a: input.teamA,
     p_team_b: input.teamB,
+    p_free: input.free ?? false,
   });
   return {
     gameId: row.game_id,
     code: row.code,
     hostToken: row.host_token,
     letters: row.letters,
+    isFree: row.is_free ?? false,
   };
 }
 

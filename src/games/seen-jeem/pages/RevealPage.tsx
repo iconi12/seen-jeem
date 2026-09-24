@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill } from '@platform/components';
@@ -57,6 +58,14 @@ export function RevealPage() {
               without it "من هذا؟" becomes unanswerable the moment the
               screen changes. */}
           <QuestionImage src={cell.imageUrl} kind="question" />
+          {/* Still there to replay, but not playing by itself: the answer
+              clip below is the one that should be heard now. */}
+          <QuestionVideo
+            src={cell.videoUrl}
+            poster={cell.videoPosterUrl}
+            kind="question"
+            autoPlay={false}
+          />
         </div>
 
         <div className="sj-reveal__mid">
@@ -66,6 +75,11 @@ export function RevealPage() {
               <p className="sj-answer__label">الإجابة الصحيحة</p>
               <p className="sj-answer__text">{cell.answer}</p>
               <QuestionImage src={cell.answerImageUrl} kind="answer" />
+              <QuestionVideo
+                src={cell.answerVideoUrl}
+                poster={cell.answerVideoPosterUrl}
+                kind="answer"
+              />
             </div>
           </div>
         </div>

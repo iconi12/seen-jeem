@@ -52,7 +52,14 @@ export function CheckoutReturnPage() {
     };
   }, []);
 
+  // Only the newest check may write to the screen. The callback is rebuilt
+  // when the session finishes loading after the bank's redirect, which
+  // started a second loop beside the first.
+  const run = useRef(0);
+
   const check = useCallback(async () => {
+    const me = ++run.current;
+    const live = () => alive.current && run.current === me;
     if (!orderId) {
       setPhase('failed');
       setError('ما فيه رقم طلب في الرابط.');
@@ -62,10 +69,10 @@ export function CheckoutReturnPage() {
     setError('');
 
     for (let i = 0; i < TRIES; i++) {
-      if (!alive.current) return;
+      if (!live()) return;
       try {
         const res = await verifyPayment(orderId, paymentId);
-        if (!alive.current) return;
+        if (!live()) return;
         if (res.status === 'paid') {
           setOrder(await orderStatus(orderId).catch(() => null));
           // The games have just landed. Without this the counter beside
@@ -75,14 +82,28 @@ export function CheckoutReturnPage() {
           await refreshEntitlement().catch(() => {
             /* the number stays stale rather than the screen breaking */
           });
-          if (alive.current) setPhase('paid');
+          if (live()) setPhase('paid');
+          return;
+        }
+        // The bank said no. Asking eleven more times will not change that,
+        // and «we have not heard yet» would send them away to wait for
+        // games that are not coming.
+        if (res.provider_status === 'failed') {
+          if (live()) {
+            setError('انرفضت عملية الدفع وما انخصم منك شي. جرّب مرة ثانية أو بطاقة ثانية.');
+            setPhase('failed');
+          }
           return;
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : '';
         // A refusal that will never change on its own: stop asking.
-        if (msg.includes('unknown_order') || msg.includes('amount_mismatch')) {
-          if (alive.current) {
+        if (
+          msg.includes('unknown_order') ||
+          msg.includes('amount_mismatch') ||
+          msg.includes('payment_not_for_order')
+        ) {
+          if (live()) {
             setError(paymentMessage(msg, VERIFY_FALLBACK));
             setPhase('failed');
           }
@@ -95,9 +116,9 @@ export function CheckoutReturnPage() {
       if (i < TRIES - 1) await new Promise((r) => setTimeout(r, GAP_MS));
     }
 
-    if (!alive.current) return;
+    if (!live()) return;
     setOrder(await orderStatus(orderId).catch(() => null));
-    if (alive.current) setPhase(orderId ? 'pending' : 'failed');
+    if (live()) setPhase(orderId ? 'pending' : 'failed');
   }, [orderId, paymentId, refreshEntitlement]);
 
   useEffect(() => {

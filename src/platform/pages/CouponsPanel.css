@@ -2,62 +2,21 @@
    Coupons, and the orders they were used on.
    ============================================================ */
 
-.cpns__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
-
-.cpns__summary {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.8;
-  color: var(--ink-muted);
-  max-width: 620px;
-}
-
-.cpns__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.cpns {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
-.cpn {
-  padding: 14px 18px;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  background: var(--surface);
-}
-.cpn.is-open {
-  padding: 18px 22px;
-  border-color: var(--btn);
-}
-
-/* Stopped, not deleted. Marked with a stripe so a long list can be scanned
-   for what is actually live. */
-.cpn--off {
-  background: var(--surface-alt);
-  border-inline-start: 4px solid var(--warn);
-}
-
-.cpn__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.cpn__head .pbtn {
-  margin-inline-start: auto;
-}
+/* Row chrome comes from `.alist` in AdminPage.css. */
 
 .cpn__code {
-  font-size: 18px;
+  font-size: 16px;
+  /* A fixed column, right-aligned even though the code itself is LTR, so
+     the values beside it line up down the list. */
+  display: inline-block;
+  min-width: 8.5em;
+  text-align: right;
   font-weight: 800;
   color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -65,24 +24,12 @@
 }
 
 .cpn__value {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
-  color: var(--btn);
+  color: var(--brand);
+  white-space: nowrap;
 }
 
-.cpn__used {
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-
-.cpn__chip {
-  padding: 3px 12px;
-  border-radius: var(--r-pill);
-  background: var(--warn-soft);
-  color: var(--warn-ink);
-  font-size: 13px;
-  font-weight: 800;
-}
 
 .cpn__body {
   display: flex;
@@ -99,8 +46,7 @@
   gap: 12px;
   align-items: end;
 }
-.cpn__grid:nth-of-type(2),
-.cpn__grid:nth-of-type(3) {
+.cpn__grid--2 {
   grid-template-columns: repeat(2, 1fr);
 }
 
@@ -145,10 +91,7 @@
 
 /* ── The orders table ────────────────────── */
 .cpns__h {
-  font-size: 19px;
-  font-weight: 800;
-  color: var(--ink);
-  margin: 30px 0 12px;
+  margin: 14px 0 -4px;
 }
 
 .cpns__tablewrap {
@@ -183,6 +126,11 @@
 .cpns__email {
   color: var(--ink-muted);
 }
+/* LTR content (emails, codes) in an RTL table: aligned with the column
+   heading above it, not flung to the far edge of its cell. */
+.cpns__table td[dir='ltr'] {
+  text-align: right;
+}
 
 .cpns__num {
   font-variant-numeric: tabular-nums;
@@ -214,12 +162,80 @@
 }
 
 @media (max-width: 767px) {
-  .cpn {
-    padding: 13px 14px;
-  }
   .cpn__grid,
-  .cpn__grid:nth-of-type(2),
-  .cpn__grid:nth-of-type(3) {
+  .cpn__grid--2 {
     grid-template-columns: 1fr;
   }
+}
+
+/* Which packages a code may discount.
+   Buttons rather than checkboxes: they are a set of things being turned on
+   and off, they wrap on a phone, and `aria-pressed` says the same thing to
+   a screen reader that the colour says to an eye. */
+.cpn__packages {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--brand-tint);
+}
+
+.cpn__hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+
+.cpn__pkgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cpn__pkg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--brand-border);
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cpn__pkg:hover {
+  border-color: var(--brand);
+}
+
+.cpn__pkg.is-on {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+/* An unpublished package can still be named by a code — the code simply
+   waits for it. Saying so beats leaving it out of the list and making the
+   admin wonder where it went. */
+.cpn__pkgoff {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--warn-ink);
+}
+
+.cpn__clear {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
 }

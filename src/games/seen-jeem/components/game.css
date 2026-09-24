@@ -1738,3 +1738,63 @@
 }
 
 
+
+/* ── The question's clip ───────────────────────────────────
+   Same height caps as the picture, and for the same reason: a portrait
+   clip that pushed the award buttons off a television would strand the
+   host mid-question. `position: relative` so the tap-to-play control can
+   sit over the poster rather than below it, where it would move the
+   buttons it is trying not to move. */
+.sj-vid {
+  margin: 18px 0 0;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+.sj-vid video {
+  max-width: 100%;
+  max-height: 38vh;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--brand-border);
+  background: #000;
+  box-shadow: var(--shadow-card);
+}
+
+.sj-vid--answer {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.sj-vid--answer video {
+  max-height: 24vh;
+}
+
+/* Only ever on screen when the browser refused to start the clip itself. */
+.sj-vid__play {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--brand-border);
+  background: var(--btn);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+}
+
+.sj-vid__play:hover {
+  background: var(--btn-hover);
+}
+
+@media (max-width: 767px) {
+  .sj-vid video {
+    max-height: 30vh;
+  }
+  .sj-vid--answer video {
+    max-height: 20vh;
+  }
+}

@@ -20,6 +20,14 @@ import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questio
 import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
 import { DashboardPanel } from './DashboardPanel';
 import { PackagesPanel } from './PackagesPanel';
+import { ReportsPanel } from './ReportsPanel';
+import {
+  checkMedia,
+  humanBytes,
+  uploadQuestionMedia,
+  type MediaCheck,
+  type UploadProgress,
+} from '../lib/questionMedia';
 import { GamesConfigPanel } from './GamesConfigPanel';
 import { CouponsPanel } from './CouponsPanel';
 import { CategoryQuestions } from '@games/seen-jeem/components/CategoryQuestions';
@@ -41,6 +49,7 @@ type Panel = 'none' | 'class' | 'category';
  */
 const EXTRA_TABS = [
   { id: 'dashboard', nameAr: 'لوحة المعلومات' },
+  { id: 'reports', nameAr: 'التقارير' },
   { id: 'packages', nameAr: 'الباقات' },
   { id: 'gamespage', nameAr: 'صفحة الألعاب' },
   { id: 'coupons', nameAr: 'الأكواد' },
@@ -90,6 +99,7 @@ export function AdminPage() {
 
         {/* The games come straight from the registry, so a third game is
             one entry there and nothing here. */}
+        <div className="admin__tabbar">
         <div className="admin__tabs" role="tablist" aria-label="أقسام لوحة التحكّم">
           {[...LIVE_GAMES, ...EXTRA_TABS].map((t, i) => (
             <button
@@ -109,6 +119,7 @@ export function AdminPage() {
             </button>
           ))}
         </div>
+        </div>
 
         {notice && (
           <p className="admin__notice" role="status">
@@ -124,6 +135,7 @@ export function AdminPage() {
         >
           {tab === 'huroof' && <AdminHuroofPanel onNotice={setNotice} />}
           {tab === 'dashboard' && <DashboardPanel />}
+          {tab === 'reports' && <ReportsPanel />}
           {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
           {tab === 'gamespage' && <GamesConfigPanel onNotice={setNotice} />}
           {tab === 'coupons' && <CouponsPanel onNotice={setNotice} />}
@@ -261,7 +273,11 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
       )}
 
       {sections?.map((section) => (
-        <Card key={section.id}>
+        <Card
+          key={section.id}
+          pad="none"
+          className={`admin__section${section.categories.length === 0 ? ' is-empty' : ''}`}
+        >
           <div className="admin__sectionhead">
             <div className="admin__sectionid">
               <h3 className="admin__sectiontitle">{section.title_ar}</h3>
@@ -301,14 +317,19 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                     <th scope="col">١٠٠</th>
                     <th scope="col">٣٠٠</th>
                     <th scope="col">٥٠٠</th>
-                    <th scope="col">المجموع</th>
-                    <th scope="col">صور</th>
+                    <th scope="col">
+                      {/* The long word does not fit a phone's column, and
+                          overlapped «ألعاب» beside it. */}
+                      <span className="admin__wide">المجموع</span>
+                      <span className="admin__narrow">الكل</span>
+                    </th>
+                    <th scope="col" className="admin__col--pics">صور</th>
                     <th scope="col">ألعاب</th>
                   </tr>
                 </thead>
                 <tbody>
                   {section.categories.map((cat) => (
-                    <tr key={cat.id}>
+                    <tr key={cat.id} className={openCategory === cat.id ? 'is-open' : ''}>
                       <td>
                         <button
                           type="button"
@@ -319,11 +340,22 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                           }
                         >
                           <span className="admin__caret" aria-hidden="true">
-                            {openCategory === cat.id ? '▾' : '▸'}
+                            <svg viewBox="0 0 16 16" width="14" height="14">
+                              <path
+                                d="M4 6l4 4 4-4"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
                           </span>
                           {/* The category's own cover, at the size it is
                               actually recognisable — a URL in a field says
-                              nothing about whether it is the right picture. */}
+                              nothing about whether it is the right picture.
+                              Without one, its letter, so the row still has
+                              a face and nothing looks like a checkbox. */}
                           {cat.image_url ? (
                             <img
                               className="admin__catpic"
@@ -332,16 +364,18 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                               referrerPolicy="no-referrer"
                             />
                           ) : (
-                            <span className="admin__catpic admin__catpic--none" aria-hidden="true" />
+                            <span className="admin__cattile" aria-hidden="true">
+                              {((cat.letter_ar ?? '').trim() || cat.name_ar.trim()).charAt(0) || '؟'}
+                            </span>
                           )}
-                          {cat.name_ar}
+                          <span className="admin__catlabel">{cat.name_ar}</span>
                         </button>
                       </td>
                       <td>{ar(cat.level_1)}</td>
                       <td>{ar(cat.level_2)}</td>
                       <td>{ar(cat.level_3)}</td>
                       <td>{ar(cat.total)}</td>
-                      <td>
+                      <td className="admin__col--pics">
                         {/* Pictured out of total, as a fraction rather than
                             a percentage: the admin's next action is "add
                             pictures to the remaining N", and N is the number
@@ -483,6 +517,10 @@ function NewCategoryPanel({
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The clips, chosen separately from the spreadsheet that names them.
+  const [media, setMedia] = useState<File[]>([]);
+  const [uploading, setUploading] = useState<UploadProgress | null>(null);
+  const mediaRef = useRef<HTMLInputElement>(null);
 
   async function onFile(file: File | undefined) {
     setSummary(null);
@@ -495,6 +533,22 @@ function NewCategoryPanel({
     setFileName(file.name);
     setParsed(parseQuestionCsv(await file.text()));
   }
+
+  /**
+   * What the sheet asks for versus what the folder holds — recomputed on
+   * every change to either, because the answer is only useful while both
+   * can still be swapped.
+   */
+  const mediaCheck: MediaCheck | null =
+    parsed && parsed.mediaFiles.length > 0 ? checkMedia(parsed, media) : null;
+
+  // A clip the server would refuse is not a warning, it is a wall: pressing
+  // would upload most of the set and then fail, leaving half a category.
+  // Two reasons to refuse, both of them things that cannot be undone after
+  // the press: a file the server would reject (half a category imported),
+  // and two files with one name (the WRONG clip on a question, silently).
+  const mediaBlocked =
+    (mediaCheck?.rejected.length ?? 0) > 0 || (mediaCheck?.duplicates.length ?? 0) > 0;
 
   const blocked = parsed !== null && parsed.rows.length === 0;
 
@@ -513,15 +567,48 @@ function NewCategoryPanel({
   const hiddenByClass = chosenSection !== null && !chosenSection.is_published;
   const cannotFillABoard = parsed !== null && parsed.rows.length > 0 && parsed.games === 0;
 
+  /**
+   * A third way to be invisible — this time from the FREE tier.
+   *
+   * The demo takes two questions per level. A category holding exactly the
+   * board minimum would have nothing left for the paid game afterwards, so
+   * `admin_seal_samples` refuses to touch it and it never appears in the
+   * free version. Four at every level is the floor: two leave, two stay.
+   *
+   * Worth saying out loud, because «تكفي ١ مباراة» reads like enough and is
+   * not — and the consequence only shows up in a part of the product this
+   * screen is not looking at.
+   */
+  const noSample =
+    parsed !== null &&
+    parsed.rows.length > 0 &&
+    ([100, 300, 500] as const).some((v) => parsed.counts[v] < 4);
+
   async function submit() {
-    if (!name.trim() || busy || blocked) return;
+    if (!name.trim() || busy || blocked || mediaBlocked) return;
     setBusy(true);
     setError('');
     try {
       const category = await createCategory(name.trim(), sectionId || null, letter);
 
       if (parsed && parsed.rows.length > 0) {
-        const result = await importQuestions(category.id, parsed.rows);
+        // Clips first, questions second. The rows that reach the importer
+        // carry URLs or nothing — never a filename, which the server has no
+        // column for and no way to resolve. An upload that fails here fails
+        // BEFORE any question is written, so the category is empty rather
+        // than half-populated with videoless rows that look fine.
+        let rows = parsed.rows;
+        if (parsed.mediaFiles.length > 0) {
+          rows = await uploadQuestionMedia(
+            parsed.rows,
+            media,
+            category.slug,
+            setUploading,
+          );
+          setUploading(null);
+        }
+
+        const result = await importQuestions(category.id, rows);
         setSummary(result);
         // The warning travels with the good news. A toast that says only
         // «أُضيفت الفئة» is exactly what made this look like it worked.
@@ -530,8 +617,17 @@ function NewCategoryPanel({
           : parsed.games === 0
             ? ' — لكنها ما تكفي مباراة بعد، فما راح تظهر للاعبين.'
             : '';
+        // Reported from what the database actually marked, not from what the
+        // file looked like: the seal is the authority, and a category that
+        // already had a sample correctly gets none added.
+        const sample =
+          result.sampled && result.sampled > 0
+            ? ` وفيها عيّنة مجانية من ${ar(result.sampled)} أسئلة.`
+            : caveat === ''
+              ? ' بس بلا عيّنة مجانية — تحتاج ٤ أسئلة في كل مستوى.'
+              : '';
         await onDone(
-          `أُضيفت الفئة «${category.name_ar}» مع ${ar(result.inserted)} سؤالاً.${caveat}`,
+          `أُضيفت الفئة «${category.name_ar}» مع ${ar(result.inserted)} سؤالاً.${caveat}${sample}`,
         );
       } else {
         await onDone(
@@ -543,6 +639,9 @@ function NewCategoryPanel({
       setName('');
       setLetter('');
       setParsed(null);
+      setMedia([]);
+      setUploading(null);
+      if (mediaRef.current) mediaRef.current.value = '';
       setFileName('');
       if (fileRef.current) fileRef.current.value = '';
     } catch (e) {
@@ -556,22 +655,30 @@ function NewCategoryPanel({
     <Card className="admin__panel">
       <h3 className="admin__paneltitle">فئة جديدة</h3>
       <div className="admin__form">
+        {/* Each field in its own box: TextField renders its label and
+            input as siblings, so dropped straight into a three-column grid
+            they laid out as five cells — the name's label in one column and
+            its box in the next. */}
         <div className="admin__grid">
-          <TextField
-            label="اسم الفئة"
-            value={name}
-            maxLength={30}
-            placeholder="مثال: تاريخ"
-            onChange={(e) => setName(e.target.value)}
-          />
-          <TextField
-            label="الحرف (اختياري)"
-            value={letter}
-            maxLength={2}
-            placeholder="ت"
-            onChange={(e) => setLetter(e.target.value)}
-          />
-          <div>
+          <div className="admin__cell">
+            <TextField
+              label="اسم الفئة"
+              value={name}
+              maxLength={30}
+              placeholder="مثال: تاريخ"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="admin__cell">
+            <TextField
+              label="الحرف (اختياري)"
+              value={letter}
+              maxLength={2}
+              placeholder="ت"
+              onChange={(e) => setLetter(e.target.value)}
+            />
+          </div>
+          <div className="admin__cell">
             <label className="plabel" htmlFor="admin-section">
               القسم
             </label>
@@ -624,11 +731,122 @@ function NewCategoryPanel({
               روابط تبدأ بـ https.
             </p>
             <p>
+              وأعمدة اختيارية للمقاطع: <code>video</code> و<code>answer_video</code> —
+              اكتب <b>اسم الملف</b> زي <code>q-101.mp4</code> واختر مجلد المقاطع تحت،
+              ولا تحتاج تكتب رابط. صورة بنفس الاسم (<code>q-101.jpg</code>) تنستخدم
+              تلقائياً كواجهة للمقطع.
+            </p>
+            <p>
               تقدر تكرّر نفس السؤال بإجابات وصور مختلفة؛ يُحسب كل صف سؤالاً
               مستقلاً ما دامت الإجابة مختلفة.
             </p>
           </div>
         </div>
+
+        {/* Only once the sheet has asked for clips. A folder picker on a
+            text-only category is a control that can do nothing. */}
+        {parsed && parsed.mediaFiles.length > 0 && (
+          <div className="admin__upload">
+            <label className="plabel" htmlFor="admin-media">
+              مجلد المقاطع ({ar(parsed.mediaFiles.length)} مقطع مطلوب)
+            </label>
+            <div className="admin__filerow">
+              <input
+                id="admin-media"
+                ref={mediaRef}
+                type="file"
+                multiple
+                accept="video/mp4,video/webm,image/jpeg,image/png,image/webp"
+                className="admin__fileinput"
+                onChange={(e) => setMedia(Array.from(e.target.files ?? []))}
+              />
+              <label className="admin__filebtn" htmlFor="admin-media">
+                اختر الملفات
+              </label>
+              <span className={`admin__filename${media.length ? '' : ' is-empty'}`}>
+                {media.length ? `${ar(media.length)} ملف` : 'لم تُختر ملفات بعد'}
+              </span>
+            </div>
+            <div className="admin__hint">
+              <p>
+                حدّد المقاطع كلها مع صور الواجهة. أسماء الملفات تنطابق مع اللي
+                مكتوب في الجدول — والترتيب والمجلدات ما تفرق.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {mediaCheck && (
+          <div className="admin__media">
+            <p className="admin__mediahead">
+              {ar(mediaCheck.found.length)} من {ar(parsed?.mediaFiles.length ?? 0)} مقطع
+              جاهز
+              {mediaCheck.found.length > 0 && ` — ${humanBytes(mediaCheck.bytes)}`}
+              {mediaCheck.withPoster > 0 &&
+                `، و${ar(mediaCheck.withPoster)} منها له واجهة`}
+            </p>
+
+            {/* The one that cannot be fixed afterwards: import now and the
+                question ships with no video at all. */}
+            {mediaCheck.missing.length > 0 && (
+              <div className="admin__issues" role="alert">
+                <p className="admin__issueshead">
+                  {ar(mediaCheck.missing.length)} مقطع مذكور في الجدول وما لقيناه:
+                </p>
+                <ul>
+                  {mediaCheck.missing.slice(0, 10).map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+                {mediaCheck.missing.length > 10 && (
+                  <p className="admin__issuesmore">
+                    و{ar(mediaCheck.missing.length - 10)} غيرها…
+                  </p>
+                )}
+              </div>
+            )}
+
+            {mediaCheck.duplicates.length > 0 && (
+              <div className="admin__issues" role="alert">
+                <p className="admin__issueshead">
+                  ملفات لها نفس الاسم — ما نقدر نعرف أيّها المقصود:
+                </p>
+                <ul>
+                  {mediaCheck.duplicates.slice(0, 10).map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+                <p className="admin__issuesmore">
+                  إذا كل واحد من الفريق يرقّم من ١، خلّ كل واحد يبدأ اسم ملفاته
+                  باسمه — مثلاً <code>saud-1.mp4</code> و<code>nora-1.mp4</code>.
+                </p>
+              </div>
+            )}
+
+            {mediaCheck.rejected.length > 0 && (
+              <div className="admin__issues" role="alert">
+                <p className="admin__issueshead">
+                  ملفات أكبر من الحد وما راح تنرفع — شغّلها على سكربت الضغط أول:
+                </p>
+                <ul>
+                  {mediaCheck.rejected.map((f) => (
+                    <li key={f.name}>
+                      {f.name} — {humanBytes(f.bytes)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {mediaCheck.oversized.length > 0 && (
+              <p className="admin__hidden" role="status">
+                {ar(mediaCheck.oversized.length)} مقطع أكبر من ٣ ميجا. بيشتغل، بس
+                مقطع ١٥ ثانية مضغوط زين يطلع أقل من ميجا — والفرق يبان على نت
+                ضعيف في نص اللعبة.
+              </p>
+            )}
+          </div>
+        )}
 
         {parsed && (
           <div className="admin__preview">
@@ -695,6 +913,14 @@ function NewCategoryPanel({
             لين تكتمل.
           </p>
         )}
+        {noSample && !cannotFillABoard && (
+          <p className="admin__hidden" role="status">
+            ما راح تاخذ عيّنة مجانية: العيّنة تسحب سؤالين من كل مستوى، فالفئة
+            تحتاج ٤ أسئلة على الأقل في كل من ١٠٠ و٣٠٠ و٥٠٠ عشان يبقى للنسخة
+            المدفوعة نصيبها. الفئة راح تنحفظ وتشتغل مدفوعة عادي، بس ما تظهر
+            في النسخة المجانية.
+          </p>
+        )}
 
         {error && (
           <p className="auth__error" role="alert">
@@ -702,16 +928,30 @@ function NewCategoryPanel({
           </p>
         )}
 
-        <Button disabled={!name.trim() || busy || blocked} onClick={() => void submit()}>
-          {busy
-            ? 'جارٍ الحفظ…'
-            : parsed?.rows.length
-              ? 'أضف الفئة واستورد الأسئلة'
-              : 'أضف الفئة'}
+        <Button
+          disabled={!name.trim() || busy || blocked || mediaBlocked}
+          onClick={() => void submit()}
+        >
+          {/* Naming the file being uploaded, not a spinner: a folder of
+              clips takes long enough that silence reads as a hang. */}
+          {uploading
+            ? `جارٍ رفع المقاطع ${ar(uploading.done)}/${ar(uploading.total)}…`
+            : busy
+              ? 'جارٍ الحفظ…'
+              : parsed?.rows.length
+                ? 'أضف الفئة واستورد الأسئلة'
+                : 'أضف الفئة'}
         </Button>
         {blocked && (
           <p className="admin__hint">
             الملف لا يحتوي على صفوف صالحة. صحّح المشاكل أعلاه أو أزل الملف.
+          </p>
+        )}
+        {mediaBlocked && (
+          <p className="admin__hint">
+            {(mediaCheck?.duplicates.length ?? 0) > 0
+              ? 'في ملفات متكرّرة الاسم. غيّر أسماءها واختر المجلد مرة ثانية.'
+              : 'في ملفات أكبر من الحد المسموح. اضغطها أول، وبعدها اختر المجلد مرة ثانية.'}
           </p>
         )}
       </div>

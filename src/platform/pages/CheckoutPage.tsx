@@ -75,8 +75,13 @@ export function CheckoutPage() {
       });
   }, []);
 
+  // Only the newest quote may land: tapping + quickly fires several, and
+  // an older reply arriving last used to put a stale total on the button.
+  const quoteRun = useRef(0);
+
   const price = useCallback(
     async (coupon: string) => {
+      const me = ++quoteRun.current;
       if (lines.length === 0) {
         setQ(null);
         setLoading(false);
@@ -85,11 +90,14 @@ export function CheckoutPage() {
       setLoading(true);
       setError('');
       try {
-        setQ(await quote(lines, coupon));
+        const next = await quote(lines, coupon);
+        if (me === quoteRun.current) setQ(next);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'ما قدرنا نحسب السلة.');
+        if (me === quoteRun.current) {
+          setError(e instanceof Error ? e.message : 'ما قدرنا نحسب السلة.');
+        }
       } finally {
-        setLoading(false);
+        if (me === quoteRun.current) setLoading(false);
       }
     },
     [lines],
@@ -377,6 +385,12 @@ export function CheckoutPage() {
                     </span>
                     {line && (
                       <span className="co__lineunit">
+                        {Number(line.base_unit_price ?? line.unit_price) >
+                          Number(line.unit_price) && (
+                          <s className="co__was">
+                            {ar(Number(line.base_unit_price))}{' '}
+                          </s>
+                        )}
                         {ar(Number(line.unit_price))} {q?.currency} للوحدة
                       </span>
                     )}
@@ -477,12 +491,28 @@ export function CheckoutPage() {
               <div className="co__row">
                 <span>المجموع</span>
                 <span>
+                  {q.sale_total > 0 && (
+                    <s className="co__was">
+                      {ar(q.base_subtotal)}{' '}
+                    </s>
+                  )}
                   {ar(q.subtotal)} {q.currency}
                 </span>
               </div>
+              {/* The sale is a separate line from the coupon: they stack,
+                  and a single «الخصم» row would hide that one of them came
+                  off before the other was measured. */}
+              {q.sale_total > 0 && (
+                <div className="co__row co__row--off">
+                  <span>خصم {ar(q.sale_percent)}٪</span>
+                  <span>
+                    − {ar(q.sale_total)} {q.currency}
+                  </span>
+                </div>
+              )}
               {q.discount > 0 && (
                 <div className="co__row co__row--off">
-                  <span>الخصم</span>
+                  <span>خصم الكوبون</span>
                   <span>
                     − {ar(q.discount)} {q.currency}
                   </span>

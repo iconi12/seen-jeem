@@ -197,6 +197,9 @@ export function useHostQuestions(
    * further ten questions marked as shown, which is what flicking back and
    * forth would otherwise do to the bank.
    */
+  const hexRef = useRef(hex);
+  hexRef.current = hex;
+
   const next = useMemo(
     () => () => {
       if (hex === null || moreLoading) return;
@@ -213,9 +216,14 @@ export function useHostQuestions(
 
       setMoreLoading(true);
       setNotice(null);
+      const asked = hex;
       hostMore(hostToken, hex)
         .then((rows) => {
           setMoreLoading(false);
+          // A slow answer for a letter that has since closed belongs to
+          // nobody — adding it would put another letter's answers in front
+          // of the host.
+          if (hexRef.current !== asked) return;
           if (!rows.length) {
             setExhausted(true);
             setNotice('ما بقي أسئلة جديدة لهذا الحرف.');

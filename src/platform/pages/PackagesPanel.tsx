@@ -10,6 +10,7 @@ import {
   type AdminPackage,
 } from '../lib/admin';
 import { FreePlaySwitch } from './FreePlaySwitch';
+import { SaleControl } from './SaleControl';
 import './PackagesPanel.css';
 
 /**
@@ -158,16 +159,27 @@ function PackageRow({
   const gamesLabel = Number.isFinite(gamesNum) && gamesNum > 0 ? ar(gamesNum) : '—';
 
   return (
-    <li className={`pkg${published ? '' : ' pkg--off'}${open ? ' is-open' : ''}`}>
-      <div className="pkg__head">
-        <span className="pkg__title">
-          {gamesLabel} {gamesNum === 1 ? 'لعبة' : gamesNum === 2 ? 'لعبتان' : 'ألعاب'}
-        </span>
-        <span className="pkg__cost">
-          {priceLabel} <span className="pkg__cur">{currency}</span>
-        </span>
-        {badge.trim() && <span className="pkg__chip">{badge.trim()}</span>}
-        {!published && <span className="pkg__chip pkg__chip--off">مخفية</span>}
+    <li
+      className={`pkg${published ? '' : ' pkg--off is-off'}${open ? ' is-open' : ''}`}
+    >
+      <div className="pkg__head arow">
+        <div className="arow__facts">
+          <span className="pkg__title">
+            {gamesLabel} {gamesNum === 1 ? 'لعبة' : gamesNum === 2 ? 'لعبتان' : 'ألعاب'}
+          </span>
+          <span className="pkg__cost">
+            {priceLabel} <span className="pkg__cur">{currency}</span>
+          </span>
+          {/* What the customer actually pays while a sale is on — the list
+              is otherwise showing a number nobody is being charged. */}
+          {pkg && !open && pkg.sale_price < pkg.price && (
+            <span className="pkg__sale">
+              بعد الخصم {ar(pkg.sale_price)} {currency}
+            </span>
+          )}
+          {badge.trim() && <span className="achip">{badge.trim()}</span>}
+          {!published && <span className="achip achip--warn">مخفية</span>}
+        </div>
         {pkg && (
           <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
             {open ? 'إغلاق' : 'عدّل'}
@@ -331,11 +343,16 @@ export function PackagesPanel({ onNotice }: { onNotice: (msg: string) => void })
 
   return (
     <div className="pkgs">
-      {/* Above the prices, because it decides whether they mean anything. */}
-      <FreePlaySwitch onNotice={onNotice} />
+      {/* Above the prices, because they decide what the prices mean: one
+          whether anybody has to pay at all, the other how much. Side by
+          side, since they are two settings of the same kind. */}
+      <div className="pkgs__settings">
+        <FreePlaySwitch onNotice={onNotice} />
+        <SaleControl packages={rows} onSaved={saved} />
+      </div>
 
-      <div className="pkgs__bar">
-        <p className="pkgs__summary">
+      <div className="pkgs__bar abar">
+        <p className="pkgs__summary abar__text">
           {ar(rows.length)} باقة، منها {ar(live)} ظاهرة للعملاء الآن. التغيير يظهر في
           الصفحة الرئيسية فوراً بلا نشر جديد.
         </p>
@@ -346,7 +363,7 @@ export function PackagesPanel({ onNotice }: { onNotice: (msg: string) => void })
         )}
       </div>
 
-      <ul className="pkgs__list">
+      <ul className="pkgs__list alist">
         {adding && (
           <PackageRow pkg={null} onSaved={saved} onCancel={() => setAdding(false)} />
         )}

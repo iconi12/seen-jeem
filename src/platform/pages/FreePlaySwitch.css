@@ -2,12 +2,13 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 16px 18px;
-  margin-block-end: 18px;
+  padding: 18px 20px;
   border-radius: var(--r-lg);
-  /* Off = money is being taken: the calm, ordinary state. */
-  border: 1px solid var(--line);
-  background: var(--surface-2);
+  /* Off = money is being taken: the calm, ordinary state. (This read
+     `var(--line)`, a token that does not exist — so the border silently
+     fell back to the text colour.) */
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
 }
 
 /* On = the product is being given away. Amber, because it is a state
@@ -21,10 +22,13 @@
   flex: 1;
   min-width: 0;
 }
+.freeplay .ptoggle {
+  flex: none;
+}
 
 .freeplay__head {
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
 }
 .freeplay.is-on .freeplay__head {

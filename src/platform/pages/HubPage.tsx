@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
+import { Price, SaleTag } from '../components/Price';
 import { Footer, TopBar } from '../components/Shell';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
@@ -82,7 +83,6 @@ export function HubPage() {
 
   const { session } = useAuth();
   const resumable = hasSavedGame();
-  const game = games[0];
 
   // Play now opens the picker rather than one game. Playing requires an
   // account, so an unauthenticated visitor goes to sign up rather than being
@@ -122,7 +122,7 @@ export function HubPage() {
                 <Button
                   variant="ghost"
                   size="lg"
-                  onClick={() => navigate(`${game?.route ?? SEEN_JEEM_ROUTE}/play`)}
+                  onClick={() => navigate(`${SEEN_JEEM_ROUTE}/play`)}
                 >
                   كمّلوا اللعبة السابقة
                 </Button>
@@ -236,8 +236,17 @@ export function HubPage() {
                 <p className="package__games">
                   {ar(p.games)} {p.games === 1 ? 'لعبة' : p.games === 2 ? 'لعبتان' : 'ألعاب'}
                 </p>
+                {/* Tucked under the games line rather than over the price:
+                    it qualifies what this package IS, and sitting on its own
+                    row above a 44px number made it read as a banner across
+                    the card. */}
+                <SaleTag percent={p.salePercent} />
                 <p className="package__price">
-                  {ar(p.price)} <span className="package__currency">{p.currency}</span>
+                  <Price
+                    price={p.price}
+                    basePrice={p.basePrice}
+                    currency={p.currency}
+                  />
                 </p>
                 <ul className="package__perks">
                   {p.perks.map((perk) => (

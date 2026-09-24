@@ -88,8 +88,14 @@ export interface CategoryOption {
   imageUrl?: string | null;
 }
 
-export async function listCategories(): Promise<CategoryOption[]> {
-  const data = await rpc<ListCategoriesRow[]>('list_categories');
+/**
+ * `free` switches the whole picker over to the samples: playability is
+ * measured against them, and a category with no sample is simply not
+ * offered. Asking the paid question here and dealing the free board later
+ * would offer a category the board cannot build.
+ */
+export async function listCategories(free = false): Promise<CategoryOption[]> {
+  const data = await rpc<ListCategoriesRow[]>('list_categories', { p_free: free });
   return data.map((r) => ({
     id: r.id,
     slug: r.slug,
@@ -135,6 +141,10 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
       answer: r.answer_ar,
       imageUrl: r.image_url,
       answerImageUrl: r.answer_image_url,
+      videoUrl: r.video_url,
+      videoPosterUrl: r.video_poster_url,
+      answerVideoUrl: r.answer_video_url,
+      answerVideoPosterUrl: r.answer_video_poster_url,
       used: false,
       awardedTo: null,
       isRepeat: r.is_repeat,
@@ -144,6 +154,8 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
 export interface NewGame {
   gameId: string;
   cells: Cell[];
+  /** Dealt from the samples. The board shows a «نسخة تجريبية» ribbon. */
+  isFree?: boolean;
 }
 
 interface GameEnvelope {
@@ -161,14 +173,16 @@ export async function createGame(
   teamA: string,
   teamB: string,
   settings: Settings,
+  free = false,
 ): Promise<NewGame> {
   const data = await rpc<GameEnvelope>('create_game', {
     p_category_ids: categoryIds,
     p_team_a: teamA,
     p_team_b: teamB,
     p_settings: settings,
+    p_free: free,
   });
-  return { gameId: data.game_id, cells: toCells(data.cells) };
+  return { gameId: data.game_id, cells: toCells(data.cells), isFree: free };
 }
 
 /** Deals a past game's exact board again as a new match. */

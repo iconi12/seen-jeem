@@ -33,6 +33,13 @@ export function BoardPage() {
    * either one pressing lit up both of their phones.
    */
   const [buzzed, setBuzzed] = useState<{ id: string; name: string } | null>(null);
+  // Who rang first, readable the instant a ring arrives. Deciding «first»
+  // inside a setBuzzed updater was unreliable: React may run that updater
+  // later, and the real winner was then told «أحد سبقك».
+  const buzzedRef = useRef(buzzed);
+  useEffect(() => {
+    buzzedRef.current = buzzed;
+  }, [buzzed]);
 
   /**
    * The room's roster, and the reason this screen holds it: it is the only
@@ -189,15 +196,20 @@ export function BoardPage() {
             reply({ kind: 'buzzRejected', id: m.id, reason: 'notYourTeam' });
             return;
           }
-          let first = false;
+          // No open letter, no bell: a press landing just after an award
+          // must not ring over a bare board.
+          if (stateRef.current.phase !== 'open') {
+            reply({ kind: 'buzzRejected', id: m.id, reason: 'taken' });
+            return;
+          }
           // First one in wins. Only the winner is ever shown — a ranked list
           // invites arguing about places that never mattered.
-          setBuzzed((current) => {
-            if (current) return current;
-            first = true;
-            return { id: m.id, name: m.name };
-          });
-          if (!first) reply({ kind: 'buzzRejected', id: m.id, reason: 'taken' });
+          if (buzzedRef.current) {
+            reply({ kind: 'buzzRejected', id: m.id, reason: 'taken' });
+            return;
+          }
+          buzzedRef.current = { id: m.id, name: m.name };
+          setBuzzed(buzzedRef.current);
           return;
         }
         default:

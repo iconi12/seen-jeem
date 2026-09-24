@@ -24,6 +24,8 @@ export interface GameSummary {
 
 interface GameRow {
   id: string;
+  /** Absent until hardening-apply.sql is run; old rows are سين جيم. */
+  game?: string | null;
   created_at: string;
   finished_at: string | null;
   status: 'active' | 'finished' | 'abandoned';
@@ -48,9 +50,7 @@ export async function listGames(limit = 30): Promise<GameSummary[]> {
 
   return (data as GameRow[]).map((r) => ({
     id: r.id,
-    // Only one game exists today; when a second lands, `games` gains a
-    // game_id column and this reads from it instead of being hardcoded.
-    gameSlug: 'seen-jeem',
+    gameSlug: r.game ?? 'seen-jeem',
     createdAt: r.created_at,
     finishedAt: r.finished_at,
     status: r.status,

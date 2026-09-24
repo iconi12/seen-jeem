@@ -16,6 +16,8 @@ interface Row {
   id: string;
   games: number;
   price: string | number;
+  base_price?: string | number | null;
+  sale_percent?: string | number | null;
   currency: string;
   perks: string[] | null;
   badge: string | null;
@@ -35,12 +37,20 @@ export async function listPackages(): Promise<Package[]> {
   // caller's fallback is better than a blank.
   if (rows.length === 0) return [...PACKAGES];
 
-  return rows.map((r) => ({
-    id: r.id,
-    games: r.games,
-    price: Number(r.price),
-    currency: r.currency,
-    perks: r.perks ?? [],
-    ...(r.badge ? { badge: r.badge } : {}),
-  }));
+  return rows.map((r) => {
+    const price = Number(r.price);
+    // Missing rather than zero when the server has not been migrated yet:
+    // a base of 0 would read as «كان ٠» struck through above every card.
+    const base = r.base_price == null ? price : Number(r.base_price);
+    return {
+      id: r.id,
+      games: r.games,
+      price,
+      basePrice: Number.isFinite(base) ? base : price,
+      salePercent: Number(r.sale_percent ?? 0) || 0,
+      currency: r.currency,
+      perks: r.perks ?? [],
+      ...(r.badge ? { badge: r.badge } : {}),
+    };
+  });
 }

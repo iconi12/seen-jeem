@@ -2,85 +2,49 @@
    The packages editor — a form and a live preview, per package.
    ============================================================ */
 
-.pkgs__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
-
-.pkgs__summary {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.8;
-  color: var(--ink-muted);
-  max-width: 620px;
-}
-
-.pkgs__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.pkgs {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+}
+
+/* The two settings above the list. Side by side on a desk, stacked on
+   anything narrower — each needs about half a desk to read in one glance. */
+.pkgs__settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
 }
 
 /* Closed, a package is one line: what it costs. Open, the form sits beside
    the card the customer will see — the preview is the point, because a price
    and its savings line are one statement and seeing them together is what
-   stops them drifting apart. */
-.pkg {
-  padding: 14px 18px;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  background: var(--surface);
-}
-.pkg.is-open {
-  padding: 18px 22px;
-  border-color: var(--btn);
-}
-
-.pkg__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.pkg__head .pbtn {
-  margin-inline-start: auto;
-}
-
+   stops them drifting apart. Row chrome comes from `.alist`. */
 .pkg__title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--ink);
+  min-width: 4.5em;
 }
 
 .pkg__cost {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: var(--brand);
+  white-space: nowrap;
 }
 .pkg__cur {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-muted);
 }
 
-.pkg__chip {
-  padding: 3px 12px;
-  border-radius: var(--r-pill);
-  background: var(--btn-soft);
-  color: var(--btn-soft-ink);
+.pkg__sale {
   font-size: 13px;
-  font-weight: 800;
-}
-.pkg__chip--off {
-  background: var(--warn-soft);
-  color: var(--warn-ink);
+  font-weight: 700;
+  color: var(--ok-ink);
+  white-space: nowrap;
 }
 
 .pkg__body {
@@ -91,13 +55,6 @@
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--brand-tint);
-}
-
-/* A hidden package still has to be legible — it is being edited to come
-   back — so it is marked with a stripe and a word, not dimmed away. */
-.pkg--off {
-  background: var(--surface-alt);
-  border-inline-start: 4px solid var(--warn);
 }
 
 .pkg__form {
@@ -253,6 +210,9 @@
 }
 
 @media (max-width: 1023px) {
+  .pkgs__settings {
+    grid-template-columns: 1fr;
+  }
   .pkg__body {
     grid-template-columns: 1fr;
   }
@@ -262,9 +222,6 @@
 }
 
 @media (max-width: 767px) {
-  .pkg {
-    padding: 13px 14px;
-  }
   .pkg__grid,
   .pkg__perks {
     grid-template-columns: 1fr 1fr;

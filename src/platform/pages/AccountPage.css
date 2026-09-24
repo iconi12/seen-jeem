@@ -243,3 +243,12 @@
     width: 100%;
   }
 }
+
+.gamerow__game {
+  padding: 1px 10px;
+  border-radius: var(--r-pill);
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+  font-size: 12px;
+  font-weight: 800;
+}

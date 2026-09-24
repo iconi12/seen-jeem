@@ -3,60 +3,17 @@
    closed rows, one open at a time.
    ============================================================ */
 
-.gcfgs__note {
-  margin: 0 0 18px;
-  font-size: 15px;
-  line-height: 1.8;
-  color: var(--ink-muted);
-  max-width: 660px;
-}
-
-.gcfgs__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.gcfgs {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-.gcfg {
-  padding: 14px 18px;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  background: var(--surface);
-}
-.gcfg.is-open {
-  padding: 18px 22px;
-  border-color: var(--btn);
-}
-
-/* A hidden game is being edited to come back, so it is marked with a stripe
-   and a word rather than dimmed into illegibility. */
-.gcfg--off {
-  background: var(--surface-alt);
-  border-inline-start: 4px solid var(--warn);
-}
-
-/* A different edge colour from hidden, because they are different states
-   and an admin scanning the list needs to tell them apart at a glance:
-   hidden is gone from the site, قريباً is on the site and shut. */
-.gcfg--soon {
-  border-inline-start: 4px solid var(--btn);
-}
-
-.gcfg__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.gcfg__head .pbtn {
-  margin-inline-start: auto;
-}
+/* Row chrome — and the hidden / قريباً edge stripes, in two different
+   colours because they are two different states — come from `.alist`. */
 
 .gcfg__name {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--ink);
 }
@@ -69,15 +26,6 @@
   font-weight: 700;
   color: var(--ink-faint);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.gcfg__chip {
-  padding: 3px 12px;
-  border-radius: var(--r-pill);
-  background: var(--warn-soft);
-  color: var(--warn-ink);
-  font-size: 13px;
-  font-weight: 800;
 }
 
 .gcfg__body {
@@ -141,9 +89,6 @@
 }
 
 @media (max-width: 767px) {
-  .gcfg {
-    padding: 13px 14px;
-  }
   .gcfg__grid,
   .gcfg__facts {
     grid-template-columns: 1fr;

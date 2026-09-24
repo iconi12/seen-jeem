@@ -60,16 +60,19 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
 
   return (
     <li
-      className={`gcfg${published ? '' : ' gcfg--off'}${soon ? ' gcfg--soon' : ''}${
-        open ? ' is-open' : ''
-      }`}
+      className={`gcfg${published ? '' : ' gcfg--off is-off'}${
+        soon ? ' gcfg--soon is-soon' : ''
+      }${open ? ' is-open' : ''}`}
     >
-      <div className="gcfg__head">
-        <span className="gcfg__name">{name.trim() || '—'}</span>
-        <span className="gcfg__id" dir="ltr">
-          {game.id}
-        </span>
-        {!published && <span className="gcfg__chip">مخفية</span>}
+      <div className="gcfg__head arow">
+        <div className="arow__facts">
+          <span className="gcfg__name">{name.trim() || '—'}</span>
+          <span className="gcfg__id" dir="ltr">
+            {game.id}
+          </span>
+          {!published && <span className="achip achip--warn">مخفية</span>}
+          {published && soon && <span className="achip">قريباً</span>}
+        </div>
         <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
           {open ? 'إغلاق' : 'عدّل'}
         </Button>
@@ -196,12 +199,12 @@ export function GamesConfigPanel({ onNotice }: { onNotice: (msg: string) => void
 
   return (
     <div className="gcfgs">
-      <p className="gcfgs__note">
+      <p className="gcfgs__note abar__text">
         غيّر اسم اللعبة أو وصفها أو أسطر بطاقتها، ورتّبها، أو أخفِها. لا يوجد زر
         «لعبة جديدة»: اللعبة كود — لوحة وقواعد وشاشات — وصفٌّ هنا بلا لعبة خلفه
         معناه بطاقة لا تفتح شيئاً.
       </p>
-      <ul className="gcfgs__list">
+      <ul className="gcfgs__list alist">
         {rows.map((g) => (
           <GameRow
             key={g.id}

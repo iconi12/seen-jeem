@@ -11,6 +11,11 @@ import { listGames, type GameSummary } from '../lib/history';
 import { gamesSummary, type GamesSummary } from '../lib/checkout';
 import './AccountPage.css';
 
+const GAME_AR: Record<string, string> = {
+  'seen-jeem': 'السؤال وجوابه',
+  huroof: 'حروف',
+};
+
 const STATUS_AR: Record<GameSummary['status'], string> = {
   active: 'لم تكتمل',
   finished: 'مكتملة',
@@ -163,21 +168,32 @@ export function AccountPage() {
                           {STATUS_AR[game.status]}
                         </span>
                         <span className="gamerow__date">{formatDate(game.createdAt)}</span>
+                        <span className="gamerow__game">{GAME_AR[game.gameSlug] ?? game.gameSlug}</span>
                       </div>
 
-                      <div className="gamerow__score">
-                        <span className={`gamerow__team${aWon && !draw ? ' is-winner' : ''}`}>
-                          {game.teamAName}
-                        </span>
-                        <span className="gamerow__nums">
-                          {ar(game.teamAScore)}
-                          <span className="gamerow__dash">–</span>
-                          {ar(game.teamBScore)}
-                        </span>
-                        <span className={`gamerow__team${!aWon && !draw ? ' is-winner' : ''}`}>
-                          {game.teamBName}
-                        </span>
-                      </div>
+                      {/* حروف keeps no points — it is won on the board — so
+                          its row names the teams and not a 0–0 draw. */}
+                      {game.gameSlug === 'seen-jeem' ? (
+                        <div className="gamerow__score">
+                          <span className={`gamerow__team${aWon && !draw ? ' is-winner' : ''}`}>
+                            {game.teamAName}
+                          </span>
+                          <span className="gamerow__nums">
+                            {ar(game.teamAScore)}
+                            <span className="gamerow__dash">–</span>
+                            {ar(game.teamBScore)}
+                          </span>
+                          <span className={`gamerow__team${!aWon && !draw ? ' is-winner' : ''}`}>
+                            {game.teamBName}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="gamerow__score">
+                          <span className="gamerow__team">{game.teamAName}</span>
+                          <span className="gamerow__dash">ضد</span>
+                          <span className="gamerow__team">{game.teamBName}</span>
+                        </div>
+                      )}
 
                       <div className="gamerow__cats">
                         {game.categoryNames.map((name) => (

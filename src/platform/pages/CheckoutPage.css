@@ -299,3 +299,13 @@
   line-height: 1.8;
   color: var(--ink-muted);
 }
+
+/* The pre-sale number, beside the one they pay. Muted and smaller so the
+   eye lands on the charge, not on what it used to be. */
+.co__was {
+  color: var(--ink-faint);
+  font-size: 0.85em;
+  font-weight: 600;
+  text-decoration-thickness: 0.08em;
+  margin-inline-end: 0.25em;
+}

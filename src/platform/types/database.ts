@@ -46,6 +46,14 @@ export interface BuildBoardRow {
   image_url: string | null;
   /** Optional https URL shown with the revealed answer. */
   answer_image_url: string | null;
+  /**
+   * سين جيم video questions. Optional everywhere: حروف never sets them, and
+   * a board dealt before the columns existed simply has none.
+   */
+  video_url?: string | null;
+  video_poster_url?: string | null;
+  answer_video_url?: string | null;
+  answer_video_poster_url?: string | null;
   column_index: number;
   row_index: number;
   is_repeat: boolean;

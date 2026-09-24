@@ -19,11 +19,30 @@ const COLUMN_ALIASES = {
   // Optional. A file without these columns imports exactly as before.
   image: ['image', 'image_url', 'صورة', 'صورة_السؤال', 'رابط الصورة'],
   answerImage: ['answer_image', 'answer_image_url', 'صورة_الإجابة', 'صورة الإجابة'],
+  // سين جيم only — حروف has no video. Either a full https URL, or the bare
+  // filename of a clip sitting in the same folder as this spreadsheet.
+  video: ['video', 'video_url', 'مقطع', 'فيديو', 'مقطع_السؤال', 'فيديو السؤال'],
+  answerVideo: [
+    'answer_video',
+    'answer_video_url',
+    'مقطع_الإجابة',
+    'مقطع الإجابة',
+    'فيديو الإجابة',
+  ],
 } as const;
 
 /** https only: the app is served over https, so an http image is blocked
  *  as mixed content and shows nothing at all. Same rule the CHECK uses. */
 const IMAGE_URL = /^https:\/\/\S+$/;
+
+/**
+ * A bare filename, the way it sits next to the spreadsheet: `q-101.mp4`.
+ *
+ * No slashes — a path would mean the author is describing THEIR folder
+ * layout, which says nothing about what the browser can actually read from
+ * a folder picker, and would be a confusing thing to half-support.
+ */
+const VIDEO_FILE = /^[^/\\]+\.(mp4|webm|mov|m4v)$/i;
 
 export interface ParsedQuestion {
   text_ar: string;
@@ -32,6 +51,24 @@ export interface ParsedQuestion {
   /** Omitted rather than null when the file has no picture for the row. */
   image_url?: string;
   answer_image_url?: string;
+  /** Set when the sheet gave a full URL. */
+  video_url?: string;
+  answer_video_url?: string;
+  /**
+   * Never written by the parser — there is no poster column in the sheet.
+   * The upload step fills these in from an image found beside the clip,
+   * and they ride the same row to the server.
+   */
+  video_poster_url?: string;
+  answer_video_poster_url?: string;
+  /**
+   * Set when the sheet gave a FILENAME instead. The admin panel resolves
+   * these against the folder it was handed, uploads them, and replaces them
+   * with the resulting URLs before any of this reaches the server — so the
+   * author never types a URL and never has to upload in a separate step.
+   */
+  video_file?: string;
+  answer_video_file?: string;
 }
 
 export interface CsvIssue {
@@ -46,6 +83,12 @@ export interface ParseResult {
   counts: Record<PointValue, number>;
   /** Complete games this file can serve: a game needs 2 questions per value. */
   games: number;
+  /**
+   * Every clip filename the sheet refers to, deduplicated. The panel needs
+   * this BEFORE anything is uploaded, to tell the author which files it
+   * could not find while the upload can still be fixed.
+   */
+  mediaFiles: string[];
 }
 
 function pick(record: Record<string, string>, aliases: readonly string[]): string {
@@ -81,7 +124,7 @@ export function parseQuestionCsv(input: string): ParseResult {
 
   if (records.length === 0) {
     issues.push({ line: 0, message: 'الملف فارغ أو لا يحتوي على صفوف بعد العناوين.' });
-    return { rows, issues, counts, games: 0 };
+    return { rows, issues, counts, games: 0, mediaFiles: [] };
   }
 
   const missing: string[] = [];
@@ -93,7 +136,7 @@ export function parseQuestionCsv(input: string): ParseResult {
       line: 1,
       message: `أعمدة ناقصة: ${missing.join('، ')}. العناوين المطلوبة: question, answer, points`,
     });
-    return { rows, issues, counts, games: 0 };
+    return { rows, issues, counts, games: 0, mediaFiles: [] };
   }
 
   const seen = new Map<string, number>();
@@ -105,8 +148,12 @@ export function parseQuestionCsv(input: string): ParseResult {
     const rawPoints = pick(record, COLUMN_ALIASES.points);
     const image = pick(record, COLUMN_ALIASES.image);
     const answerImage = pick(record, COLUMN_ALIASES.answerImage);
+    const video = pick(record, COLUMN_ALIASES.video);
+    const answerVideo = pick(record, COLUMN_ALIASES.answerVideo);
 
-    if (!question && !answer && !rawPoints && !image && !answerImage) return; // blank row
+    if (!question && !answer && !rawPoints && !image && !answerImage && !video && !answerVideo) {
+      return; // blank row
+    }
 
     if (!question) {
       issues.push({ line, message: 'السؤال فارغ' });
@@ -152,6 +199,42 @@ export function parseQuestionCsv(input: string): ParseResult {
       }
     }
 
+    // A clip is either a URL already on a host, or a file the author has
+    // beside the spreadsheet. Anything that is neither is a typo worth
+    // naming: silently dropping it would import a video question with no
+    // video and look like the feature failing.
+    const clips: { url?: string; file?: string } = {};
+    const answerClips: { url?: string; file?: string } = {};
+    let clipProblem = false;
+
+    for (const [value, label, into] of [
+      [video, 'مقطع السؤال', clips],
+      [answerVideo, 'مقطع الإجابة', answerClips],
+    ] as const) {
+      if (!value) continue;
+      if (/^https?:\/\//i.test(value)) {
+        if (!IMAGE_URL.test(value)) {
+          issues.push({
+            line,
+            message: `${label}: الرابط يجب أن يبدأ بـ https:// وبدون مسافات`,
+          });
+          clipProblem = true;
+          break;
+        }
+        into.url = value;
+      } else if (VIDEO_FILE.test(value)) {
+        into.file = value;
+      } else {
+        issues.push({
+          line,
+          message: `${label}: لازم يكون رابط https أو اسم ملف مثل q-101.mp4 (ورد «${value}»)`,
+        });
+        clipProblem = true;
+        break;
+      }
+    }
+    if (clipProblem) return;
+
     counts[points as PointValue]++;
     rows.push({
       text_ar: question,
@@ -159,11 +242,23 @@ export function parseQuestionCsv(input: string): ParseResult {
       points: points as PointValue,
       ...(image ? { image_url: image } : {}),
       ...(answerImage ? { answer_image_url: answerImage } : {}),
+      ...(clips.url ? { video_url: clips.url } : {}),
+      ...(clips.file ? { video_file: clips.file } : {}),
+      ...(answerClips.url ? { answer_video_url: answerClips.url } : {}),
+      ...(answerClips.file ? { answer_video_file: answerClips.file } : {}),
     });
   });
 
   // A game takes 2 questions at each value, so the weakest value binds.
   const games = Math.floor(Math.min(counts[100], counts[300], counts[500]) / 2);
 
-  return { rows, issues, counts, games };
+  // Deduplicated: the same clip can legitimately answer two questions, and
+  // uploading it twice would cost twice the storage for one file.
+  const mediaFiles = [
+    ...new Set(
+      rows.flatMap((r) => [r.video_file, r.answer_video_file].filter(Boolean) as string[]),
+    ),
+  ];
+
+  return { rows, issues, counts, games, mediaFiles };
 }

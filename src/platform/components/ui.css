@@ -352,6 +352,14 @@
 .pfooter__spacer {
   flex: 1;
 }
+.pfooter__link {
+  color: inherit;
+  text-decoration: none;
+}
+.pfooter__link:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
 
 @media (max-width: 767px) {
   .ptopbar,

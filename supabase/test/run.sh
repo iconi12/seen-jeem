@@ -55,3 +55,21 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/spend.test.sql"
 
 echo "▸ tests: huroof"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/huroof.test.sql"
+
+echo "▸ tests: samples + free play"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/samples.test.sql"
+
+echo "▸ tests: sale"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/sale.test.sql"
+
+echo "▸ tests: video questions"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/video.test.sql"
+
+echo "▸ tests: coupons on packages"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/coupon_packages.test.sql"
+
+echo "▸ tests: sales report"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/reports.test.sql"
+
+echo "▸ tests: hardening"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/hardening.test.sql"

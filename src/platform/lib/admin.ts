@@ -102,6 +102,12 @@ export interface ImportSummary {
   updated: number;
   unchanged: number;
   errors: ImportOutcome[];
+  /**
+   * How many questions were marked as this category's free sample. Zero
+   * means the category could not spare them — it needs four active
+   * questions at every level — and it will not appear in the free tier.
+   */
+  sampled?: number;
 }
 
 const BATCH = 200;
@@ -118,6 +124,13 @@ export async function importQuestions(
     points: number;
     image_url?: string;
     answer_image_url?: string;
+    // سين جيم video questions. Already resolved to URLs by the upload step
+    // — a filename never reaches here, because the server has no column for
+    // one and no way to find the file.
+    video_url?: string;
+    video_poster_url?: string;
+    answer_video_url?: string;
+    answer_video_poster_url?: string;
   }>,
 ): Promise<ImportSummary> {
   const summary: ImportSummary = { inserted: 0, updated: 0, unchanged: 0, errors: [] };
@@ -132,6 +145,22 @@ export async function importQuestions(
       else if (row.outcome === 'unchanged') summary.unchanged++;
       else summary.errors.push({ ...row, row_index: i + row.row_index });
     }
+  }
+
+  // AFTER the last batch, never inside the importer. A file of 250 questions
+  // arrives as two calls, and a seal that ran per batch would draw the demo
+  // from the first two hundred and then find its own guard satisfied for
+  // every batch after it.
+  //
+  // Sealing is a no-op on a category that already has a sample, so a
+  // re-upload to fix a typo cannot hand players a different demo — which
+  // means a failure here is not worth losing the import over.
+  try {
+    summary.sampled = await rpc<number>('admin_seal_samples', {
+      p_category_id: categoryId,
+    });
+  } catch (err: unknown) {
+    console.warn('admin_seal_samples failed', err);
   }
 
   return summary;
@@ -154,6 +183,8 @@ export interface HuroofImportSummary {
   updated: number;
   unchanged: number;
   errors: HuroofImportOutcome[];
+  /** Sample questions added across every letter this upload touched. */
+  sampled?: number;
 }
 
 export async function importHuroofQuestions(
@@ -185,7 +216,53 @@ export async function importHuroofQuestions(
     }
   }
 
+  // Per letter, and a top-up rather than a seal: حروف rows accumulate over
+  // months, so a letter that could not afford a sample last time may be able
+  // to now. Never re-rolls what is already marked.
+  try {
+    summary.sampled = await rpc<number>('admin_seal_huroof_samples', {});
+  } catch (err: unknown) {
+    console.warn('admin_seal_huroof_samples failed', err);
+  }
+
   return summary;
+}
+
+/* ── Is the free tier actually playable? ─────────────────
+   Without this the demo is a black box: it is thin, and there is no
+   way to tell whether that is five categories short or one letter. */
+
+export interface SampleReadiness {
+  sjReady: number;
+  sjNeeded: number;
+  sjShort: number;
+  hfLetters: number;
+  hfNeeded: number;
+  hfQuestions: number;
+}
+
+export async function sampleReadiness(): Promise<SampleReadiness | null> {
+  const rows = await rpc<
+    | {
+        sj_ready: number;
+        sj_needed: number;
+        sj_short: number;
+        hf_letters: number;
+        hf_needed: number;
+        hf_questions: number;
+      }[]
+    | null
+  >('admin_sample_readiness', {});
+  const r = Array.isArray(rows) ? rows[0] : rows;
+  if (!r) return null;
+  return {
+    sjReady: r.sj_ready,
+    sjNeeded: r.sj_needed,
+    sjShort: r.sj_short,
+    hfLetters: r.hf_letters,
+    hfNeeded: r.hf_needed,
+    hfQuestions: r.hf_questions,
+  };
 }
 
 export interface HuroofLetterRow {
@@ -250,7 +327,10 @@ export function setCategoryImage(categoryId: string, imageUrl: string): Promise<
 export interface AdminPackage {
   id: string;
   games: number;
+  /** The base price, which is what this screen edits. */
   price: number;
+  /** What a customer actually pays once the site-wide sale is applied. */
+  sale_price: number;
   currency: string;
   perks: string[];
   badge: string | null;
@@ -260,13 +340,37 @@ export interface AdminPackage {
   can_delete: boolean;
 }
 
-interface RawPackage extends Omit<AdminPackage, 'price' | 'perks'> {
+interface RawPackage extends Omit<AdminPackage, 'price' | 'sale_price' | 'perks'> {
   price: string | number;
+  sale_price?: string | number | null;
   perks: string[] | null;
 }
 
 function toPackage(r: RawPackage): AdminPackage {
-  return { ...r, price: Number(r.price), perks: r.perks ?? [] };
+  const price = Number(r.price);
+  return {
+    ...r,
+    price,
+    sale_price: r.sale_price == null ? price : Number(r.sale_price),
+    perks: r.perks ?? [],
+  };
+}
+
+/* ── The site-wide sale ──────────────────────────────────
+   One percentage over every package. The DISCOUNT rounds up to the
+   whole riyal — ٣٤ at ٢٠٪ is ٦٫٨ off, charged as ٧ — so the number
+   on the card stays whole and the rounding always favours the
+   customer. Applied server-side in price_basket, so the quote and
+   the charge cannot disagree. */
+
+export function salePercent(): Promise<number> {
+  return rpc<number | null>('sale_percent', {}).then((n) => Number(n ?? 0) || 0);
+}
+
+export function setSalePercent(percent: number): Promise<number> {
+  return rpc<number | null>('admin_set_sale_percent', { p_percent: percent }).then(
+    (n) => Number(n ?? 0) || 0,
+  );
 }
 
 export function listPackages(): Promise<AdminPackage[]> {
@@ -407,12 +511,22 @@ export interface AdminCoupon {
   is_active: boolean;
   /** Paid orders that actually used it — the audit behind the counter. */
   orders_paid: number;
+  /**
+   * Packages this code may discount. EMPTY means every package — which is
+   * what every coupon written before this existed looks like, and what an
+   * unrestricted one looks like now.
+   */
+  package_ids: string[];
 }
 
-interface RawCoupon extends Omit<AdminCoupon, 'value' | 'min_total' | 'orders_paid'> {
+interface RawCoupon
+  extends Omit<AdminCoupon, 'value' | 'min_total' | 'orders_paid' | 'package_ids'> {
   value: string | number;
   min_total: string | number;
   orders_paid: string | number;
+  // Absent on a server that has not been migrated yet — which reads as
+  // "every package", the correct answer for a coupon with no restriction.
+  package_ids?: string[] | null;
 }
 
 export function listCoupons(): Promise<AdminCoupon[]> {
@@ -421,6 +535,7 @@ export function listCoupons(): Promise<AdminCoupon[]> {
       ...c,
       value: Number(c.value),
       min_total: Number(c.min_total),
+      package_ids: c.package_ids ?? [],
       orders_paid: Number(c.orders_paid),
     })),
   );
@@ -436,6 +551,8 @@ export function saveCoupon(input: {
   startsAt: string | null;
   endsAt: string | null;
   isActive: boolean;
+  /** Empty for every package. Sent whole — the server replaces, not merges. */
+  packageIds?: string[];
 }): Promise<{ id: string; code: string }> {
   return rpc('admin_save_coupon', {
     p_id: input.id,
@@ -447,6 +564,7 @@ export function saveCoupon(input: {
     p_starts: input.startsAt,
     p_ends: input.endsAt,
     p_active: input.isActive,
+    p_packages: input.packageIds ?? [],
   });
 }
 
@@ -487,4 +605,114 @@ export function getFreePlay(): Promise<boolean> {
 
 export function setFreePlay(on: boolean): Promise<boolean> {
   return rpc<boolean>('admin_set_free_play', { p_on: on });
+}
+
+/* ── Sales report ────────────────────────────────────────────
+   One calendar month, day 1 to day 1 in Riyadh time. The shape mirrors
+   admin_sales_report() in supabase/migrations/*_sales_report.sql. Money is
+   what was actually paid: pending baskets are reported beside it, never
+   inside it. */
+
+export interface SalesSummary {
+  revenue: number;
+  orders: number;
+  /** Packages sold — a basket of three of one package is three. */
+  units: number;
+  games: number;
+  /** Before any discount: what the same baskets cost at list price. */
+  gross: number;
+  sale_discount: number;
+  coupon_discount: number;
+  avg_order: number;
+  buyers: number;
+  new_buyers: number;
+  free_orders: number;
+  coupon_orders: number;
+  /** Baskets that reached the payment page this month, whatever became of them. */
+  opened: number;
+  opened_paid: number;
+  pending: number;
+  pending_value: number;
+  failed: number;
+}
+
+export interface SalesPackage {
+  package_id: string | null;
+  games: number;
+  badge: string | null;
+  price_now: number | null;
+  published: boolean | null;
+  units: number;
+  orders: number;
+  games_sold: number;
+  /** Before the coupon. */
+  gross: number;
+  /** After the coupon, spread across the order's lines by their share. */
+  revenue: number;
+}
+
+export interface SalesDay {
+  day: string;
+  revenue: number;
+  orders: number;
+  games: number;
+}
+
+export interface SalesCoupon {
+  code: string;
+  uses: number;
+  discount: number;
+  revenue: number;
+}
+
+export interface SalesProvider {
+  provider: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface SalesOrder {
+  id: string;
+  at: string;
+  email: string | null;
+  /** «5 ألعاب × 2 + 1 لعبة» — each package, and how many of it. */
+  items: string | null;
+  games: number;
+  subtotal: number;
+  sale: number;
+  discount: number;
+  total: number;
+  coupon: string | null;
+  provider: string | null;
+  payment_ref: string | null;
+}
+
+export interface SalesReport {
+  /** YYYY-MM-01 */
+  month: string;
+  from: string;
+  to: string;
+  timezone: string;
+  currency: string;
+  /** The month of the first order ever — how far back the picker goes. */
+  first_month: string | null;
+  summary: SalesSummary;
+  previous: {
+    month: string;
+    revenue: number;
+    orders: number;
+    units: number;
+    games: number;
+    buyers: number;
+  };
+  packages: SalesPackage[];
+  daily: SalesDay[];
+  coupons: SalesCoupon[];
+  providers: SalesProvider[];
+  orders: SalesOrder[];
+}
+
+/** `month` is any date in the month, as YYYY-MM-DD. */
+export function salesReport(month: string): Promise<SalesReport> {
+  return rpc<SalesReport>('admin_sales_report', { p_month: month });
 }

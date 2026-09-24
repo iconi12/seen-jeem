@@ -1,0 +1,511 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Button, Stat, StatRow } from '../components';
+import { ErrorState, Spinner } from '../components/Feedback';
+import { ar } from '../lib/arabic';
+import { salesReport, type SalesReport } from '../lib/admin';
+import {
+  MONTHS_AR,
+  PROVIDER_AR,
+  bestSeller,
+  change,
+  monthLabel,
+  monthOf,
+  packageLabel,
+  reportFileName,
+  reportSheets,
+  shiftMonth,
+  share,
+} from '../lib/salesReport';
+import { downloadXlsx } from '../lib/xlsx';
+import './ReportsPanel.css';
+
+/**
+ * التقارير — the money, one calendar month at a time.
+ *
+ * Day 1 to day 1 in Riyadh time, and «دخل» means paid: a basket that
+ * reached the payment page and stopped there is reported beside the money,
+ * never inside it. Every figure on this screen is also in the Excel file,
+ * which is the one to hand to an accountant.
+ */
+
+const MONEY = new Intl.NumberFormat('ar-SA-u-nu-arab', { maximumFractionDigits: 2 });
+const money = (n: number) => MONEY.format(n);
+
+/** A headline amount: the figure large, the currency small beside it. */
+function Amount({ n, cur }: { n: number; cur: string }) {
+  return (
+    <>
+      {money(n)} <span className="rep__cur">{cur}</span>
+    </>
+  );
+}
+const pct = (x: number) => `${ar(Math.round(x * 100))}٪`;
+
+function ChangeLine({
+  now,
+  before,
+  prevName,
+}: {
+  now: number;
+  before: number;
+  prevName: string;
+}) {
+  const c = change(now, before);
+  if (c === null) {
+    return <span className="rep__chg">{now > 0 ? `${prevName} ما كان فيه شي` : '—'}</span>;
+  }
+  const up = c > 0;
+  const same = Math.round(c * 100) === 0;
+  return (
+    <span className={`rep__chg${same ? '' : up ? ' is-up' : ' is-down'}`}>
+      {same ? 'نفس' : up ? '▲' : '▼'} {same ? prevName : `${pct(Math.abs(c))} عن ${prevName}`}
+    </span>
+  );
+}
+
+/** Revenue per day — one series, so no legend; the title names it. */
+function DailyChart({ report }: { report: SalesReport }) {
+  const max = Math.max(0, ...report.daily.map((d) => d.revenue));
+  const days = report.daily.length;
+  const monthName = MONTHS_AR[Number(report.month.slice(5, 7)) - 1] ?? '';
+  // Labels on a few days only: thirty numbers under thirty bars is noise.
+  const labelled = new Set([1, 5, 10, 15, 20, 25, days]);
+
+  return (
+    <figure className="rep__chart" aria-label="الدخل لكل يوم">
+      <div className="rep__plot">
+        <span className="rep__max" aria-hidden="true">
+          {max > 0 ? `${money(max)} ${report.currency}` : ''}
+        </span>
+        <div className="rep__bars">
+          {report.daily.map((d) => {
+            const day = Number(d.day.slice(8, 10));
+            const h = max > 0 ? (d.revenue / max) * 100 : 0;
+            const tip =
+              `${ar(day)} ${monthName}: ` +
+              (d.orders === 0
+                ? 'ما فيه مبيعات'
+                : `${money(d.revenue)} ${report.currency}، ${ar(d.orders)} ${
+                    d.orders === 1 ? 'طلب' : 'طلبات'
+                  }`);
+            return (
+              <div
+                key={d.day}
+                className={`rep__col${d.orders === 0 ? ' is-zero' : ''}`}
+                tabIndex={0}
+                aria-label={tip}
+                data-tip={tip}
+              >
+                <span className="rep__stick" style={{ blockSize: `${h}%` }} />
+                <span className="rep__day" aria-hidden="true">
+                  {labelled.has(day) ? ar(day) : ''}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+export function ReportsPanel() {
+  const current = monthOf();
+  const [month, setMonth] = useState(current);
+  const [report, setReport] = useState<SalesReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [allOrders, setAllOrders] = useState(false);
+
+  const load = useCallback(async (m: string) => {
+    setLoading(true);
+    setError('');
+    try {
+      setReport(await salesReport(m));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ما قدرنا نحمّل التقرير.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setAllOrders(false);
+    void load(month);
+  }, [month, load]);
+
+  const best = useMemo(() => (report ? bestSeller(report) : null), [report]);
+
+  if (error && !report) return <ErrorState message={error} onRetry={() => void load(month)} />;
+  if (!report) return <Spinner label="جارٍ تحميل التقرير…" />;
+
+  const s = report.summary;
+  const prevName = MONTHS_AR[Number(report.previous.month.slice(5, 7)) - 1] ?? '';
+  const cur = report.currency;
+  const canBack = !report.first_month || month > report.first_month;
+  const canForward = month < current;
+  // Newest first either way.
+  const shown = allOrders ? [...report.orders].reverse() : report.orders.slice(-10).reverse();
+
+  return (
+    <div className={`rep${loading ? ' is-loading' : ''}`}>
+      {/* ── The month, and the file ── */}
+      <div className="rep__bar">
+        <div className="rep__nav" role="group" aria-label="اختيار الشهر">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!canBack || loading}
+            onClick={() => setMonth(shiftMonth(month, -1))}
+          >
+            → السابق
+          </Button>
+          <h3 className="rep__month" aria-live="polite">
+            {monthLabel(month)}
+          </h3>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!canForward || loading}
+            onClick={() => setMonth(shiftMonth(month, 1))}
+          >
+            التالي ←
+          </Button>
+          {month !== current && (
+            <button
+              type="button"
+              className="rep__link rep__today"
+              onClick={() => setMonth(current)}
+            >
+              هذا الشهر
+            </button>
+          )}
+        </div>
+        <Button
+          size="sm"
+          disabled={loading}
+          onClick={() => downloadXlsx(reportFileName(report.month), reportSheets(report))}
+        >
+          حمّل Excel
+        </Button>
+      </div>
+
+      <p className="rep__period">
+        من ١ {monthLabel(month)} إلى ١ {monthLabel(shiftMonth(month, 1))}، بتوقيت الرياض. الدخل هو
+        المدفوع فعلاً — السلال اللي ما انْدفعت محسوبة تحت لحالها.
+      </p>
+
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* ── The headline numbers ── */}
+      <StatRow>
+        <Stat
+          label="الدخل"
+          value={<Amount n={s.revenue} cur={cur} />}
+          hint={<ChangeLine now={s.revenue} before={report.previous.revenue} prevName={prevName} />}
+        />
+        <Stat
+          label="الطلبات المدفوعة"
+          value={ar(s.orders)}
+          hint={<ChangeLine now={s.orders} before={report.previous.orders} prevName={prevName} />}
+        />
+        <Stat
+          label="الباقات المباعة"
+          value={ar(s.units)}
+          hint={<ChangeLine now={s.units} before={report.previous.units} prevName={prevName} />}
+        />
+        <Stat
+          label="الألعاب المباعة"
+          value={ar(s.games)}
+          hint={<ChangeLine now={s.games} before={report.previous.games} prevName={prevName} />}
+        />
+        <Stat label="متوسط الطلب" value={<Amount n={s.avg_order} cur={cur} />} />
+        <Stat
+          label="المشترون"
+          value={ar(s.buyers)}
+          hint={s.new_buyers > 0 ? `منهم ${ar(s.new_buyers)} أول مرة` : undefined}
+        />
+      </StatRow>
+
+      {s.orders === 0 && (
+        <p className="rep__empty">ما فيه مبيعات مدفوعة في {monthLabel(month)}.</p>
+      )}
+
+      {s.orders > 0 && (
+        <>
+          {/* ── Best seller + the chart ── */}
+          <div className="rep__row">
+            {best && (
+              <section className="rep__card rep__best" aria-labelledby="rep-best">
+                <h4 className="rep__h" id="rep-best">
+                  الأكثر مبيعاً
+                </h4>
+                <p className="rep__bestname">{packageLabel(best)}</p>
+                <p className="rep__bestline">
+                  انباع منها {ar(best.units)} {best.units === 1 ? 'باقة' : 'باقات'}
+                </p>
+                <p className="rep__bestline">
+                  ودخلها {money(best.revenue)} {cur}
+                </p>
+                <p className="rep__bestline rep__faint">
+                  {pct(share(best.revenue, s.revenue))} من دخل الشهر
+                </p>
+              </section>
+            )}
+
+            <section className="rep__card rep__daily" aria-labelledby="rep-daily">
+              <h4 className="rep__h" id="rep-daily">
+                الدخل لكل يوم
+              </h4>
+              <DailyChart report={report} />
+            </section>
+          </div>
+
+          {/* ── Where the money came from ── */}
+          <div className="rep__row rep__row--even">
+            <section className="rep__card" aria-labelledby="rep-money">
+              <h4 className="rep__h" id="rep-money">
+                من السعر للدخل
+              </h4>
+              <dl className="rep__dl">
+                <div>
+                  <dt>قبل أي خصم</dt>
+                  <dd>
+                    {money(s.gross)} {cur}
+                  </dd>
+                </div>
+                <div>
+                  <dt>خصم العروض</dt>
+                  <dd className={s.sale_discount > 0 ? 'is-minus' : ''}>
+                    {s.sale_discount > 0 ? '− ' : ''}
+                    {money(s.sale_discount)} {cur}
+                  </dd>
+                </div>
+                <div>
+                  <dt>خصم الأكواد</dt>
+                  <dd className={s.coupon_discount > 0 ? 'is-minus' : ''}>
+                    {s.coupon_discount > 0 ? '− ' : ''}
+                    {money(s.coupon_discount)} {cur}
+                  </dd>
+                </div>
+                <div className="rep__total">
+                  <dt>الدخل</dt>
+                  <dd>
+                    {money(s.revenue)} {cur}
+                  </dd>
+                </div>
+              </dl>
+              {s.free_orders > 0 && (
+                <p className="rep__note">
+                  منها {ar(s.free_orders)} {s.free_orders === 1 ? 'طلب' : 'طلبات'} مجانية
+                  بالكامل بكود ١٠٠٪.
+                </p>
+              )}
+            </section>
+
+            <section className="rep__card" aria-labelledby="rep-baskets">
+              <h4 className="rep__h" id="rep-baskets">
+                السلال هذا الشهر
+              </h4>
+              <dl className="rep__dl">
+                <div>
+                  <dt>وصلت لصفحة الدفع</dt>
+                  <dd>{ar(s.opened)}</dd>
+                </div>
+                <div>
+                  <dt>انْدفعت</dt>
+                  <dd>
+                    {ar(s.opened_paid)}
+                    {s.opened > 0 && (
+                      <span className="rep__faint"> ({pct(s.opened_paid / s.opened)})</span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>ما انْدفعت بعد</dt>
+                  <dd>
+                    {ar(s.pending)}
+                    {s.pending > 0 && (
+                      <span className="rep__faint">
+                        {' '}
+                        بقيمة {money(s.pending_value)} {cur}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>فشلت أو انلغت</dt>
+                  <dd>{ar(s.failed)}</dd>
+                </div>
+              </dl>
+              {report.providers.length > 0 && (
+                <p className="rep__note">
+                  {report.providers
+                    .map(
+                      (p) =>
+                        `${PROVIDER_AR[p.provider] ?? p.provider}: ${ar(p.orders)} ${
+                          p.orders === 1 ? 'طلب' : 'طلبات'
+                        }`,
+                    )
+                    .join('، ')}
+                </p>
+              )}
+            </section>
+          </div>
+
+          {/* ── Per package ── */}
+          <section aria-labelledby="rep-pkgs">
+            <h4 className="rep__h rep__h--out" id="rep-pkgs">
+              الباقات
+            </h4>
+            <div className="rep__tablewrap">
+              <table className="rep__table">
+                <thead>
+                  <tr>
+                    <th scope="col">الباقة</th>
+                    <th scope="col">المبيع</th>
+                    <th scope="col">الطلبات</th>
+                    <th scope="col">الألعاب</th>
+                    <th scope="col">الدخل</th>
+                    <th scope="col">من الدخل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.packages.map((p) => {
+                    const top = Math.max(...report.packages.map((x) => x.units));
+                    return (
+                      <tr key={`${p.package_id}-${p.games}`}>
+                        <th scope="row">
+                          {packageLabel(p)}
+                          {p.published === false && <span className="rep__off">مخفية</span>}
+                        </th>
+                        <td>
+                          <div className="rep__meter">
+                            <span className="rep__num">{ar(p.units)}</span>
+                            <span className="rep__track" aria-hidden="true">
+                              <span
+                                className="rep__fill"
+                                style={{ inlineSize: `${top > 0 ? (p.units / top) * 100 : 0}%` }}
+                              />
+                            </span>
+                          </div>
+                        </td>
+                        <td className="rep__num">{ar(p.orders)}</td>
+                        <td className="rep__num">{ar(p.games_sold)}</td>
+                        <td className="rep__num">
+                          {money(p.revenue)} {cur}
+                        </td>
+                        <td className="rep__num">{pct(share(p.revenue, s.revenue))}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="rep__note">
+              الدخل بعد خصم الكوبون. الكوبون ينحسب على الطلب كامل، فينوزّع على باقاته بنسبة
+              سعر كل وحدة.
+            </p>
+          </section>
+
+          {/* ── Coupons ── */}
+          {report.coupons.length > 0 && (
+            <section aria-labelledby="rep-cpn">
+              <h4 className="rep__h rep__h--out" id="rep-cpn">
+                الأكواد
+              </h4>
+              <div className="rep__tablewrap">
+                <table className="rep__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">الكود</th>
+                      <th scope="col">الاستخدام</th>
+                      <th scope="col">الخصم</th>
+                      <th scope="col">الدخل منها</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.coupons.map((c) => (
+                      <tr key={c.code}>
+                        <th scope="row" dir="ltr" className="rep__code">
+                          {c.code}
+                        </th>
+                        <td className="rep__num">{ar(c.uses)}</td>
+                        <td className="rep__num">
+                          {money(c.discount)} {cur}
+                        </td>
+                        <td className="rep__num">
+                          {money(c.revenue)} {cur}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* ── The orders themselves ── */}
+          <section aria-labelledby="rep-orders">
+            <div className="rep__hbar">
+              <h4 className="rep__h rep__h--out" id="rep-orders">
+                {allOrders ? 'كل الطلبات المدفوعة' : 'آخر الطلبات المدفوعة'}
+              </h4>
+              {report.orders.length > 10 && (
+                <button
+                  type="button"
+                  className="rep__link"
+                  onClick={() => setAllOrders(!allOrders)}
+                >
+                  {allOrders ? 'اعرض آخر ١٠ بس' : `اعرض الكل (${ar(report.orders.length)})`}
+                </button>
+              )}
+            </div>
+            <div className="rep__tablewrap">
+              <table className="rep__table">
+                <thead>
+                  <tr>
+                    <th scope="col">التاريخ</th>
+                    <th scope="col">العميل</th>
+                    <th scope="col">الألعاب</th>
+                    <th scope="col">المدفوع</th>
+                    <th scope="col">الكود</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((o) => (
+                    <tr key={o.id}>
+                      <td className="rep__num rep__when">
+                        {new Date(o.at).toLocaleString('ar-SA-u-ca-gregory-nu-arab', {
+                          timeZone: 'Asia/Riyadh',
+                          day: 'numeric',
+                          month: 'short',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                      <td dir="ltr" className="rep__email">
+                        {o.email ?? '—'}
+                      </td>
+                      <td className="rep__num">{ar(o.games)}</td>
+                      <td className="rep__num">
+                        {money(o.total)} {cur}
+                      </td>
+                      <td dir="ltr" className="rep__code">
+                        {o.coupon ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

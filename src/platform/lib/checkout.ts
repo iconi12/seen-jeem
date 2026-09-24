@@ -24,14 +24,24 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 export interface QuoteLine {
   package_id: string;
   games: number;
+  /** After the sale — this is what the customer is charged per unit. */
   unit_price: number | string;
+  /** Before it. Equal to unit_price when no sale is running. */
+  base_unit_price?: number | string;
   quantity: number;
   line_total: number | string;
 }
 
 export interface Quote {
   lines: QuoteLine[];
+  /** After the sale, before the coupon. */
   subtotal: number;
+  /** Before either. */
+  base_subtotal: number;
+  /** What the sale took off the whole basket. */
+  sale_total: number;
+  sale_percent: number;
+  /** What the COUPON took off, on top of the sale. */
   discount: number;
   total: number;
   games: number;
@@ -41,8 +51,15 @@ export interface Quote {
   coupon_error: string | null;
 }
 
-interface RawQuote extends Omit<Quote, 'subtotal' | 'discount' | 'total'> {
+interface RawQuote
+  extends Omit<
+    Quote,
+    'subtotal' | 'base_subtotal' | 'sale_total' | 'sale_percent' | 'discount' | 'total'
+  > {
   subtotal: string | number;
+  base_subtotal?: string | number | null;
+  sale_total?: string | number | null;
+  sale_percent?: string | number | null;
   discount: string | number;
   total: string | number;
 }
@@ -53,9 +70,15 @@ export async function quote(lines: CartLine[], coupon?: string): Promise<Quote> 
     p_items: lines.map((l) => ({ package_id: l.packageId, quantity: l.quantity })),
     p_coupon: coupon?.trim() || null,
   });
+  const subtotal = Number(raw.subtotal);
   return {
     ...raw,
-    subtotal: Number(raw.subtotal),
+    subtotal,
+    // Absent rather than zero on an un-migrated server: a base of 0 would
+    // render as «كان ٠» above the total.
+    base_subtotal: raw.base_subtotal == null ? subtotal : Number(raw.base_subtotal),
+    sale_total: Number(raw.sale_total ?? 0) || 0,
+    sale_percent: Number(raw.sale_percent ?? 0) || 0,
     discount: Number(raw.discount),
     total: Number(raw.total),
   };
@@ -118,6 +141,10 @@ export const COUPON_ERRORS_AR: Record<string, string> = {
   coupon_expired: 'الكود منتهي.',
   coupon_used_up: 'الكود خلص عدد استخداماته.',
   coupon_min_total: 'الكود يحتاج مشتريات أكثر.',
+  // Named rather than folded into «ما ينفع»: the customer can act on this
+  // one — the code is fine, it just does not cover what is in the basket.
+  coupon_not_for_these_packages: 'الكود ما ينطبق على الباقات اللي في سلتك.',
+  nothing_to_pay: 'ما قدرنا نكمّل الطلب — المبلغ صفر بدون كود. تواصل معنا.',
   basket_empty: 'السلة فاضية.',
   package_unavailable: 'وحدة من الباقات ما عادت متاحة — احذفها وجرّب.',
   not_authenticated: 'سجّل دخولك أول.',

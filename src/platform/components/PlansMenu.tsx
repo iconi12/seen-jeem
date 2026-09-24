@@ -4,6 +4,7 @@ import { ar } from '../lib/arabic';
 import { PACKAGES, type Package } from '../brand';
 import { listPackages } from '../lib/packages';
 import { useCart } from '../cart/CartContext';
+import { Price } from './Price';
 import './PlansMenu.css';
 
 /**
@@ -101,7 +102,11 @@ export function PlansMenu() {
                     </span>
                     {p.badge && <span className="plans__badge">{p.badge}</span>}
                     <span className="plans__price">
-                      {ar(p.price)} <span className="plans__cur">{p.currency}</span>
+                      <Price
+                        price={p.price}
+                        basePrice={p.basePrice}
+                        currency={p.currency}
+                      />
                     </span>
                   </button>
                 </li>

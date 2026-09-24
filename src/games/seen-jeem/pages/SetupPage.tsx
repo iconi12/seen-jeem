@@ -74,6 +74,17 @@ export function SetupPage() {
   }, [load]);
 
   const selected = state.selectedCategoryIds;
+
+  // A choice remembered from last time can name a category that has since
+  // been hidden or run short. It used to sit in the rail as an empty slot
+  // with no ✕, count toward the six, and make «ابدأ» fail on the server.
+  useEffect(() => {
+    if (!categories) return;
+    const playable = new Set(categories.filter((c) => c.isPlayable).map((c) => c.id));
+    const kept = selected.filter((id) => playable.has(id));
+    if (kept.length !== selected.length) dispatch({ type: 'setCategories', ids: kept });
+  }, [categories, selected, dispatch]);
+
   const atLimit = selected.length >= CATEGORIES_PER_GAME;
   const ready = selected.length === CATEGORIES_PER_GAME;
 

@@ -1,0 +1,119 @@
+/* The sale, above the prices it changes. */
+
+.sale {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+}
+
+.sale__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-block-end: 6px;
+}
+
+.sale__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.sale__live {
+  padding: 0.15em 0.6em;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sale__note {
+  margin: 0 0 12px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.sale__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* The input is a narrow number, not a full-width text box — two digits. */
+.sale__field {
+  inline-size: 7.5rem;
+}
+
+/* What each package becomes — small tiles, several to a row, so eleven
+   packages are three short lines rather than a column longer than the
+   list it previews. */
+.sale__preview {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 6px;
+}
+
+.sale__preview li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--brand-border);
+}
+
+.sale__hidden {
+  opacity: 0.55;
+}
+
+.sale__games {
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sale__nums {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+/* Not struck through at all. At this size any line — line-through or
+   drawn — lands on the dot of the Arabic zero and turns «١٠» into «+-».
+   The arrow already says "was → now"; the old number only has to be
+   quieter than the new one. */
+.sale__was {
+  color: var(--ink-faint);
+}
+
+.sale__nums strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ok-ink);
+}
+
+.sale__off {
+  color: var(--ok-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sale__off--none {
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+

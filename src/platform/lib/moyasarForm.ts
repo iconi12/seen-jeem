@@ -1,4 +1,10 @@
 import { MOYASAR_PUBLISHABLE_KEY } from './moyasar';
+import {
+  availableMethods,
+  SAMSUNG_PAY_ENVIRONMENT,
+  SAMSUNG_PAY_SERVICE_ID,
+  type Method,
+} from './wallets';
 
 /**
  * Moyasar's payment form, mounted on our own page.
@@ -24,6 +30,22 @@ import { MOYASAR_PUBLISHABLE_KEY } from './moyasar';
  *
  * 3-D Secure still leaves the site: the customer's bank hosts that step
  * and nobody can embed it. They return to `callback_url` afterwards.
+ *
+ * ── The wallets ──
+ *
+ * Apple Pay and Samsung Pay are offered only where they can actually be
+ * used — see wallets.ts. Both settle through the same Moyasar payment as a
+ * card does, which is the reason they are worth having at all: the amount
+ * check on the way back, the webhook, the order row and every test around
+ * them are untouched. A wallet changes how the customer proves they will
+ * pay; it changes nothing about what they are charged or what they get.
+ *
+ * Neither works without setup OUTSIDE this code:
+ *   • Apple Pay needs the domain verified with Apple through the Moyasar
+ *     dashboard. Until then the sheet opens and merchant validation fails.
+ *   • Samsung Pay needs a service id from Samsung, read from
+ *     VITE_SAMSUNG_PAY_SERVICE_ID. Without one the button is not offered
+ *     at all, rather than offered and broken.
  */
 
 const VERSION = '1.14.0';
@@ -80,6 +102,9 @@ export function loadMoyasar(): Promise<MoyasarGlobal> {
   return loading;
 }
 
+/** The merchant name on the wallet sheet — what the customer reads there. */
+const WALLET_LABEL = 'فطنة';
+
 export interface FormOptions {
   /** Selector of the element the form is drawn into. */
   selector: string;
@@ -89,11 +114,18 @@ export interface FormOptions {
   /** Where Moyasar returns the customer. Must be an absolute URL. */
   callbackUrl: string;
   orderId: string;
+  /**
+   * Overridable so a test can ask for a method this machine cannot use.
+   * Left out, the device decides.
+   */
+  methods?: Method[];
 }
 
 export function mountMoyasarForm(o: FormOptions): Promise<void> {
+  const methods = o.methods ?? availableMethods();
+
   return loadMoyasar().then((Moyasar) => {
-    Moyasar.init({
+    const config: Record<string, unknown> = {
       element: o.selector,
       amount: o.amountHalalas,
       // The ISO code, never the «ر.س» display label the database stores —
@@ -102,10 +134,42 @@ export function mountMoyasarForm(o: FormOptions): Promise<void> {
       description: o.description,
       publishable_api_key: MOYASAR_PUBLISHABLE_KEY,
       callback_url: o.callbackUrl,
-      methods: ['creditcard'],
+      methods,
+      // mada first: it is the card most people in the market actually
+      // hold, and the wallets tokenise it too.
+      supported_networks: ['mada', 'visa', 'mastercard'],
       // How the order is found again on the way back, by both the return
       // screen and the webhook.
       metadata: { order_id: o.orderId },
-    });
+    };
+
+    // Configured only when offered. A stray apple_pay block on an Android
+    // phone is harmless today and is the kind of thing that starts drawing
+    // a button after a library update.
+    if (methods.includes('applepay')) {
+      config.apple_pay = {
+        country: 'SA',
+        label: WALLET_LABEL,
+        // Moyasar's own endpoint. Apple requires merchant validation to
+        // come from a server that holds the merchant certificate, which is
+        // precisely what we do not want to be running.
+        validate_merchant_url: 'https://api.moyasar.com/v1/applepay/initiate',
+      };
+    }
+
+    if (methods.includes('samsungpay')) {
+      config.samsung_pay = {
+        service_id: SAMSUNG_PAY_SERVICE_ID,
+        // Unique per order, and the SAME id the metadata carries — so a
+        // payment queried at Samsung's end lands on the same order row the
+        // webhook settles.
+        order_number: o.orderId,
+        label: WALLET_LABEL,
+        country: 'SA',
+        environment: SAMSUNG_PAY_ENVIRONMENT,
+      };
+    }
+
+    Moyasar.init(config);
   });
 }

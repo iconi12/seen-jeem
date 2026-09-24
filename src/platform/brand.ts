@@ -41,7 +41,16 @@ export const BRAND_BLURB =
 export interface Package {
   id: string;
   games: number;
+  /** What they pay — the sale is already taken off. */
   price: number;
+  /**
+   * What it was before the sale. Equal to `price` when no sale is running,
+   * so the strike-through test is `basePrice > price` and never a flag that
+   * can disagree with the numbers beside it.
+   */
+  basePrice?: number;
+  /** 0-100. Shown on the card as «خصم ٢٠٪». */
+  salePercent?: number;
   currency: string;
   badge?: string;
   perks: string[];

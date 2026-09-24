@@ -48,8 +48,12 @@ export function Footer() {
         {BRAND_NAME} — {ar(new Date().getFullYear())}
       </span>
       <span className="pfooter__spacer" />
-      <span>الشروط</span>
-      <span>الخصوصية</span>
+      <Link className="pfooter__link" to="/terms">
+        الشروط
+      </Link>
+      <Link className="pfooter__link" to="/privacy">
+        الخصوصية
+      </Link>
     </footer>
   );
 }

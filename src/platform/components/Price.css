@@ -1,0 +1,84 @@
+/* One price, with its "was" beside it.
+   Logical properties throughout: in RTL the struck-through number sits to
+   the RIGHT of the one they pay, which is the reading order — what it was,
+   then what it is. */
+
+.price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.price__was {
+  color: var(--ink-faint);
+  font-size: 0.55em;
+  font-weight: 600;
+  opacity: 0.85;
+  /* NOT text-decoration: line-through.
+     The Arabic-Indic zero ٠ is a small dot sitting near the middle of the
+     digit, which is exactly where a strikethrough runs. «١٠» came out as
+     «—|» and «١٠٠» as «—|——»: the zeros were swallowed whole and the price
+     the customer is supposed to compare against was unreadable. It is the
+     same hazard copy.test.ts already guards — that glyph is a dot, and
+     anything drawn through the middle of a line of Arabic numerals eats
+     it.
+     So the line is drawn by hand, low enough to clear the dot and still
+     cross the standing strokes of ١ ٢ ٣ ٤ ٥, which is what makes it read
+     as struck through. */
+  position: relative;
+  text-decoration: none;
+  /* inline-block, not inline: an absolutely positioned child of an INLINE
+     box has no reliable box to measure against, and the line came out back
+     over the middle of the digits — the very thing this avoids. Baseline
+     alignment with the big number is unchanged, that being inline-block's
+     default. */
+  display: inline-block;
+}
+
+.price__was::after {
+  content: '';
+  position: absolute;
+  inset-inline: -0.08em;
+  /* 40%, tuned against the rendered glyphs rather than guessed.
+     The ٠ dot sits roughly between half and two-thirds of the box, so the
+     line goes ABOVE it: high enough to clear the dot, low enough to cross
+     the standing strokes of ١ ٢ ٣ ٤ ٥ and read as struck through rather
+     than as an overline. At 28% it floats above the digits; at 46% it
+     starts to touch the dot again. */
+  top: 40%;
+  height: 0.08em;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+.price__now {
+  /* Inherits the size of whatever price element wraps it, so the landing
+     card and the plans menu keep their own scales. */
+  font: inherit;
+}
+
+.price--sale .price__now {
+  color: var(--ok-ink);
+}
+
+.price__cur {
+  font-size: 0.5em;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+/* «خصم ٢٠٪» */
+.saletag {
+  display: inline-block;
+  padding: 0.18em 0.6em;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}

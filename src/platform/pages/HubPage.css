@@ -713,3 +713,16 @@
   letter-spacing: 0.5px;
   white-space: nowrap;
 }
+
+/* The sale tag, on a pricing card.
+   `.package` is a flex COLUMN, so a bare span stretches the full width and
+   reads as a banner across the card rather than as a note about the price.
+   align-self is what makes it hug its own text; the negative margin pulls
+   it up against the games line it belongs to, through the column's 12px
+   gap. */
+.package .saletag {
+  align-self: flex-start;
+  margin-block-start: -8px;
+  font-size: 0.7rem;
+  padding: 0.12em 0.5em;
+}

@@ -7,29 +7,30 @@
 
 .admin__main {
   flex: 1;
-  width: min(1060px, 100%);
+  width: min(1120px, 100%);
   margin: 0 auto;
-  padding: 40px 20px 56px;
+  padding: 32px 24px 56px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .admin__head {
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 .admin__title {
-  font-size: 36px;
+  font-size: 30px;
   font-weight: 800;
+  line-height: 1.3;
   color: var(--brand);
   margin: 0;
 }
 
 .admin__sub {
-  font-size: 17px;
+  font-size: 15px;
   color: var(--ink-muted);
-  margin: 6px 0 0;
+  margin: 4px 0 0;
 }
 
 .admin__actions {
@@ -39,29 +40,50 @@
 }
 
 /* ── Tabs ────────────────────────────────── */
+/* Sticky: the dashboard and the category list run several screens long,
+   and scrolling back up to change tab was the most repeated motion on the
+   page. The strip is opaque, so what passes under it does not show. */
+.admin__tabbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  /* Full width and the page's own colour, so rows scrolling up pass
+     UNDER a clean strip rather than peeking out beside the tabs. */
+  margin-inline: -24px;
+  padding: 8px 24px;
+  background: var(--surface-alt);
+}
+
 .admin__tabs {
   display: flex;
-  gap: 6px;
-  padding: 6px;
+  inline-size: fit-content;
+  gap: 4px;
+  padding: 5px;
   border-radius: var(--r-lg);
   background: var(--brand-tint);
-  align-self: flex-start;
+  border: 1px solid var(--brand-border);
+  box-shadow: var(--shadow-card);
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+.admin__tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .admin__tab {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 9px;
   flex: none;
-  padding: 11px 20px;
+  padding: 9px 18px;
   border: none;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--ink-muted);
   font-family: inherit;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -71,23 +93,32 @@
 }
 .admin__tab:hover {
   color: var(--brand);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
 }
 .admin__tab.is-on {
-  background: var(--surface);
-  color: var(--brand);
+  background: var(--btn);
+  color: var(--on-accent);
   box-shadow: var(--shadow-card);
+}
+.admin__tab:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
 
 /* A rule, not a gap, between the games and the platform-wide tabs: it says
    "these are a different kind of thing" without spending a second row. */
 .admin__tab--first-extra {
-  margin-inline-start: 10px;
-  border-inline-start: 1px solid var(--brand-border);
-  padding-inline-start: 22px;
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
+  position: relative;
+  margin-inline-start: 11px;
 }
-
+.admin__tab--first-extra::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -8px;
+  inset-block: 8px;
+  width: 1px;
+  background: var(--brand-border);
+}
 
 .admin__panelwrap {
   display: flex;
@@ -135,10 +166,10 @@
 
 /* ── Panels ──────────────────────────────── */
 .admin__paneltitle {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 800;
   color: var(--brand);
-  margin: 0 0 20px;
+  margin: 0 0 16px;
 }
 
 .admin__form {
@@ -156,6 +187,9 @@
   grid-template-columns: 2fr 1fr 2fr;
   gap: 14px;
   align-items: end;
+}
+.admin__cell {
+  min-width: 0;
 }
 
 .admin__row {
@@ -302,24 +336,49 @@ select.pfield {
 }
 
 /* ── Content listing ─────────────────────── */
+/* One class, one card. Tighter than the default card padding: these are
+   listings to scan, not forms to fill. */
+.admin__section {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .admin__sectionhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
-  padding-bottom: 14px;
-  margin-bottom: 6px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--brand-tint);
+}
+.admin__sectionhead .ptoggle,
+.admin__sectionhead > :last-child {
+  flex: none;
+}
+
+/* A class with nothing in it is one line, not a card-sized hole with a
+   sentence floating in the middle of it. */
+.admin__section.is-empty .admin__sectionhead {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.admin__section.is-empty .admin__empty {
+  text-align: start;
+  padding: 0;
+  margin-top: -6px;
+  font-size: 14px;
 }
 .admin__sectionid {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .admin__sectiontitle {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   color: var(--brand);
   margin: 0;
@@ -339,21 +398,25 @@ select.pfield {
   width: 100%;
   min-width: 460px;
   border-collapse: collapse;
+  /* Fixed, so every section's table puts its columns in the same place and
+     the numbers line up down the page rather than table by table. */
+  table-layout: fixed;
   /* Columns of numbers, so tabular figures — the opposite choice from the
      big standalone values in the KPI row above. */
   font-variant-numeric: tabular-nums;
 }
 .admin__table th {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--ink-muted);
+  color: var(--ink-faint);
   text-align: center;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--brand-border);
 }
 .admin__table th:first-child,
 .admin__table td:first-child {
   text-align: start;
+  width: 34%;
 }
 .admin__table tbody tr {
   transition: background var(--t-fast);
@@ -362,7 +425,7 @@ select.pfield {
   background: var(--brand-tint);
 }
 .admin__table td {
-  padding: 12px;
+  padding: 10px 12px;
   text-align: center;
   border-bottom: 1px solid var(--brand-tint);
   font-size: 16px;
@@ -387,8 +450,8 @@ select.pfield {
 }
 
 .admin__empty {
-  font-size: 16px;
-  color: var(--ink-muted);
+  font-size: 15px;
+  color: var(--ink-faint);
   margin: 0;
   text-align: center;
   padding: 12px 0;
@@ -403,29 +466,94 @@ select.pfield {
 
 @media (max-width: 767px) {
   .admin__main {
-    padding: 24px 16px 40px;
+    padding: 20px 16px 40px;
+    gap: 14px;
   }
   .admin__title {
-    font-size: 28px;
+    font-size: 26px;
+  }
+  .admin__sub {
+    font-size: 14px;
+  }
+  /* Six tabs do not fit a phone in one row, and a strip that scrolls hides
+     half of them behind the edge with nothing saying they are there. Two
+     rows of three show every one. */
+  .admin__tabbar {
+    position: static;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
   }
   .admin__tabs {
-    align-self: stretch;
+    inline-size: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: visible;
   }
   .admin__tab {
-    flex: 1;
-    justify-content: center;
-    padding: 10px 12px;
-    font-size: 16px;
+    padding: 9px 6px;
+    font-size: 14px;
+  }
+  .admin__tab--first-extra {
+    margin-inline-start: 0;
+  }
+  .admin__tab--first-extra::before {
+    content: none;
+  }
+  /* Seven tabs in rows of three leave one alone on the last row; it takes
+     the whole row rather than sitting in a corner. */
+  .admin__tab:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
   }
   .admin__grid {
     grid-template-columns: 1fr;
   }
   .admin__table {
-    font-size: 14px;
+    min-width: 0;
   }
   .admin__table th,
   .admin__table td {
-    padding: 8px 6px;
+    padding: 9px 4px;
+    font-size: 14px;
+  }
+  .admin__table th:first-child,
+  .admin__table td:first-child {
+    width: 38%;
+  }
+  .admin__table th {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* On a phone a long name wraps to a second line rather than being cut
+     to «جغرا…», which is two categories as easily as one. */
+  .admin__catlabel {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .admin__wide {
+    display: none;
+  }
+  .admin__narrow {
+    display: inline;
+  }
+  /* The picture count is the one column a phone can lose: it is repeated
+     in the category's own editor, and the column it would push off-screen
+     is «ألعاب» — the number that says whether the category works at all. */
+  .admin__col--pics {
+    display: none;
+  }
+  .admin__catbtn {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .admin__cattile {
+    inline-size: 24px;
+    block-size: 24px;
+    font-size: 13px;
+  }
+  .admin__section {
+    padding: 16px 14px;
   }
 }
 
@@ -449,19 +577,29 @@ select.pfield {
 
 /* The category's cover, small but real. A 28px square is enough to tell
    "the right picture" from "a picture", which a URL never is. */
-.admin__catpic {
+.admin__catpic,
+.admin__cattile {
   flex: none;
   inline-size: 28px;
   block-size: 28px;
   border-radius: 7px;
+}
+.admin__catpic {
   object-fit: cover;
   border: 1px solid var(--brand-border);
   background: var(--surface-alt);
 }
-.admin__catpic--none {
-  display: block;
-  border-style: dashed;
-  background: transparent;
+/* No cover yet: the category's letter on a tile. It used to be an empty
+   dashed square, which read as an unticked checkbox beside every name. */
+.admin__cattile {
+  display: inline-grid;
+  place-items: center;
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* Pictured out of total. "done" is a state, and it ships with the numbers
@@ -480,15 +618,50 @@ select.pfield {
   color: var(--ink-faint);
 }
 
+/* A chevron that turns, drawn rather than typed: «▸» points the wrong way
+   in a right-to-left row and is too small to hit. Closed it points along
+   the reading direction (left), open it points down. */
 .admin__caret {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--ink-faint);
+  transform: rotate(90deg);
+  transition: transform var(--t-fast), color var(--t-fast);
+}
+.admin__catbtn[aria-expanded='true'] .admin__caret {
+  transform: none;
   color: var(--brand);
-  font-size: 13px;
+}
+.admin__catbtn:hover .admin__caret {
+  color: var(--brand);
+}
+.admin__catbtn {
+  max-width: 100%;
+  text-align: start;
+}
+.admin__catlabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin__narrow {
+  display: none;
+}
+.admin__table tbody tr.is-open {
+  background: var(--brand-tint);
 }
 
 .admin__editor {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--brand-tint);
+  scroll-margin-top: 80px;
+  margin-top: 4px;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--surface-alt);
+  border: 1px solid var(--brand-border);
 }
 
 .admin__editortitle {
@@ -514,4 +687,148 @@ select.pfield {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.7;
+}
+
+/* ── The clips report, between the pickers and the press ──── */
+.admin__media {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.admin__mediahead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.admin__media .admin__issues {
+  margin-top: 0;
+}
+
+/* ── Row lists: packages, coupons, games ─────────────────
+   One card holding thin rows, rather than a card per row. Fourteen codes
+   used to be fourteen floating boxes with a button each and ~70px of
+   chrome around a single line of text; as rows in one list they are a
+   table you can scan. */
+.alist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.alist > li {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 18px;
+  transition: background var(--t-fast);
+}
+.alist > li + li {
+  border-top: 1px solid var(--brand-tint);
+}
+.alist > li:hover {
+  background: color-mix(in srgb, var(--brand-tint) 55%, transparent);
+}
+.alist > li.is-open {
+  background: var(--surface-2);
+  padding: 14px 18px 18px;
+}
+/* Hidden / stopped: a stripe on the reading edge and the word in a chip —
+   never a dimmed row, since it is usually open because it is coming back. */
+.alist > li.is-soon {
+  box-shadow: inset -3px 0 0 var(--btn);
+}
+.alist > li.is-off {
+  box-shadow: inset -3px 0 0 var(--warn);
+}
+
+/* The one-line summary: facts on the start side, the button pinned to the
+   end. The facts wrap among themselves; the button never drops under them. */
+.arow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+}
+.arow__facts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+/* Smaller than a form's button: it sits on every row, and at full size it
+   set the height of the whole list. */
+.arow > .pbtn {
+  flex: none;
+  min-height: 34px;
+  height: 34px;
+  padding-block: 0;
+  padding-inline: 16px;
+  font-size: 14px;
+}
+.arow__meta {
+  font-size: 13px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.achip {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: var(--btn-soft);
+  color: var(--btn-soft-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.achip--warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.achip--ok {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+/* The summary line above a list: what it holds, and the one button that
+   adds to it. */
+.abar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+.abar__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+  max-width: 640px;
+}
+.abar__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+@media (max-width: 767px) {
+  .alist > li,
+  .alist > li.is-open {
+    padding-inline: 14px;
+  }
+  .arow {
+    gap: 10px;
+  }
 }

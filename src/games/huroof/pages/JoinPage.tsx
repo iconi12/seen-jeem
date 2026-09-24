@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Button, TextField } from '@platform/components';
 import { useRoomGuest } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
+import { resolveTransport } from '../room/transport';
 import type { RoomMessage } from '../room/channel';
 import { getPlayerId, isUsableName } from '../lib/players';
 import { useBell, useBellOn } from '../lib/useBell';
@@ -33,6 +34,64 @@ const JOIN_TIMEOUT_MS = 5000;
 const NAME_KEY = 'sj:huroof:playerName';
 const TEAM_KEY = 'sj:huroof:playerTeam';
 
+/**
+ * The seat this phone took in a room: its id, name and side.
+ *
+ * Kept in localStorage per room code, so a reload — or the phone dropping
+ * the tab while someone checks WhatsApp — puts the player straight back in
+ * the same seat. The side is LOCKED by this: before, a reload showed the
+ * form again and a player could quietly swap teams mid-game. A new room
+ * code is a new game and starts from an empty form.
+ */
+interface Seat {
+  id: string;
+  name: string;
+  team: Team;
+}
+
+const seatKey = (code: string) => `sj:huroof:seat:${code.toUpperCase()}`;
+
+/**
+ * Where the seat lives. On a real room (Supabase) it is localStorage, so it
+ * outlives the tab. On the LOCAL transport — one browser, every player a
+ * tab, which is how the room is tested — it is sessionStorage, or every tab
+ * would sit down in the first tab's seat.
+ */
+function seatStore(): Storage {
+  return resolveTransport() === 'local' ? sessionStorage : localStorage;
+}
+
+function readSeat(code: string): Seat | null {
+  if (!code) return null;
+  try {
+    const raw = seatStore().getItem(seatKey(code));
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Partial<Seat>;
+    if (typeof s.id === 'string' && typeof s.name === 'string' && (s.team === 'A' || s.team === 'B')) {
+      return { id: s.id, name: s.name, team: s.team };
+    }
+  } catch {
+    /* private mode, or a mangled value — start fresh */
+  }
+  return null;
+}
+
+function writeSeat(code: string, seat: Seat) {
+  try {
+    seatStore().setItem(seatKey(code), JSON.stringify(seat));
+  } catch {
+    /* private mode; the seat just will not survive a reload */
+  }
+}
+
+function clearSeat(code: string) {
+  try {
+    seatStore().removeItem(seatKey(code));
+  } catch {
+    /* nothing to clear */
+  }
+}
+
 function rememberedTeam(): Team {
   try {
     const v = sessionStorage.getItem(TEAM_KEY);
@@ -46,19 +105,26 @@ function rememberedTeam(): Team {
 export function JoinPage() {
   const { code = '' } = useParams();
 
+  // A seat already taken in THIS room wins over everything: same id, same
+  // name, same side.
+  const seat = useMemo(() => readSeat(code), [code]);
+
   // Minted once and kept for the tab, so a reload rejoins as the SAME player
   // rather than being told its own name is taken.
-  const id = useMemo(() => getPlayerId(), []);
+  const id = useMemo(() => seat?.id ?? getPlayerId(), [seat]);
 
   const [name, setName] = useState(() => {
+    if (seat) return seat.name;
     try {
       return sessionStorage.getItem(NAME_KEY) ?? '';
     } catch {
       return '';
     }
   });
-  const [team, setTeam] = useState<Team>(rememberedTeam);
+  const [team, setTeam] = useState<Team>(() => seat?.team ?? rememberedTeam());
   const [joined, setJoined] = useState(false);
+  /** True once this phone holds a seat: no form, no team switching. */
+  const [locked, setLocked] = useState(seat !== null);
   /**
    * What this phone is asking to be, once جاهز has been pressed.
    *
@@ -68,7 +134,12 @@ export function JoinPage() {
    * after people have scanned. Holding it means pressing جاهز once is
    * enough however early you scanned.
    */
-  const [wanted, setWanted] = useState<{ name: string; team: Team } | null>(null);
+  // A returning player asks straight away, without pressing anything.
+  const [wanted, setWanted] = useState<{ name: string; team: Team } | null>(() =>
+    seat ? { name: seat.name, team: seat.team } : null,
+  );
+  const wantedRef = useRef(wanted);
+  wantedRef.current = wanted;
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const timer = useRef(0);
@@ -93,18 +164,26 @@ export function JoinPage() {
       if (m.ok) {
         setJoined(true);
         setError(null);
+        const w = wantedRef.current;
+        if (w) {
+          writeSeat(code, { id, name: w.name, team: w.team });
+          setLocked(true);
+        }
         return;
       }
       // A refusal is final — stop asking, or the retry below would hammer
-      // the room with a name it has already said no to.
+      // the room with a name it has already said no to. The seat goes too:
+      // the room no longer recognises it, so the form comes back.
       setWanted(null);
+      clearSeat(code);
+      setLocked(false);
       setError(
         m.reason === 'taken'
           ? 'الاسم هذا مأخوذ في الجلسة. اختر غيره.'
           : 'ما قدرنا ندخلك. جرّب مرة ثانية.',
       );
     },
-    [id],
+    [id, code],
   );
 
   const { snapshot, send, status: roomStatus } = useRoomGuest(code || null, onMessage);
@@ -153,14 +232,18 @@ export function JoinPage() {
     // Only now does a silence mean something went wrong: there IS a screen
     // listening and it is not answering.
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setError('الشاشة ما ردّت. جرّبوا مرة ثانية.');
-      setWanted(null);
-    }, JOIN_TIMEOUT_MS);
+    // A seated player never gives up and never sees the form again — the
+    // retry above keeps knocking until the screen answers.
+    if (!locked) {
+      timer.current = window.setTimeout(() => {
+        setError('الشاشة ما ردّت. جرّبوا مرة ثانية.');
+        setWanted(null);
+      }, JOIN_TIMEOUT_MS);
+    }
 
     const again = window.setInterval(ask, 2000);
     return () => window.clearInterval(again);
-  }, [wanted, joined, inRoster, roomIsUp, id, send]);
+  }, [wanted, joined, inRoster, roomIsUp, id, send, locked]);
 
   const winner = snapshot?.buzzedName ?? null;
   // By id, not by name: on names, everybody sharing a name shared the win.
@@ -204,6 +287,23 @@ export function JoinPage() {
       {body}
     </>
   );
+
+  // Back in a seat this phone already holds: say who and which side, and
+  // let the retry bring it in. Nothing here to change.
+  if (!joined && locked) {
+    return wrap(
+      <div className="hf-player">
+        <h1 className="hf-setup__title">حروف</h1>
+        <p className="hf-player__waiting">
+          {roomIsUp ? 'جاري الرجوع للعبة…' : 'بانتظار الشاشة الرئيسية…'}
+          <br />
+          <span className="hf-player__waitsub">
+            باسم «{name.trim()}» في {teamName(team)}
+          </span>
+        </p>
+      </div>,
+    );
+  }
 
   if (!joined) {
     return wrap(

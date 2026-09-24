@@ -6,9 +6,11 @@ import {
   deleteCoupon,
   listCoupons,
   listOrders,
+  listPackages,
   saveCoupon,
   type AdminCoupon,
   type AdminOrder,
+  type AdminPackage,
 } from '../lib/admin';
 import './CouponsPanel.css';
 
@@ -55,6 +57,13 @@ function toLocalInput(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** «١٢ أكتوبر» — enough to scan a list by; the form holds the exact time. */
+function shortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab', { day: 'numeric', month: 'long' });
+}
+
 function fromLocalInput(v: string): string | null {
   if (!v.trim()) return null;
   const d = new Date(v);
@@ -63,11 +72,13 @@ function fromLocalInput(v: string): string | null {
 
 function CouponRow({
   coupon,
+  packages,
   onSaved,
   onCancel,
 }: {
   /** null is a coupon being created. */
   coupon: AdminCoupon | null;
+  packages: readonly AdminPackage[];
   onSaved: (msg: string) => void;
   onCancel?: () => void;
 }) {
@@ -79,10 +90,19 @@ function CouponRow({
   const [starts, setStarts] = useState(toLocalInput(coupon?.starts_at ?? null));
   const [ends, setEnds] = useState(toLocalInput(coupon?.ends_at ?? null));
   const [active, setActive] = useState(coupon?.is_active ?? true);
+  // Empty is «every package», which is what an unrestricted code is and
+  // what every code written before this feature existed still is.
+  const [packageIds, setPackageIds] = useState<string[]>(coupon?.package_ids ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(coupon === null);
+
+  function togglePackage(id: string) {
+    setPackageIds((cur) =>
+      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
+    );
+  }
 
   const num = Number(value);
   const badCode = code.trim().length < 3 || !/^[A-Za-z0-9_-]+$/.test(code.trim());
@@ -104,6 +124,7 @@ function CouponRow({
         startsAt: fromLocalInput(starts),
         endsAt: fromLocalInput(ends),
         isActive: active,
+        packageIds,
       });
       onSaved(`حُفظ الكود ${code.trim().toUpperCase()}.`);
     } catch (e) {
@@ -129,21 +150,46 @@ function CouponRow({
   const used = (coupon?.orders_paid ?? 0) > 0;
 
   return (
-    <li className={`cpn${active ? '' : ' cpn--off'}${open ? ' is-open' : ''}`}>
-      <div className="cpn__head">
-        <span className="cpn__code" dir="ltr">
-          {code.trim().toUpperCase() || '—'}
-        </span>
-        <span className="cpn__value">
-          {kind === 'percent' ? `${ar(value || '—')}٪` : `${ar(value || '—')} ر.س`}
-        </span>
-        {coupon && (
-          <span className="cpn__used">
-            استُخدم {ar(coupon.orders_paid)}{' '}
-            {coupon.max_redemptions ? `من ${ar(coupon.max_redemptions)}` : ''}
+    <li className={`cpn${active ? '' : ' cpn--off is-off'}${open ? ' is-open' : ''}`}>
+      <div className="cpn__head arow">
+        <div className="arow__facts">
+          <span className="cpn__code" dir="ltr">
+            {code.trim().toUpperCase() || '—'}
           </span>
-        )}
-        {!active && <span className="cpn__chip">موقوف</span>}
+          <span className="cpn__value">
+            {kind === 'percent' ? `${ar(value || '—')}٪` : `${ar(value || '—')} ر.س`}
+          </span>
+          {/* The conditions that decide whether a code a customer typed will
+              work — the questions a support message actually asks — on the
+              line, so answering one does not mean opening every code. */}
+          {coupon && coupon.package_ids.length > 0 && (
+            <span className="achip">
+              {coupon.package_ids.length === 1
+                ? 'على باقة وحدة'
+                : coupon.package_ids.length === 2
+                  ? 'على باقتين'
+                  : `على ${ar(coupon.package_ids.length)} باقات`}
+            </span>
+          )}
+          {coupon && coupon.min_total > 0 && (
+            <span className="arow__meta">السلة من {ar(coupon.min_total)} ر.س</span>
+          )}
+          {coupon?.ends_at && (
+            <span className="arow__meta">
+              {new Date(coupon.ends_at).getTime() < Date.now() ? 'انتهى ' : 'ينتهي '}
+              {shortDate(coupon.ends_at)}
+            </span>
+          )}
+          {coupon && (
+            <span className="cpn__used arow__meta">
+              {coupon.orders_paid === 0
+                ? 'ما استُخدم'
+                : `استُخدم ${ar(coupon.orders_paid)}`}
+              {coupon.max_redemptions ? ` من ${ar(coupon.max_redemptions)}` : ''}
+            </span>
+          )}
+          {!active && <span className="achip achip--warn">موقوف</span>}
+        </div>
         {coupon && (
           <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
             {open ? 'إغلاق' : 'عدّل'}
@@ -194,7 +240,7 @@ function CouponRow({
             </p>
           )}
 
-          <div className="cpn__grid">
+          <div className="cpn__grid cpn__grid--2">
             <div className="cpn__field">
               <TextField
                 label="أقل مبلغ للسلة"
@@ -215,7 +261,7 @@ function CouponRow({
             </div>
           </div>
 
-          <div className="cpn__grid">
+          <div className="cpn__grid cpn__grid--2">
             <div className="cpn__field">
               <TextField
                 label="يبدأ (اختياري)"
@@ -234,6 +280,51 @@ function CouponRow({
                 onChange={(e) => setEnds(e.target.value)}
               />
             </div>
+          </div>
+
+          {/* Which packages the code may touch.
+              Nothing ticked is «every package» — stated in words, because
+              an empty list on screen reads as «none» and is the opposite
+              of what it means. */}
+          <div className="cpn__packages">
+            <span className="plabel">الباقات اللي ينطبق عليها</span>
+            <p className="cpn__hint">
+              {packageIds.length === 0
+                ? 'ما فيه تحديد — الكود يشتغل على كل الباقات.'
+                : `محدّد على ${ar(packageIds.length)} من ${ar(packages.length)} باقة. الباقي ما ينخصم.`}
+            </p>
+            {packages.length === 0 ? (
+              <p className="cpn__hint">ما فيه باقات بعد.</p>
+            ) : (
+              <div className="cpn__pkgs">
+                {packages.map((p) => {
+                  const on = packageIds.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`cpn__pkg${on ? ' is-on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => togglePackage(p.id)}
+                    >
+                      {ar(p.games)}{' '}
+                      {p.games === 1 ? 'لعبة' : p.games === 2 ? 'لعبتان' : 'ألعاب'} —{' '}
+                      {ar(p.price)} {p.currency}
+                      {!p.is_published && <span className="cpn__pkgoff">مخفية</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {packageIds.length > 0 && (
+              <button
+                type="button"
+                className="cpn__clear"
+                onClick={() => setPackageIds([])}
+              >
+                خلّه على كل الباقات
+              </button>
+            )}
           </div>
 
           <div className="cpn__row">
@@ -299,15 +390,19 @@ const STATUS_AR: Record<string, string> = {
 export function CouponsPanel({ onNotice }: { onNotice: (msg: string) => void }) {
   const [rows, setRows] = useState<AdminCoupon[] | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  // Loaded once for the whole panel: every coupon form offers the same
+  // list, and fetching it per row would be a request per code on screen.
+  const [packages, setPackages] = useState<AdminPackage[]>([]);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const [c, o] = await Promise.all([listCoupons(), listOrders()]);
+      const [c, o, p] = await Promise.all([listCoupons(), listOrders(), listPackages()]);
       setRows(c);
       setOrders(o);
+      setPackages(p);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ما قدرنا نحمّل الأكواد.');
     }
@@ -330,8 +425,8 @@ export function CouponsPanel({ onNotice }: { onNotice: (msg: string) => void }) 
 
   return (
     <div className="cpns">
-      <div className="cpns__bar">
-        <p className="cpns__summary">
+      <div className="cpns__bar abar">
+        <p className="cpns__summary abar__text">
           {ar(rows.length)} كود، منها {ar(live)} شغّال. الكود يُحسب مستخدَماً وقت
           ما يُدفع الطلب، مو وقت ما ينحط في السلة.
         </p>
@@ -342,16 +437,21 @@ export function CouponsPanel({ onNotice }: { onNotice: (msg: string) => void }) 
         )}
       </div>
 
-      <ul className="cpns__list">
+      <ul className="cpns__list alist">
         {adding && (
-          <CouponRow coupon={null} onSaved={saved} onCancel={() => setAdding(false)} />
+          <CouponRow
+            coupon={null}
+            packages={packages}
+            onSaved={saved}
+            onCancel={() => setAdding(false)}
+          />
         )}
         {rows.map((c) => (
-          <CouponRow key={c.id} coupon={c} onSaved={saved} />
+          <CouponRow key={c.id} coupon={c} packages={packages} onSaved={saved} />
         ))}
       </ul>
 
-      <h3 className="cpns__h">آخر الطلبات</h3>
+      <h3 className="cpns__h abar__title">آخر الطلبات</h3>
       {orders.length === 0 ? (
         <p className="admin__empty">ما فيه طلبات بعد.</p>
       ) : (

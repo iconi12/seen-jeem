@@ -71,31 +71,37 @@
 }
 
 /* ── The list ────────────────────────────── */
+/* One list with rows, the same shape as the packages and coupons lists —
+   a category holds dozens of questions, and a box around each one spent
+   more of the screen on borders than on questions. */
 .sjq__list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .sjq__row {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
+  padding: 9px 14px;
+}
+.sjq__row + .sjq__row {
+  border-top: 1px solid var(--brand-tint);
 }
 .sjq__row > .pbtn {
   align-self: flex-start;
 }
 
 .sjq__row.is-open {
-  padding: 16px 18px;
-  border-color: var(--btn);
+  padding: 14px 16px 16px;
+  background: var(--surface-2);
 }
 
 .sjq__head {
@@ -107,6 +113,9 @@
 .sjq__head .pbtn {
   margin-inline-start: auto;
   flex: none;
+  height: 34px;
+  padding-inline: 14px;
+  font-size: 14px;
 }
 
 .sjq__points {
@@ -139,8 +148,8 @@
    lose its column. */
 .sjq__thumb--none {
   display: block;
-  border-style: dashed;
-  background: transparent;
+  border-color: transparent;
+  background: var(--brand-tint);
 }
 
 /* A dead link earns MORE attention here than a working one, so unlike the
@@ -165,7 +174,7 @@
 
 .sjq__text {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.6;
   color: var(--ink);

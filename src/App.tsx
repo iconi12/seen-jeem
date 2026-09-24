@@ -8,6 +8,7 @@ import { AccountPage } from '@platform/pages/AccountPage';
 import { AdminPage } from '@platform/pages/AdminPage';
 import { CheckoutPage } from '@platform/pages/CheckoutPage';
 import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
+import { LegalPage } from '@platform/pages/LegalPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
@@ -40,6 +41,9 @@ export function App() {
             </RequireAuth>
           }
         />
+        {/* Public: the terms have to be readable before an account exists. */}
+        <Route path="/terms" element={<LegalPage kind="terms" />} />
+        <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route

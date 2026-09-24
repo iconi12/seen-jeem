@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
@@ -82,6 +83,11 @@ export function QuestionPage() {
           <div className="sj-question__body">
             <h1 className="sj-question__text">{cell.text}</h1>
             <QuestionImage src={cell.imageUrl} kind="question" />
+            <QuestionVideo
+              src={cell.videoUrl}
+              poster={cell.videoPosterUrl}
+              kind="question"
+            />
           </div>
         </div>
 

@@ -1,0 +1,136 @@
+/* الشروط والخصوصية — long text, set for reading. */
+
+.legal {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+}
+
+.legal__main {
+  flex: 1;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 36px 24px 64px;
+}
+
+.legal__head {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.legal__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.legal__updated {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
+.legal__switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+}
+.legal__switch a {
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.legal__switch a[aria-current='page'] {
+  background: var(--btn);
+  color: var(--on-accent);
+}
+
+.legal__toc {
+  margin: 24px 0 8px;
+  padding: 16px 20px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+}
+.legal__toc ol {
+  margin: 0;
+  padding-inline-start: 22px;
+  columns: 2;
+  column-gap: 32px;
+  font-size: 15px;
+  line-height: 2;
+}
+.legal__toc a {
+  color: var(--brand);
+  text-decoration: none;
+}
+.legal__toc a:hover {
+  text-decoration: underline;
+}
+
+.legal__section {
+  padding-top: 28px;
+  scroll-margin-top: 16px;
+}
+.legal__section h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.legal__num {
+  color: var(--brand);
+}
+.legal__section p,
+.legal__section li {
+  font-size: 16px;
+  line-height: 1.95;
+  color: var(--ink-muted);
+}
+.legal__section p {
+  margin: 0 0 10px;
+}
+.legal__section ul {
+  margin: 0 0 10px;
+  padding-inline-start: 22px;
+}
+.legal__section li {
+  margin-bottom: 4px;
+}
+.legal__section b {
+  color: var(--ink);
+}
+.legal__section a {
+  color: var(--brand);
+}
+
+/* A blank the owner still has to fill — impossible to miss on purpose. */
+.legal__blank {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  border: 1px dashed var(--warn);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .legal__main {
+    padding: 24px 16px 48px;
+  }
+  .legal__title {
+    font-size: 26px;
+  }
+  .legal__toc ol {
+    columns: 1;
+  }
+}

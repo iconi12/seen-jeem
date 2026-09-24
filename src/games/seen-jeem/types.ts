@@ -79,6 +79,12 @@ export interface Cell {
   imageUrl?: string | null;
   /** Optional picture shown with the revealed answer. */
   answerImageUrl?: string | null;
+  /** Optional clip shown with the question, and its still frame. */
+  videoUrl?: string | null;
+  videoPosterUrl?: string | null;
+  /** Optional clip shown with the revealed answer. */
+  answerVideoUrl?: string | null;
+  answerVideoPosterUrl?: string | null;
   used: boolean;
   awardedTo: TeamIndex | null;
   /** True when the player has seen this question before (bank ran dry). */
