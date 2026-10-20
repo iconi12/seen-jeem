@@ -14,19 +14,20 @@ export type PointValue = (typeof POINT_VALUES)[number];
 /** Accepted spellings for each column, so a sheet needn't match exactly. */
 const COLUMN_ALIASES = {
   question: ['question', 'السؤال', 'سؤال', 'text', 'text_ar'],
-  answer: ['answer', 'الإجابة', 'الاجابة', 'إجابة', 'answer_ar'],
+  answer: ['answer', 'الإجابة', 'الاجابة', 'إجابة', 'الجواب', 'جواب', 'answer_ar'],
   points: ['points', 'النقاط', 'نقاط', 'point', 'score'],
   // Optional. A file without these columns imports exactly as before.
-  image: ['image', 'image_url', 'صورة', 'صورة_السؤال', 'رابط الصورة'],
-  answerImage: ['answer_image', 'answer_image_url', 'صورة_الإجابة', 'صورة الإجابة'],
+  image: ['image', 'image_url', 'question_image', 'صورة', 'صورة_السؤال', 'صورة السؤال', 'رابط الصورة'],
+  answerImage: ['answer_image', 'answer_image_url', 'صورة_الإجابة', 'صورة الإجابة', 'صورة الجواب'],
   // سين جيم only — حروف has no video. Either a full https URL, or the bare
   // filename of a clip sitting in the same folder as this spreadsheet.
-  video: ['video', 'video_url', 'مقطع', 'فيديو', 'مقطع_السؤال', 'فيديو السؤال'],
+  video: ['video', 'video_url', 'question_video', 'مقطع', 'فيديو', 'مقطع_السؤال', 'مقطع السؤال', 'فيديو السؤال'],
   answerVideo: [
     'answer_video',
     'answer_video_url',
     'مقطع_الإجابة',
     'مقطع الإجابة',
+    'مقطع الجواب',
     'فيديو الإجابة',
   ],
 } as const;
