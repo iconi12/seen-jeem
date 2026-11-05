@@ -42,7 +42,7 @@ import {
 import { GamesConfigPanel } from './GamesConfigPanel';
 import { CouponsPanel } from './CouponsPanel';
 import { CategoryQuestions } from '@games/seen-jeem/components/CategoryQuestions';
-import { DeleteConfirm, UpdateQuestionsPanel } from './ContentActions';
+import { DeleteConfirm, MoveCategoryDialog, UpdateQuestionsPanel } from './ContentActions';
 import './AdminPage.css';
 
 type Panel = 'none' | 'class' | 'category';
@@ -178,7 +178,8 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   // Remounts the question editor after an update, so it lists the new rows.
   const [editorKey, setEditorKey] = useState(0);
   const [deletingSection, setDeletingSection] = useState<string | null>(null);
-  const [moveError, setMoveError] = useState('');
+  // The «انقل لقسم آخر» popup for the open category.
+  const [moving, setMoving] = useState(false);
 
   // The editor renders below the whole section table, so on a section with
   // several categories the panel you just opened can land off-screen and
@@ -186,7 +187,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setCatAction('none');
-    setMoveError('');
+    setMoving(false);
     if (!openCategory) return;
     editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [openCategory]);
@@ -230,22 +231,19 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
     await load();
   }
 
+  // Errors are left to the popup, which stays open to show them.
   async function move(cat: AdminCategory, sectionId: string | null) {
-    setMoveError('');
-    try {
-      await moveCategory(cat.id, sectionId);
-      const to = sections?.find((s) => s.id === sectionId);
-      onNotice(
-        to
-          ? `انتقلت الفئة «${cat.name_ar}» إلى قسم «${to.title_ar}».`
-          : `صارت الفئة «${cat.name_ar}» بدون قسم.`,
-      );
-      await load();
-      // The editor now sits under a different section card.
-      setTimeout(() => editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
-    } catch (e) {
-      setMoveError(e instanceof Error ? e.message : 'تعذّر نقل الفئة.');
-    }
+    await moveCategory(cat.id, sectionId);
+    const to = sections?.find((s) => s.id === sectionId);
+    setMoving(false);
+    onNotice(
+      to
+        ? `انتقلت الفئة «${cat.name_ar}» إلى قسم «${to.title_ar}».`
+        : `صارت الفئة «${cat.name_ar}» بدون قسم.`,
+    );
+    await load();
+    // The editor now sits under a different section card.
+    setTimeout(() => editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
   }
 
   // The real sections, then the categories with no section as a group of
@@ -271,7 +269,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
     [groups, openCategory],
   );
   const openCatSection =
-    (sections ?? []).find((s) => openCat && s.categories.includes(openCat))?.id ?? '';
+    (sections ?? []).find((s) => openCat && s.categories.includes(openCat))?.id ?? null;
 
   // The binding number is the weakest category, not the total: a game needs
   // six categories that can each fill all three levels, so one thin category
@@ -398,7 +396,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
           {section.loose && (
             <p className="admin__hint admin__loosehint">
               فئات انضافت بدون قسم. اللاعبين يشوفونها تحت «أخرى». افتح أي فئة
-              واختر لها قسم من قائمة «القسم».
+              واضغط «انقل لقسم آخر».
             </p>
           )}
 
@@ -542,22 +540,9 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                   فئة «{openCat.name_ar}»
                 </h4>
                 <div className="admin__actions">
-                  <label className="admin__move">
-                    <span>القسم</span>
-                    <select
-                      className="pfield"
-                      value={openCatSection}
-                      onChange={(e) => void move(openCat, e.target.value || null)}
-                    >
-                      <option value="">بدون قسم</option>
-                      {(sections ?? []).map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.title_ar}
-                          {s.is_published ? '' : ' (غير منشور)'}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Button variant="secondary" size="sm" onClick={() => setMoving(true)}>
+                    انقل لقسم آخر
+                  </Button>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -578,10 +563,14 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                 </div>
               </div>
 
-              {moveError && (
-                <p className="auth__error" role="alert">
-                  {moveError}
-                </p>
+              {moving && (
+                <MoveCategoryDialog
+                  categoryName={openCat.name_ar}
+                  currentSectionId={openCatSection}
+                  sections={sections ?? []}
+                  onMove={(sectionId) => move(openCat, sectionId)}
+                  onClose={() => setMoving(false)}
+                />
               )}
 
               {catAction === 'delete' && (

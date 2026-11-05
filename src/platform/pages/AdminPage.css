@@ -918,20 +918,50 @@ select.pfield {
   margin: 0;
 }
 
-/* Move the open category to another section, beside its buttons. */
-.admin__move {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink-muted);
+/* «انقل لقسم آخر»: every section as one tappable row. */
+.admin__movedialog {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }
-.admin__move .pfield {
-  width: auto;
-  min-width: 140px;
-  max-width: 220px;
-  height: 40px;
-  padding: 0 12px;
-  font-size: 15px;
+.admin__movelist {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin__moveopt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.admin__moveopt:hover:not(:disabled) {
+  border-color: var(--btn);
+  background: var(--brand-tint);
+}
+.admin__moveopt:disabled {
+  cursor: default;
+}
+.admin__moveopt.is-current {
+  opacity: 0.6;
+}
+.admin__movename {
+  font-size: 17px;
+  font-weight: 700;
+}
+.admin__movenote {
+  font-size: 13px;
+  color: var(--ink-muted);
 }

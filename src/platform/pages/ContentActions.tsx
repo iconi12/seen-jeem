@@ -63,6 +63,116 @@ export function DeleteConfirm({
   );
 }
 
+/* ── Move a category to another section ──────────────────── */
+
+/**
+ * A popup listing every section. Tapping one moves the category there;
+ * its questions, pictures and clips go with it untouched.
+ */
+export function MoveCategoryDialog({
+  categoryName,
+  currentSectionId,
+  sections,
+  onMove,
+  onClose,
+}: {
+  categoryName: string;
+  /** null when the category has no section. */
+  currentSectionId: string | null;
+  sections: { id: string; title_ar: string; is_published: boolean }[];
+  onMove: (sectionId: string | null) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && busy === null) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, busy]);
+
+  async function pick(sectionId: string | null) {
+    setBusy(sectionId ?? '');
+    setError('');
+    try {
+      await onMove(sectionId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذّر نقل الفئة.');
+      setBusy(null);
+    }
+  }
+
+  const options = [
+    ...sections.map((s) => ({
+      id: s.id as string | null,
+      label: s.title_ar,
+      note: s.is_published ? '' : 'غير منشور',
+    })),
+    { id: null, label: 'بدون قسم', note: 'تظهر للاعبين تحت «أخرى»' },
+  ];
+
+  return (
+    <div className="pmodal__backdrop" onClick={() => busy === null && onClose()}>
+      <div
+        className="pmodal admin__movedialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`انقل فئة ${categoryName}`}
+        tabIndex={-1}
+        ref={ref}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="pmodal__title">انقل فئة «{categoryName}»</h2>
+        <p className="pmodal__body">
+          اختر القسم اللي تبيها فيه. الأسئلة والصور تنتقل معها كما هي.
+        </p>
+
+        <ul className="admin__movelist">
+          {options.map((o) => {
+            const current = o.id === currentSectionId;
+            return (
+              <li key={o.id ?? '__none'}>
+                <button
+                  type="button"
+                  className={`admin__moveopt${current ? ' is-current' : ''}`}
+                  disabled={current || busy !== null}
+                  onClick={() => void pick(o.id)}
+                >
+                  <span className="admin__movename">{o.label}</span>
+                  <span className="admin__movenote">
+                    {current
+                      ? 'القسم الحالي'
+                      : busy === (o.id ?? '')
+                        ? 'جارٍ النقل…'
+                        : o.note}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {error && (
+          <p className="auth__error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="pmodal__actions">
+          <Button variant="ghost" size="sm" disabled={busy !== null} onClick={onClose}>
+            إلغاء
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── Re-upload a category's file, keep only the new rows ─── */
 
 /**
