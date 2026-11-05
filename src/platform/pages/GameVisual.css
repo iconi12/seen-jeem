@@ -1,0 +1,87 @@
+/* The picture panel at the top of a game card. */
+/* Both pictures sit on a stage of the same height, worked out from the
+   panel's own width (cqi), so the two cards' titles line up at any size.
+   The honeycomb is about 60cqi tall and the quiz grid about 57cqi. */
+.gv {
+  container-type: inline-size;
+  border-radius: var(--r-lg);
+  background: var(--page);
+  padding: 20px;
+}
+.gv__stage {
+  height: 62cqi;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Quiz: 3×3 point tiles, one lit ───────── */
+.gv-quiz {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.gv-quiz__cell {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--brand-border);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-style: normal;
+  font-size: clamp(14px, 4.2cqi, 30px);
+  font-weight: 700;
+}
+.gv-quiz__cell.is-on {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--on-accent);
+}
+
+/* ── Letters: 5×5 honeycomb ───────────────── */
+.gv-hex {
+  /* Grows with the card, so the honeycomb fills it on a wide screen. */
+  --hx: calc(13cqi - 4px);
+  --hg: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+}
+.gv-hex__row {
+  display: flex;
+  gap: var(--hg);
+  transform: translateX(calc((var(--hx) + var(--hg)) / 4));
+}
+.gv-hex__row + .gv-hex__row {
+  margin-top: calc(var(--hx) * -0.2887 + var(--hg));
+}
+.gv-hex__row:nth-child(even) {
+  transform: translateX(calc((var(--hx) + var(--hg)) / -4));
+}
+.gv-hex__cell {
+  width: var(--hx);
+  height: calc(var(--hx) * 1.1547);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn);
+  color: var(--page);
+  font-style: normal;
+  font-size: calc(var(--hx) * 0.38);
+  font-weight: 700;
+}
+.gv-hex__cell.is-on {
+  background: var(--brand);
+}
+
+/* A phone card is narrower than five 52px hexes plus the panel padding. */
+@media (max-width: 480px) {
+  .gv {
+    padding: 14px 10px;
+  }
+}

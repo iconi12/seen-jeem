@@ -1,728 +1,461 @@
+/* ============================================================
+   Landing page — the Lovable "Fitna Dark Refresh" layout:
+   hero with the floating logo, the two games, the lifelines,
+   the packages, the footer. Content width 1152px (max-w-6xl).
+   ============================================================ */
+
 .hub {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--page);
+  overflow-x: hidden;
 }
-
 .hub > main {
   flex: 1;
 }
 
-/* ── Shared section frame ────────────────── */
-.section {
-  width: min(1120px, 100%);
-  margin: 0 auto;
-  padding: 64px 24px;
+/* The section anchors land under a sticky 64px top bar. */
+.hub [id] {
+  scroll-margin-top: 72px;
 }
 
-.section--tint {
-  width: 100%;
-  max-width: none;
-  background: var(--brand-tint);
-  padding-inline: 0;
-}
-.section--tint > * {
-  width: min(1120px, 100%);
+/* ── Section nav in the top bar ───────────── */
+.lnav {
+  display: flex;
+  align-items: center;
+  gap: 32px;
   margin-inline: auto;
-  padding-inline: 24px;
+  font-size: 14px;
 }
-
-.section__title {
-  font-size: 34px;
-  font-weight: 800;
-  color: var(--brand);
-  margin: 0 0 8px;
-  text-align: center;
-}
-
-.section__sub {
-  font-size: 18px;
+.lnav a {
   color: var(--ink-muted);
-  margin: 0 auto 36px;
-  text-align: center;
-  max-width: 620px;
-  line-height: 1.8;
+  transition: color var(--t-fast);
 }
-
-.section__title + .helps,
-.section__title + .packages {
-  margin-top: 36px;
+.lnav a:hover {
+  color: var(--ink);
 }
-
-/* ── The hero ─────────────────────────────────────────────────── */
-.hero--stage {
-  display: block;
-  width: min(1000px, 100%);
-  margin: 0 auto;
-  padding: 44px 24px 76px;
-  text-align: center;
-}
-
-.stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.hero--stage .hero__title {
-  margin: 0;
-  font-size: clamp(36px, 5.6vw, 64px);
-  line-height: 1.16;
-  text-wrap: balance;
-}
-.hero--stage .hero__sub {
-  margin: 18px auto 0;
-  max-width: 560px;
-}
-.hero--stage .hero__actions {
-  justify-content: center;
-  margin-top: 26px;
-}
-
-/* ── The two boards, as a deck ──────────────────────────────────
-   Cards laid on top of one another and fanned from the right — the front
-   one whole, the one behind it sliding out to its left. It is how a deck
-   is put down on a table, and it says "there is more than one of these"
-   in a way two panels side by side never did: side by side, the pair read
-   as a diagram of two things; overlapped, they read as a set.
-
-   Right to left because the page is: the first card in the DOM lands on
-   the right in RTL, and the stack fans the way the language runs. */
-.screens {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  /* Stretch, so the two cards come out the SAME height. The boards are
-     honestly different shapes — one wide, one square — and a deck whose
-     cards are different sizes reads as a mistake rather than as a deck.
-     The board sits centred in its card; the card is the constant. */
-  align-items: stretch;
-  margin-top: 52px;
-  width: 100%;
-}
-
-.screen {
-  margin: 0;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-/* Two cards dropped on a table, from the sketch:
-   حروف in FRONT and to the LEFT, سين جيم BEHIND it, up and to the right.
-
-   In RTL the first child of the row lands on the right, so سين جيم is
-   first in the DOM and حروف second — and then حروف is pulled back over it
-   by a negative margin. A NEGATIVE MARGIN rather than a transform: a
-   transform would leave the row still reserving the full width of both
-   cards and the deck would sit off-centre under a centred headline. The
-   margin gives the space back, so the pair centres on what is visible. */
-.screen--hf {
-  position: relative;
-  z-index: 2;
-  /* How far حروف is pulled over the card behind it. A FLAT number, and a
-     small one, and both of those are the same lesson.
-     Flat, because the old `clamp(…, -9.4vw, …)` grew the overlap with the
-     window: the wider the screen — the more room there was — the more of
-     the other game it hid.
-     Small, because of WHAT it hides. The tile behind is a category with
-     three questions down each side, one side per team, and the sides are
-     at its two edges. An overlap of 86px reaches past the card's padding
-     and swallows the near side whole, and what is left reads as a single
-     column of point values — the exact "it looks like a straight ladder"
-     the picture was redrawn to stop saying. At 56px the near column is
-     cut in half instead of erased: you can still see there are two of
-     them, which is the one fact this picture exists to carry. */
-  margin-inline-start: -56px;
-  /* Lower than the card behind it, and leaning the other way. Two cards
-     squared off on the same baseline read as one mis-clipped card. */
-  transform: translateY(18px) rotate(-3deg);
-  transform-origin: 100% 50%;
-}
-
-.screen--sj {
-  position: relative;
-  z-index: 1;
-  transform: translateY(-14px) rotate(4deg);
-  transform-origin: 0 50%;
-}
-
-.screen__glass {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  border-radius: var(--r-xl);
-  background: var(--surface);
-  border: 1px solid var(--brand-border);
-  /* The shadow is what makes the overlap read as depth instead of as two
-     shapes that happen to intersect. */
-  box-shadow: var(--shadow-lift);
-}
-
-/* One knob each, chosen so the two cards come out the same width — a deck
-   of two different sizes is a mistake, not a deck. */
-/* The tile is 36.3em wide by its own real proportions, so this is the
-   one number that sizes it. Chosen so the card comes out close to the
-   حروف card in height — the deck wants two cards, not a card and a
-   billboard. */
-.screen--sj .sjm { font-size: 10.6px; }
-
-/* The card is already a panel with a border; the tile's own frame inside
-   it made two rounded rectangles nested in the same colour. The card is
-   the frame — same as the حروف board, which is borderless inside its. */
-/* Only in the HERO. On the small card the tile keeps its frame: at 225px
-   wide the three cells down each side, with 59% of the width empty between
-   them, stop reading as one object and become six boxes scattered on a
-   tint. The frame is what says "this is a tile". The hero is big enough
-   not to need it, and there the card's own border was already doing the
-   job — two rounded rectangles nested in the same colour. */
-.screen--sj .sjm__tile {
-  border: 0;
-  background: transparent;
-  /* The padding stays — it is part of the tile's real 1.51:1 proportion,
-     and dropping it squeezed the shape to 1.43. Only the frame goes. */
-}
-.screen--hf .hexart {
-  font-size: 12.3px;
-  width: 26em;
-  margin: 0;
-  transform: none;
-  box-shadow: none;
-  border: 0;
-  padding: 0;
-  background: transparent;
-}
-
-/* The overlap shrinks WITH the cards. It is one number in three places
-   and it is the same number each time: the card's 16px padding, plus the
-   tile's own 1em, plus half of the near column's 5.6em — enough to cut
-   that column in half and not enough to erase it. */
-@media (max-width: 1023px) {
-  .screen--sj .sjm { font-size: 8.6px; }
-  .screen--hf .hexart { font-size: 10.2px; }
-  .screen--hf { margin-inline-start: -49px; }
-}
-
-/* Small tablets and big phones: the same side-by-side deck, one size down,
-   with the overlap given in pixels. A percentage overlap resolves against
-   the row — which is the viewport — so it grew exactly where there was
-   least room to give. */
-@media (max-width: 767px) {
-  .hero--stage { padding: 24px 16px 52px; }
-  .hero--stage .hero__actions .pbtn { width: 100%; }
-  .screens { margin-top: 36px; }
-  .screen--hf {
-    margin-inline-start: -42px;
-    transform: translateY(12px) rotate(-3deg);
+@media (max-width: 900px) {
+  .lnav {
+    display: none;
   }
-  .screen--sj { transform: translateY(-10px) rotate(4deg); }
-  .screen--sj .sjm { font-size: 7px; }
-  .screen--hf .hexart { font-size: 8.8px; }
 }
 
-/* ── Phones: the deck stands up ──────────
-   Two cards side by side cannot both be legible on a 320px screen. The
-   arithmetic is not close: even overlapped by more than half, the pair
-   comes to about 410px, and the only way to fit it is to shrink the
-   boards until the point values are a few pixels tall — a picture whose
-   whole job is to say what the games look like, too small to say it.
-   And an RTL overflow does not merely crop: it drags every page on the
-   site sideways.
-
-   So below this width the deck fans DOWNWARD instead of across. It is
-   still a deck — two cards, overlapping, each leaning the other way —
-   and each card now gets the full width of the screen, which is what
-   makes the boards readable at all down here. */
-@media (max-width: 640px) {
-  .screens {
-    flex-direction: column;
-    align-items: center;
-    /* The cards are honestly different heights once they are not being
-       stretched into a row, and that is fine when they are stacked. */
-    align-items: center;
-  }
-  .screen {
-    /* Room for what the tilt adds: a rotated box is wider than the box.
-       At 4° a 230px-wide card reaches about 240px, and the 5% left here
-       is what keeps that off the edge. */
-    width: min(230px, 86%);
-  }
-  .screen--sj {
-    transform: rotate(4deg);
-    transform-origin: 50% 50%;
-  }
-  .screen--hf {
-    /* Pulled up over the card above it — the same overlap the row had,
-       turned ninety degrees. */
-    margin-inline-start: 0;
-    margin-top: -46px;
-    transform: rotate(-4deg);
-    transform-origin: 50% 50%;
-  }
-  .screen--sj .sjm { font-size: 5.4px; }
-  .screen--hf .hexart { font-size: 7.5px; }
-}
-
-/* ── The games ───────────────────────────
-   The same picture at card size, tilted the other way from the hero's so
-   the two places are not the same image twice. */
-.hubgame__art .sjm {
-  /* The tile is 24.06em tall by its real proportion, and the banner gives
-     it 168px, so this is as big as it goes: 6.9px → 250 × 166. It was
-     5.4px, which shrank the point values to specks. */
-  font-size: 6.9px;
-  padding: 0;
-  transform: rotate(-3deg);
-}
-
-/* ══════════════════════════════════════════════════════════════
-   ONE category from the السؤال وجوابه board — copied from the board,
-   not invented for the page.
-
-   Every number below is the real one, measured off the running game and
-   converted from its `--u` unit into `em`, so the only pixel value is the
-   font-size on the wrapper:
-
-     tile      507 × 336  →  36.3 × 24.06u   (1.51:1, wide — NOT square)
-     cell      78 × 96    →  5.6 × 6.88u     (taller than wide)
-     middle    59% of the tile's width
-     gaps      0.8u between columns, 0.6u between cells
-     type      1.6u for both the values and the category name
-
-   An ANSWERED cell is grey with a tick: `.sj-cell--used` sets background
-   and border to --grey-used and the ✓ to --ink-faint. The first version
-   of this picture painted answered cells green and orange, which is the
-   حروف idea — سين جيم never colours a cell by team, and a picture that
-   invents a rule the game does not have is worse than no picture.
-
-   `em` throughout so one number scales the whole thing. The cell sets its
-   own font-size, so its width and radius are declared on the SIDE (which
-   does not) — otherwise 5.6em would resolve against 1.6em and come out
-   sixty per cent too wide.
-   ══════════════════════════════════════════════════════════════ */
-
-.sjm {
-  display: flex;
+/* ── Buttons that only the landing page draws ── */
+.lbtn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.sjm__tile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.8em;
-  padding: 1em;
-  width: 36.3em;
-  max-width: 100%;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  background: var(--surface);
-}
-
-.sjm__side {
-  display: grid;
-  /* The cell's width lives here, in the wrapper's em. */
-  /* Both of the cell's dimensions live here, in the wrapper's em, and both
-     are the measured ones: 5.6u × 6.88u. Giving the rows a real height
-     rather than `1fr` inside an `aspect-ratio` box is what finally made
-     the tile come out at the board's own 1.51:1 — the aspect box was
-     being pushed 5% taller by its own content and the shape drifted. */
-  grid-template-columns: 5.6em;
-  grid-template-rows: repeat(3, 6.88em);
-  gap: 0.6em;
-}
-
-.sjm__cell {
-  width: 100%;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-style: normal;
-  /* 1.6u, like the real cell. Everything below is therefore in units of
-     1.6u and divided accordingly: 0.75u radius → 0.47em. */
-  font-size: 1.6em;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--brand);
-  background: var(--surface);
-  border: max(1px, 0.09em) solid var(--brand-border);
-  border-radius: 0.47em;
-}
-
-/* Answered. Grey, and a tick where the number was. */
-.sjm__cell.is-used {
-  background: var(--grey-used);
-  border-color: var(--grey-used);
-  color: var(--grey-used-ink);
-}
-.sjm__done {
-  font-size: 0.84em;
-  color: var(--ink-faint);
-}
-
-.sjm__name {
-  align-self: center;
-  font-size: 1.6em;
-  font-weight: 800;
-  line-height: 1.3;
-  text-align: center;
-  color: var(--brand);
-  overflow-wrap: anywhere;
-}
-
-/* ── The games ───────────────────────────── */
-.hubgames {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-}
-
-.hubgame {
-  /* The «قريباً» veil is positioned against this, and the blur is clipped
-     by it. */
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 24px;
-  overflow: hidden; /* so the art banner can bleed to the rounded corners */
-  background: var(--surface);
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-card);
-}
-
-/* Everything the card shows, in one wrapper so it can be blurred as a unit
-   without taking the veil down with it. `flex: 1` because the card is a
-   stretched grid item and the button below relies on `margin-top: auto` —
-   an inner that only wraps its content leaves the button floating up. */
-.hubgame__inner {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.hubgame__art {
-  /* A banner bled to the card's top edge, so the miniature reads as the
-     card's face rather than as a stray picture floating above the text.
-     Deliberately small: at this scale the letters are texture, and the
-     card stays short enough to scan on a phone. */
-  /* Flat, not a clamp: the card is about half the page on a desktop and
-     the full width on a phone, so viewport units would have shrunk this
-     exactly where there was more room for it. */
-  font-size: 7px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: -24px -24px 6px;
-  /* A fixed height, not one that follows the art: the two miniatures have
-     different proportions, and without this the two cards' text would
-     start at different heights side by side. */
-  height: 200px;
-  padding: 16px;
-  background: var(--brand-tint);
-  /* A guard, not a layout tool. The banner has a FIXED height so the two
-     cards' text lines up, which means any miniature sized wrong bleeds
-     over the game's name instead of being cropped. It should crop. */
-  overflow: hidden;
-}
-/* حروف used to get a green ground of its own. `--ok-soft` on a light page
-   was a pale wash; down here it is a solid dark-green block, and the board
-   sat in it like a picture in the wrong frame. Both cards take the same
-   ground now — the boards are different enough without help. */
-
-/* Both miniatures are sized to FIT the 190px banner (158px inside its
-   padding), rather than being given a size and left to overflow it. */
-.hubgame__art .hexart {
-  /* Square, so the height is the number that matters: 26em at 6.4px. */
-  font-size: 6.4px;
-  width: 26em;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-
-.hubgame__name {
-  margin: 2px 0 0;
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--brand);
-}
-
-.hubgame__desc {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.8;
-  color: var(--ink-muted);
-}
-
-.hubgame__facts {
-  margin: 4px 0 18px;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  border-radius: var(--r-md);
+  padding: 14px 28px;
+  font-family: inherit;
   font-size: 16px;
-  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    transform var(--t-fast),
+    background var(--t-fast);
 }
-.hubgame__facts li {
-  position: relative;
-  padding-inline-start: 20px;
-  line-height: 1.7;
-}
-.hubgame__facts li::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 4px;
-  top: 0.62em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brand);
-}
-.hubgame--huroof .hubgame__facts li::before {
-  background: var(--hf-a, #1fa97a);
-}
-
-.hubgame .pbtn {
-  margin-top: auto;
-}
-
-/* ── The lifelines ───────────────────────── */
-/* Three cards, and the count is the layout: a single row on a desktop and
-   a single column on a phone, with no awkward 2+1 orphan in between. */
-.helps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-.help {
-  background: var(--surface);
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  padding: 26px 26px 28px;
-  box-shadow: var(--shadow-card);
-}
-
-.help__name {
-  display: inline-block;
-  margin: 0;
-  padding: 6px 16px;
-  border-radius: var(--r-pill);
-  background: var(--btn-soft);
-  color: var(--btn-soft-ink);
-  font-size: 19px;
-  font-weight: 800;
-}
-
-.help__body {
-  font-size: 17px;
-  color: var(--ink-muted);
-  line-height: 1.8;
-  margin: 14px 0 0;
-}
-
-/* ── Packages ────────────────────────────── */
-.packages {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.package {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
-  padding: 30px 26px;
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.package--featured {
-  border: 2px solid var(--brand);
-  padding: 29px 25px;
-}
-
-.package__badge {
-  position: absolute;
-  top: -13px;
-  inset-inline-start: 26px;
+.lbtn--primary {
+  border: 0;
   background: var(--btn);
   color: var(--on-accent);
-  font-size: 14px;
   font-weight: 700;
-  padding: 5px 14px;
-  border-radius: var(--r-pill);
+}
+.lbtn--primary:hover {
+  transform: translateY(-2px);
+  background: var(--btn-hover);
+  color: var(--on-accent);
+}
+.lbtn--outline {
+  border: 1px solid var(--brand-border);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+}
+.lbtn--outline:hover {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
-.package__games {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink-muted);
+/* ── Hero ─────────────────────────────────── */
+.lhero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: calc(100vh - 64px);
+}
+.lhero__grid {
+  width: min(100%, var(--page-max));
+  margin: 0 auto;
+  padding: 80px var(--gutter);
+  display: grid;
+  align-items: center;
+  gap: 48px;
+}
+@media (min-width: 768px) {
+  .lhero__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.lhero__text {
+  text-align: center;
+}
+@media (min-width: 768px) {
+  .lhero__text {
+    text-align: start;
+  }
+}
+.lhero__title {
   margin: 0;
+  font-size: clamp(44px, 4.6vw, 92px);
+  text-wrap: balance;
+  font-weight: 700;
+  line-height: 1.25;
 }
-
-.package__price {
-  font-size: 44px;
-  font-weight: 800;
+.lhero__accent {
   color: var(--brand);
-  margin: 0;
-  line-height: 1.1;
 }
-
-.package__currency {
-  font-size: 20px;
-  font-weight: 700;
+.lhero__sub {
+  max-width: 34em;
+  margin: 24px auto 0;
+  font-size: clamp(17px, 1.3vw, 24px);
+  line-height: 1.7;
   color: var(--ink-muted);
 }
+@media (min-width: 768px) {
+  .lhero__sub {
+    margin-inline: 0;
+  }
+}
+.lhero__actions {
+  margin-top: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+@media (min-width: 768px) {
+  .lhero__actions {
+    justify-content: flex-start;
+  }
+}
 
-.package__perks {
+.lhero__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lhero__glow {
+  position: absolute;
+  width: clamp(320px, 34vw, 640px);
+  height: clamp(320px, 34vw, 640px);
+  max-width: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 65%);
+}
+.lhero__logo {
+  position: relative;
+  width: clamp(200px, 22vw, 440px);
+  height: auto;
+  animation: l-float 6s ease-in-out infinite;
+}
+@keyframes l-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(2deg);
+  }
+}
+
+/* ── Section frame ────────────────────────── */
+.lsec {
+  width: min(100%, var(--page-max));
+  margin: 0 auto;
+  padding: clamp(72px, 8vw, 128px) var(--gutter);
+}
+.lsec-band {
+  border-block: 1px solid var(--brand-border);
+  background: var(--band-bg);
+}
+.lsec__head {
+  max-width: 720px;
+  margin: 0 auto 56px;
+  text-align: center;
+}
+.lsec__title {
+  margin: 0;
+  font-size: clamp(34px, 3.6vw, 64px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.lsec__sub {
+  margin: 16px 0 0;
+  font-size: clamp(16px, 1.1vw, 20px);
+  color: var(--ink-muted);
+  line-height: 1.7;
+}
+
+/* ── Check-mark list (games and packages) ─── */
+.lcheck {
   list-style: none;
-  margin: 6px 0 12px;
+  margin: 24px 0 0;
   padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.lcheck li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lcheck__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--brand);
+}
+
+/* ── Games ────────────────────────────────── */
+.lgames {
+  display: grid;
+  gap: clamp(16px, 2vw, 36px);
+}
+@media (min-width: 768px) {
+  .lgames {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.lgame {
+  position: relative;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  padding: 24px;
+  transition: border-color var(--t-fast);
+}
+@media (min-width: 640px) {
+  .lgame {
+    padding: 32px;
+  }
+}
+.lgame:hover {
+  border-color: rgba(40, 92, 194, 0.4);
+}
+.lgame__inner {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  flex: 1;
+  height: 100%;
 }
-
-.package__perks li {
-  font-size: 16px;
+.lgame__name {
+  margin: 32px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+.lgame__desc {
+  margin: 8px 0 0;
   color: var(--ink-muted);
-  line-height: 1.6;
-  padding-inline-start: 26px;
-  position: relative;
+  line-height: 1.7;
 }
-.package__perks li::before {
-  content: '✓';
-  position: absolute;
-  inset-inline-start: 0;
-  color: var(--ok);
-  font-weight: 800;
+.lgame__cta {
+  margin-top: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-weight: 700;
+  color: var(--brand);
 }
-
-.packages__note {
-  font-size: 15px;
+.lgame__cta:hover {
+  color: var(--brand);
+}
+.lgame__cta.is-off {
   color: var(--ink-faint);
-  text-align: center;
-  margin: 28px 0 0;
+}
+.lgame__arrow {
+  transition: transform var(--t-fast);
+}
+.lgame:hover .lgame__arrow {
+  transform: translateX(-4px);
 }
 
-/* ── Responsive ──────────────────────────── */
-@media (max-width: 980px) {
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 40px;
-    padding-top: 48px;
-  }
-  /* No .heroart rule here on purpose: the clamp() font-size already
-     scales it, so there is nothing left to override. */
-  .helps,
-  .packages {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 767px) {
-  .hero {
-    padding: 32px 18px 40px;
-  }
-  .hero__title {
-    font-size: 34px;
-  }
-  .hero__sub {
-    font-size: 17px;
-  }
-  .hero__actions .pbtn {
-    width: 100%;
-  }
-  .section {
-    padding: 44px 18px;
-  }
-  .section--tint > * {
-    padding-inline: 18px;
-  }
-  .section__title {
-    font-size: 26px;
-  }
-  .hubgames {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ── قريباً ───────────────────────────────
-   The same treatment as the games page: grey, softly blurred, unclickable,
-   with the word held sharp on top. Deliberately identical — a visitor sees
-   the landing page and the games page minutes apart, and a game that looks
-   locked one way here and another way there reads as two different states.
-
-   The blur is light on purpose. Enough that the card reads as switched off
-   at a glance, not so much that the name and description stop being
-   legible — the card is here to ANNOUNCE the game. */
-.hubgame--soon .hubgame__inner {
+/* Coming soon: the card is dimmed and switched off, the word stays sharp.
+   Same treatment as the games picker, so the state reads the same in both. */
+.lgame--soon .lgame__inner {
   filter: grayscale(1) blur(2px);
   opacity: 0.55;
-  /* Nothing inside can be clicked, hovered or selected. The button is also
-     `disabled`, which is what keeps it out of the tab order. */
   pointer-events: none;
   user-select: none;
 }
-
-.hubgame--soon {
+.lgame--soon {
   background: var(--surface-alt);
 }
-
-.hubgame__veil {
+.lgame__veil {
   position: absolute;
   inset: 0;
   z-index: 2;
   display: grid;
   place-items: center;
-  /* A wash rather than a solid: the card stays visible through it, which is
-     the difference between "coming soon" and "gone". */
+  border-radius: inherit;
   background: var(--veil);
-  /* The veil covers the whole card, so it must not be what swallows a click
-     meant for something else — there is nothing else here. */
   pointer-events: none;
 }
-
-.hubgame__veiltext {
+.lgame__veiltext {
   padding: 10px 26px;
   border-radius: var(--r-pill);
   background: var(--veil-chip);
   border: 1px solid var(--brand-border);
-  box-shadow: var(--shadow-card);
   color: var(--ink);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
-  letter-spacing: 0.5px;
   white-space: nowrap;
 }
 
-/* The sale tag, on a pricing card.
-   `.package` is a flex COLUMN, so a bare span stretches the full width and
-   reads as a banner across the card rather than as a note about the price.
-   align-self is what makes it hug its own text; the negative margin pulls
-   it up against the games line it belongs to, through the column's 12px
-   gap. */
-.package .saletag {
-  align-self: flex-start;
-  margin-block-start: -8px;
-  font-size: 0.7rem;
-  padding: 0.12em 0.5em;
+/* ── Lifelines ────────────────────────────── */
+.lhelps {
+  display: grid;
+  gap: clamp(12px, 1.6vw, 28px);
+}
+@media (min-width: 640px) {
+  .lhelps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.lhelp {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--brand-border);
+  background: var(--page);
+  padding: 28px;
+}
+.lhelp__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-wash);
+  color: var(--brand);
+}
+.lhelp__icon .icon-2x {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+.lhelp__name {
+  margin: 24px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.lhelp__body {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+/* ── Packages ─────────────────────────────── */
+.lplans {
+  display: grid;
+  gap: clamp(16px, 1.8vw, 32px);
+  align-items: stretch;
+}
+@media (min-width: 768px) {
+  .lplans {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.lplan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  padding: 32px;
+}
+.lplan--featured {
+  border-color: var(--btn);
+}
+.lplan__badge {
+  position: absolute;
+  top: -12px;
+  inset-inline-start: 32px;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--btn);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lplan__qty {
+  margin: 0;
+  color: var(--ink-muted);
+}
+.lplan__qty b {
+  font-size: 18px;
+  color: var(--ink);
+}
+.lplan .saletag {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.lplan__price {
+  margin: 16px 0 0;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.lplan__price .price {
+  justify-content: flex-start;
+}
+.lplan__price .price__cur {
+  font-size: 16px;
+  font-weight: 400;
+}
+.lplan__perks {
+  flex: 1;
+  margin-top: 32px;
+  align-content: start;
+}
+.lplan__btn {
+  width: 100%;
+  margin-top: 32px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--brand-border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--t-fast);
+}
+.lplan__btn:hover {
+  opacity: 0.9;
+}
+.lplan__btn.is-featured {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--on-accent);
+}
+.lplans__note {
+  margin: 32px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 767px) {
+  .lhero {
+    min-height: 0;
+  }
+  .lhero__grid {
+    padding-block: 48px 64px;
+  }
 }

@@ -28,16 +28,16 @@ import './CouponsPanel.css';
  */
 
 const KINDS = [
-  { value: 'percent' as const, label: 'نسبة ٪' },
+  { value: 'percent' as const, label: 'نسبة %' },
   { value: 'fixed' as const, label: 'مبلغ ثابت' },
 ];
 
 const ERRORS_AR: Record<string, string> = {
-  code_too_short: 'الكود قصير — ٣ حروف على الأقل.',
+  code_too_short: 'الكود قصير — 3 حروف على الأقل.',
   code_must_be_latin: 'الكود لازم يكون حروف إنجليزية وأرقام فقط.',
   bad_kind: 'نوع الخصم غير صحيح.',
   value_must_be_positive: 'القيمة لازم تكون أكبر من صفر.',
-  percent_over_100: 'النسبة ما تتجاوز ١٠٠٪.',
+  percent_over_100: 'النسبة ما تتجاوز 100%.',
   ends_before_starts: 'تاريخ الانتهاء قبل البداية.',
   coupon_in_use: 'الكود مستخدم في طلبات — أوقفه بدل ما تحذفه.',
   unknown_coupon: 'الكود ما عاد موجود.',
@@ -157,7 +157,7 @@ function CouponRow({
             {code.trim().toUpperCase() || '—'}
           </span>
           <span className="cpn__value">
-            {kind === 'percent' ? `${ar(value || '—')}٪` : `${ar(value || '—')} ر.س`}
+            {kind === 'percent' ? `${ar(value || '—')}%` : `${ar(value || '—')} ر.س`}
           </span>
           {/* The conditions that decide whether a code a customer typed will
               work — the questions a support message actually asks — on the
@@ -220,7 +220,7 @@ function CouponRow({
             </div>
             <div className="cpn__field">
               <TextField
-                label={kind === 'percent' ? 'النسبة ٪' : 'المبلغ'}
+                label={kind === 'percent' ? 'النسبة %' : 'المبلغ'}
                 value={value}
                 inputMode="decimal"
                 dir="ltr"
@@ -230,12 +230,12 @@ function CouponRow({
           </div>
 
           {badCode && (
-            <p className="cpn__bad">الكود ٣ حروف على الأقل، إنجليزي وأرقام فقط.</p>
+            <p className="cpn__bad">الكود 3 حروف على الأقل، إنجليزي وأرقام فقط.</p>
           )}
           {!badCode && badValue && (
             <p className="cpn__bad">
               {kind === 'percent'
-                ? 'النسبة بين ١ و١٠٠.'
+                ? 'النسبة بين 1 و100.'
                 : 'المبلغ لازم يكون أكبر من صفر.'}
             </p>
           )}

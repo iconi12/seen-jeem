@@ -79,7 +79,7 @@ describe('months', () => {
   });
 
   it('names the month in Arabic', () => {
-    expect(monthLabel('2026-09-01')).toBe('سبتمبر ٢٠٢٦');
+    expect(monthLabel('2026-09-01')).toBe('سبتمبر 2026');
     expect(monthLabel('2026-01-01', 'latin')).toBe('يناير 2026');
   });
 
@@ -117,8 +117,8 @@ describe('figures', () => {
   });
 
   it('labels a package by its games and badge', () => {
-    expect(packageLabel({ games: 1, badge: null })).toBe('١ لعبة');
-    expect(packageLabel({ games: 2, badge: null })).toBe('٢ لعبتان');
+    expect(packageLabel({ games: 1, badge: null })).toBe('1 لعبة');
+    expect(packageLabel({ games: 2, badge: null })).toBe('2 لعبتان');
     expect(packageLabel({ games: 5, badge: 'الأكثر طلباً' }, 'latin')).toBe('5 ألعاب — الأكثر طلباً');
   });
 });

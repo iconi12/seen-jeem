@@ -3,21 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Designed dark (ميدان). Without this, browsers force-invert form
-         controls and scrollbars against the dark page. -->
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0B0E22" />
+    <!-- Dark by default, light on request. Declaring both stops browsers
+         force-inverting form controls and scrollbars against the page. -->
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#050607" />
+    <!-- Applies the saved theme before anything is drawn, so a light-theme
+         visitor never sees a dark flash. Mirrors src/platform/lib/theme.ts. -->
+    <script>
+      try {
+        if (localStorage.getItem('fitna:theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          document.querySelector('meta[name="theme-color"]').content = '#f6f7f9';
+        }
+      } catch (e) {}
+    </script>
     <meta
       name="description"
       content="فطنة — الفطنة لها ميدان. ألعاب أسئلة جماعية لفريقين على شاشة وحدة: أسئلة، معلومات، وسرعة بديهة، وبتعرفون مين أفطنهم."
     />
     <title>فطنة — الفطنة لها ميدان</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700;800&display=swap"
     />
   </head>
   <body>

@@ -39,7 +39,7 @@ function Amount({ n, cur }: { n: number; cur: string }) {
     </>
   );
 }
-const pct = (x: number) => `${ar(Math.round(x * 100))}٪`;
+const pct = (x: number) => `${ar(Math.round(x * 100))}%`;
 
 function ChangeLine({
   now,
@@ -191,7 +191,7 @@ export function ReportsPanel() {
       </div>
 
       <p className="rep__period">
-        من ١ {monthLabel(month)} إلى ١ {monthLabel(shiftMonth(month, 1))}، بتوقيت الرياض. الدخل هو
+        من 1 {monthLabel(month)} إلى 1 {monthLabel(shiftMonth(month, 1))}، بتوقيت الرياض. الدخل هو
         المدفوع فعلاً — السلال اللي ما انْدفعت محسوبة تحت لحالها.
       </p>
 
@@ -302,7 +302,7 @@ export function ReportsPanel() {
               {s.free_orders > 0 && (
                 <p className="rep__note">
                   منها {ar(s.free_orders)} {s.free_orders === 1 ? 'طلب' : 'طلبات'} مجانية
-                  بالكامل بكود ١٠٠٪.
+                  بالكامل بكود 100%.
                 </p>
               )}
             </section>
@@ -461,7 +461,7 @@ export function ReportsPanel() {
                   className="rep__link"
                   onClick={() => setAllOrders(!allOrders)}
                 >
-                  {allOrders ? 'اعرض آخر ١٠ بس' : `اعرض الكل (${ar(report.orders.length)})`}
+                  {allOrders ? 'اعرض آخر 10 بس' : `اعرض الكل (${ar(report.orders.length)})`}
                 </button>
               )}
             </div>

@@ -73,16 +73,16 @@
 
 /* The ramp — brand hue, more questions is darker. */
 .hfa-cell--1 {
-  background: #e3e9fb;
+  background: #14264a;
 }
 .hfa-cell--2 {
-  background: #c2cff7;
+  background: #1c3a78;
 }
 .hfa-cell--3 {
-  background: #9db0ee;
+  background: #2650a8;
 }
 .hfa-cell--4 {
-  background: #6d83e8;
+  background: #3d74e0;
 }
 
 /* Empty is a status, not the bottom of the ramp. It is not fatal on its own —
@@ -162,16 +162,16 @@
   border-color: var(--danger);
 }
 .hfa-key--1 {
-  background: #e3e9fb;
+  background: #14264a;
 }
 .hfa-key--2 {
-  background: #c2cff7;
+  background: #1c3a78;
 }
 .hfa-key--3 {
-  background: #9db0ee;
+  background: #2650a8;
 }
 .hfa-key--4 {
-  background: #6d83e8;
+  background: #3d74e0;
 }
 
 @media (max-width: 900px) {

@@ -13,9 +13,10 @@ export type Team = 'A' | 'B';
 
 export const TEAMS: readonly Team[] = ['A', 'B'];
 
+/** Defaults only — setup lets the room name both teams. */
 export const DEFAULT_TEAM_NAMES: Record<Team, string> = {
-  A: 'الأخضر',
-  B: 'البرتقالي',
+  A: 'الفريق الأول',
+  B: 'الفريق الثاني',
 };
 
 /** The rhombus is BOARD_SIZE × BOARD_SIZE. Changing it changes nothing else. */

@@ -10,8 +10,10 @@
   flex-direction: column;
   background: var(--page);
 }
+/* The question and answer screens: the card colour, a step up from the
+   board's ground, as the question popup is in the new design. */
 .sj-screen--tint {
-  background: var(--brand-tint);
+  background: var(--surface);
 }
 .sj-screen--alt {
   background: var(--surface-alt);
@@ -55,9 +57,9 @@
 /* The rail sits in the first column, which in RTL is the visual right, and
    spans every row so the cards stack beside it rather than under it. */
 .sj-setup {
-  width: min(1240px, 100%);
+  width: min(100%, var(--page-max));
   margin: 0 auto;
-  padding: 44px 20px 52px;
+  padding: 44px var(--gutter) 52px;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
   align-items: start;
@@ -266,7 +268,7 @@
 .sj-setup__title {
   font-size: 36px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--ink);
   margin: 0;
 }
 .sj-setup__sub {
@@ -304,7 +306,7 @@
 .sj-subtitle {
   font-size: 28px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--ink);
   margin: 0;
 }
 
@@ -564,6 +566,7 @@
   gap: 20px;
   padding: 0 28px;
   border-bottom: 1px solid var(--brand-border);
+  background: var(--band-bg);
 }
 /* On the board screen the bar is part of the budget: a fixed 96px out of a
    600px viewport is a sixth of the board gone. So it scales — but by AUTO
@@ -582,7 +585,7 @@
   padding: calc(var(--u) * 0.7) calc(var(--u) * 1.05);
 }
 .sj-screen--board .sj-score--active {
-  padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1);
+  padding: calc(var(--u) * 0.7) calc(var(--u) * 1.05);
 }
 .sj-screen--board .sj-lifelines {
   gap: calc(var(--u) * 0.35);
@@ -617,23 +620,23 @@
 .sj-turn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 20px;
+  gap: 8px;
+  padding: 8px 16px;
   border-radius: var(--r-pill);
-  background: var(--brand-tint);
+  background: var(--surface-2);
   border: 1px solid var(--brand-border);
 }
 .sj-turn__dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: var(--r-pill);
-  background: var(--brand);
+  background: var(--btn);
   animation: sj-pulse 1.8s infinite;
 }
 .sj-turn__text {
   font-size: 20px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--ink);
 }
 
 /* ── Score card ──────────────────────────── */
@@ -643,18 +646,23 @@
   flex: none;
 }
 .sj-score {
-  border-radius: 14px;
-  background: var(--surface);
+  border-radius: var(--r-md);
+  background: var(--page);
   border: 1px solid var(--brand-border);
   padding: 10px 15px;
+  transition:
+    background var(--t-fast),
+    border-color var(--t-fast);
 }
 /* `--btn`, not `--brand`: `--brand` is the light heading colour and the
    white name and score on it measured 1.91:1 — the ACTIVE team's card was
    the least readable thing on the board. */
+/* The team whose turn it is: a blue edge and a blue wash rather than a
+   solid fill, so its text stays the normal ink. */
 .sj-score--active {
-  background: var(--btn);
+  background: var(--btn-wash);
   border-color: var(--btn);
-  padding: 11px 16px;
+  padding: 10px 15px;
 }
 .sj-score__row {
   display: flex;
@@ -665,22 +673,16 @@
 .sj-score__name {
   font-size: 18px;
   font-weight: 700;
-  color: var(--ink-muted);
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .sj-score__value {
   font-size: 32px;
-  font-weight: 800;
-  color: var(--grey-used-ink);
+  font-weight: 700;
+  color: var(--ink);
   line-height: 1;
-}
-.sj-score--active .sj-score__name,
-.sj-score--active .sj-score__value,
-.sj-score--active .sj-adjust__step,
-.sj-score--active .sj-life {
-  color: var(--on-accent);
 }
 
 /* The score card sizes with the board too, so a short screen does not spend
@@ -702,27 +704,19 @@
   flex-wrap: wrap;
 }
 .sj-life {
-  padding: 4px 10px;
+  padding: 2px 8px;
   border-radius: var(--r-pill);
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--brand-tint);
-  color: var(--ink-faint);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--ink-muted);
   border: none;
   font-family: inherit;
 }
-.sj-score--active .sj-life {
-  background: var(--btn-soft);
-  color: var(--btn-soft-ink);
-}
 .sj-life--used {
   text-decoration: line-through;
-  background: var(--grey-used);
+  background: transparent;
   color: var(--grey-used-ink);
-}
-.sj-score--active .sj-life--used {
-  background: rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.5);
 }
 .sj-adjust {
   display: flex;
@@ -734,10 +728,10 @@
 .sj-adjust__btn {
   width: 30px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--brand-border);
-  background: var(--surface);
-  color: var(--brand);
+  background: transparent;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 800;
   line-height: 1;
@@ -748,8 +742,7 @@
     border-color var(--t-fast);
 }
 .sj-adjust__btn:hover {
-  background: var(--brand-tint);
-  border-color: var(--brand);
+  background: var(--surface-2);
 }
 .sj-adjust__step {
   font-size: 12px;
@@ -757,17 +750,6 @@
   color: var(--ink-faint);
   min-width: 22px;
   text-align: center;
-}
-.sj-score--active .sj-adjust__btn {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #fff;
-}
-.sj-score--active .sj-adjust__btn:hover {
-  background: rgba(255, 255, 255, 0.28);
-}
-.sj-score--active .sj-adjust__step {
-  color: rgba(255, 255, 255, 0.65);
 }
 
 /* دبل is armed from the board, so its chip is a button there. */
@@ -781,13 +763,10 @@
   background: var(--btn-soft-hover);
 }
 .sj-life--armed {
-  background: var(--warn);
-  color: #fff;
-  box-shadow: 0 0 0 3px rgba(224, 162, 27, 0.35);
-}
-.sj-score--active .sj-life--armed {
-  background: var(--warn);
-  color: #fff;
+  background: var(--btn);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 0 0 3px var(--btn-ring);
 }
 
 .sj-float {
@@ -861,14 +840,14 @@
 .sj-progress__count {
   font-size: calc(var(--u) * 1.1);
   font-weight: 700;
-  color: var(--brand);
+  color: var(--ink);
 }
 .sj-progress__track {
-  width: 260px;
+  width: 160px;
   max-width: 40vw;
-  height: 8px;
+  height: 6px;
   border-radius: var(--r-pill);
-  background: var(--btn-soft);
+  background: var(--surface-2);
   overflow: hidden;
 }
 .sj-progress__bar {
@@ -887,12 +866,12 @@
 .sj-endgame {
   background: none;
   border: 1px solid var(--brand-border);
-  border-radius: var(--r-pill);
-  padding: calc(var(--u) * 0.45) calc(var(--u) * 1.05);
+  border-radius: var(--r-sm);
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 1.1);
   font-family: inherit;
   font-size: calc(var(--u) * 1);
   font-weight: 700;
-  color: var(--ink-muted);
+  color: var(--ink);
   cursor: pointer;
   transition:
     color var(--t-fast),
@@ -900,9 +879,7 @@
     background var(--t-fast);
 }
 .sj-endgame:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-  background: var(--danger-soft);
+  background: var(--surface-2);
 }
 
 .sj-board {
@@ -923,9 +900,8 @@
   gap: calc(var(--u) * 0.8);
   padding: calc(var(--u) * 1);
   border: 1px solid var(--brand-border);
-  border-radius: var(--r-xl);
+  border-radius: 20px;
   background: var(--surface);
-  box-shadow: var(--shadow-card);
   min-height: 0;
 }
 
@@ -987,9 +963,9 @@
 .sj-cat__name {
   margin: 0;
   text-align: center;
-  font-size: calc(var(--u) * 1.6);
-  font-weight: 800;
-  color: var(--brand);
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 700;
+  color: var(--ink);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -1001,14 +977,14 @@
      whatever vertical space the tile actually got. */
   width: calc(var(--u) * 5.6);
   min-height: 0;
-  border: 2px solid var(--brand-border);
-  border-radius: calc(var(--u) * 0.75);
-  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: calc(var(--u) * 0.85);
+  background: var(--page);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--u) * 1.6);
-  font-weight: 800;
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 700;
   color: var(--brand);
   cursor: pointer;
   font-family: inherit;
@@ -1018,21 +994,23 @@
     transform var(--t-base),
     box-shadow var(--t-base);
 }
-.sj-cell:hover:not(:disabled) {
-  border-color: var(--brand);
-  background: var(--brand-tint);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
+.sj-cell:hover:not(:disabled):not(.sj-cell--used) {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--on-accent);
 }
 .sj-cell--used {
-  border-color: var(--grey-used);
-  background: var(--grey-used);
+  border-color: transparent;
+  background: var(--used-cell);
   color: var(--grey-used-ink);
   cursor: default;
 }
+.sj-cell--used:hover {
+  border-color: var(--brand-border);
+}
 .sj-cell__done {
   font-size: calc(var(--u, 16px) * 1.35);
-  color: var(--ink-faint);
+  color: var(--grey-used-ink);
 }
 
 /* ── Question screen ─────────────────────── */
@@ -1211,7 +1189,7 @@
   /* Near-neutral, faintly warm. A heavily red backdrop turned the whole
      board muddy purple behind the card and made the card itself read as
      less red, not more — the card carries the colour on its own. */
-  background: rgba(34, 20, 30, 0.52);
+  background: var(--backdrop);
   animation: sj-in 0.16s ease-out;
 }
 .sj-timeup__card {
@@ -1255,7 +1233,7 @@
 /* The button is on a red field, so it has to stop being brand blue. */
 .sj-timeup__card .pbtn {
   background: #fff;
-  color: var(--danger-ink);
+  color: #b3232f;
   border-color: #fff;
 }
 .sj-timeup__card .pbtn:hover {
@@ -1279,7 +1257,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 48px 80px 44px;
+  padding: 28px 80px 24px;
 }
 .sj-reveal__head {
   display: flex;
@@ -1299,11 +1277,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 0;
+  padding: 20px 0;
 }
 .sj-answer {
   width: 100%;
-  max-width: 940px;
+  max-width: min(1200px, 100%);
   border: 1px solid var(--brand-border);
   border-radius: var(--r-xl);
   background: var(--surface);
@@ -1315,7 +1293,7 @@
   background: var(--ok);
 }
 .sj-answer__body {
-  padding: 44px 48px;
+  padding: 32px 48px;
   text-align: center;
 }
 .sj-answer__label {
@@ -1700,14 +1678,17 @@
   box-shadow: var(--shadow-card);
 }
 
-/* Beside the answer rather than under the whole screen, and smaller: it
-   confirms the answer, it is not the thing being asked. */
+/* Centred under the answer, and big enough to read from the sofa.
+   min-height scales a small source picture UP (width follows, so the
+   proportions hold); max-height still keeps the award buttons on screen. */
 .sj-img--answer {
-  justify-content: flex-start;
-  margin-top: 14px;
+  justify-content: center;
+  margin-top: 20px;
 }
 .sj-img--answer img {
-  max-height: 24vh;
+  min-height: min(32vh, 320px);
+  max-height: 44vh;
+  width: auto;
 }
 
 @media (max-width: 767px) {
@@ -1715,7 +1696,8 @@
     max-height: 30vh;
   }
   .sj-img--answer img {
-    max-height: 20vh;
+    min-height: 0;
+    max-height: 32vh;
   }
 }
 
@@ -1762,11 +1744,12 @@
 }
 
 .sj-vid--answer {
-  justify-content: flex-start;
-  margin-top: 14px;
+  justify-content: center;
+  margin-top: 20px;
 }
 .sj-vid--answer video {
-  max-height: 24vh;
+  min-height: min(32vh, 320px);
+  max-height: 44vh;
 }
 
 /* Only ever on screen when the browser refused to start the clip itself. */
@@ -1795,6 +1778,7 @@
     max-height: 30vh;
   }
   .sj-vid--answer video {
-    max-height: 20vh;
+    min-height: 0;
+    max-height: 32vh;
   }
 }

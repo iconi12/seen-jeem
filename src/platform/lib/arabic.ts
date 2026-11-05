@@ -1,11 +1,20 @@
-const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'] as const;
-
 /**
- * Converts Latin digits in a value to Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩).
- * Non-digit characters pass through untouched.
+ * Formats a value for display with Western digits (0123456789).
+ *
+ * The site shows numbers as 1, 2, 3 — not ١، ٢، ٣. Every number on screen
+ * goes through here, so this is the one switch. It also NORMALISES: any
+ * Arabic-Indic (٠-٩) or Persian (۰-۹) digit already in the text — typed into
+ * a question, a package perk, a game description — comes out Western, along
+ * with the Arabic percent sign and decimal separator. Text from the database
+ * is passed through this as it is loaded, so stored content never has to be
+ * rewritten. Everything that is not a digit passes through untouched.
  */
 export function ar(value: string | number): string {
-  return String(value).replace(/[0-9]/g, (d) => ARABIC_INDIC[Number(d)] as string);
+  return String(value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٪/g, '%')
+    .replace(/٫/g, '.');
 }
 
 /**

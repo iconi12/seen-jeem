@@ -169,7 +169,7 @@ export function parseQuestionCsv(input: string): ParseResult {
     if (!POINT_VALUES.includes(points as PointValue)) {
       issues.push({
         line,
-        message: `النقاط يجب أن تكون ١٠٠ أو ٣٠٠ أو ٥٠٠ (وردت "${rawPoints}")`,
+        message: `النقاط يجب أن تكون 100 أو 300 أو 500 (وردت "${rawPoints}")`,
       });
       return;
     }

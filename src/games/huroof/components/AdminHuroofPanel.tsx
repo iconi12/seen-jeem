@@ -35,7 +35,7 @@ function bucket(count: number): 0 | 1 | 2 | 3 | 4 {
   return 4;
 }
 
-const BUCKET_LABEL = ['لا يوجد', '١–٢', '٣–٥', '٦–١٠', '١١+'];
+const BUCKET_LABEL = ['لا يوجد', '1–2', '3–5', '6–10', '11+'];
 
 export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => void }) {
   const [grid, setGrid] = useState<HuroofLetterRow[] | null>(null);

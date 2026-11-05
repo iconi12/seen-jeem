@@ -52,5 +52,5 @@ export function Price({
 /** «خصم ٢٠٪» — only when there is one. */
 export function SaleTag({ percent }: { percent?: number }) {
   if (!percent || percent <= 0) return null;
-  return <span className="saletag">خصم {ar(percent)}٪</span>;
+  return <span className="saletag">خصم {ar(percent)}%</span>;
 }

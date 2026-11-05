@@ -102,7 +102,7 @@ export function riyadhDateTime(iso: string): string {
 
 export const PROVIDER_AR: Record<string, string> = {
   moyasar: 'بطاقة / Apple Pay / Samsung Pay',
-  coupon: 'كود ١٠٠٪ (بلا دفع)',
+  coupon: 'كود 100% (بلا دفع)',
   '—': 'غير محدّد',
 };
 
@@ -151,7 +151,7 @@ export function reportSheets(r: SalesReport): Sheet[] {
     ['خصم الأكواد', MONEY(s.coupon_discount)],
     [B('بعد الخصومات = الدخل'), { v: s.revenue, s: 'boldMoney' }],
     ['طلبات استخدمت كود', INT(s.coupon_orders)],
-    ['طلبات مجانية بالكامل (كود ١٠٠٪)', INT(s.free_orders)],
+    ['طلبات مجانية بالكامل (كود 100%)', INT(s.free_orders)],
     [],
     [H('السلال اللي انفتحت هذا الشهر'), H('العدد')],
     ['وصلت لصفحة الدفع', INT(s.opened)],

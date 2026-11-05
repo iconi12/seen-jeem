@@ -25,19 +25,19 @@
 
 /* ── Sizes ───────────────────────────────── */
 .pbtn--sm {
-  height: 44px;
-  padding: 0 22px;
-  font-size: 16px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
 }
 .pbtn--md {
-  height: 52px;
-  padding: 0 30px;
-  font-size: 18px;
+  height: 48px;
+  padding: 0 26px;
+  font-size: 16px;
 }
 .pbtn--lg {
-  height: 56px;
-  padding: 0 36px;
-  font-size: 19px;
+  height: 54px;
+  padding: 0 30px;
+  font-size: 17px;
 }
 .pbtn--block {
   width: 100%;
@@ -50,14 +50,17 @@
 }
 .pbtn--primary:hover:not(:disabled) {
   background: var(--btn-hover);
+  transform: translateY(-1px);
 }
 .pbtn--primary:disabled {
   background: var(--btn-soft);
   color: var(--btn-disabled-ink);
 }
 
+/* Lovable's secondary: the raised grey with a hairline edge. */
 .pbtn--secondary {
   background: var(--btn-soft);
+  border-color: var(--brand-border);
   color: var(--btn-soft-ink);
 }
 .pbtn--secondary:hover:not(:disabled) {
@@ -70,15 +73,15 @@
 /* A ghost button is the one variant with no fill to carry the weight, so
    it takes the button ink and a border dark enough to read as an edge
    rather than a hairline. */
+/* Lovable's outline button: a hairline edge, plain ink, grey on hover. */
 .pbtn--ghost {
   background: transparent;
   border-color: var(--btn-ghost-border);
-  /* `--brand`, not `--btn`: `--btn` is the colour a filled button is MADE
-     of, and as text on this ground it lands at 3.3:1. */
-  color: var(--brand);
+  color: var(--ink);
+  font-weight: 500;
 }
 .pbtn--ghost:hover:not(:disabled) {
-  background: var(--brand-tint);
+  background: var(--surface-2);
 }
 .pbtn--ghost:disabled {
   opacity: 0.5;

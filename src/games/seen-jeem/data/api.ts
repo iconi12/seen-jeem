@@ -1,4 +1,5 @@
 import { getSupabase } from '@platform/lib/supabase';
+import { ar } from '@platform/lib/arabic';
 import type { BuildBoardRow, ListCategoriesRow } from '@platform/types/database';
 import type { Cell, Level, PointValue, Settings } from '../types';
 
@@ -64,7 +65,7 @@ export const ERROR_MESSAGES_AR: Record<ApiErrorCode, string> = {
   // Not "subscription" — there isn't one. Games are bought a few at a
   // time, so the thing to do about this is buy a package.
   entitlement_required: 'ما عندك ألعاب متبقية — اشتر باقة وترجع تلعب على طول.',
-  six_categories_required: 'اختر ٦ فئات بالضبط.',
+  six_categories_required: 'اختر 6 فئات بالضبط.',
   duplicate_categories: 'لا يمكن اختيار الفئة نفسها مرتين.',
   category_needs_two_questions_per_level:
     'إحدى الفئات لا تحتوي على أسئلة كافية. اختر فئة أخرى.',
@@ -99,7 +100,7 @@ export async function listCategories(free = false): Promise<CategoryOption[]> {
   return data.map((r) => ({
     id: r.id,
     slug: r.slug,
-    name: r.name_ar,
+    name: ar(r.name_ar),
     letter: r.letter_ar,
     imageUrl: r.image_url,
     sectionId: r.section_id,
@@ -132,13 +133,13 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
     .map((r) => ({
       key: r.question_id,
       categoryId: r.category_id,
-      categoryName: r.category_name_ar,
+      categoryName: ar(r.category_name_ar),
       categoryImageUrl: r.category_image_url,
       questionId: r.question_id,
       level: r.level as Level,
       value: r.points as PointValue,
-      text: r.text_ar,
-      answer: r.answer_ar,
+      text: ar(r.text_ar),
+      answer: ar(r.answer_ar),
       imageUrl: r.image_url,
       answerImageUrl: r.answer_image_url,
       videoUrl: r.video_url,

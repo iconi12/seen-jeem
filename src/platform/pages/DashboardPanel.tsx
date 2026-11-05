@@ -117,7 +117,7 @@ export function DashboardPanel() {
           }
         />
         <Stat
-          label="أسئلة السؤال وجوابه"
+          label="أسئلة سؤال و جواب"
           value={ar(content.questions)}
           hint={`${ar(content.questions_pictured)} عليها صورة`}
         />
@@ -129,7 +129,7 @@ export function DashboardPanel() {
             <Lines>
               {[
                 `${ar(players.played)} بدأوا مباراة`,
-                `${ar(players.played_30)} منهم خلال ٣٠ يوماً`,
+                `${ar(players.played_30)} منهم خلال 30 يوماً`,
               ]}
             </Lines>
           }

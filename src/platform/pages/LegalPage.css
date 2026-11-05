@@ -23,7 +23,7 @@
   margin: 0;
   font-size: 32px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--ink);
 }
 
 .legal__updated {

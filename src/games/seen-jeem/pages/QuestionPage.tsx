@@ -72,7 +72,7 @@ export function QuestionPage() {
               <>
                 <span className="ppill__sep" aria-hidden="true" />
                 <bdi>
-                  دبل <span dir="ltr">×٢</span>
+                  دبل <span dir="ltr">×2</span>
                 </bdi>
               </>
             )}

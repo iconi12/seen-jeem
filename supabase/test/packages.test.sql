@@ -421,8 +421,8 @@ begin
   -- The seed carries the old name and the rename migration corrects it, so
   -- what the page reads is the NEW name. Asserting it here is what catches a
   -- rename that was applied to the code and forgotten in the database.
-  perform test_assert((v_rows -> 0 ->> 'name_ar') = 'السؤال وجوابه',
-    'with السؤال وجوابه renamed in the catalog too');
+  perform test_assert((v_rows -> 0 ->> 'name_ar') = 'سؤال و جواب',
+    'with سؤال و جواب renamed in the catalog too');
   perform test_assert(
     array_length((select facts_ar from public.list_game_catalog() where id = 'huroof'), 1) = 3,
     'and three fact lines each');

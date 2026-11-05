@@ -504,7 +504,7 @@ export function CheckoutPage() {
                   off before the other was measured. */}
               {q.sale_total > 0 && (
                 <div className="co__row co__row--off">
-                  <span>خصم {ar(q.sale_percent)}٪</span>
+                  <span>خصم {ar(q.sale_percent)}%</span>
                   <span>
                     − {ar(q.sale_total)} {q.currency}
                   </span>

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
 import { Price, SaleTag } from '../components/Price';
 import { Footer, TopBar } from '../components/Shell';
+import { CheckIcon, ClockIcon, CopyIcon, DoubleIcon } from '../components/icons';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
-import { BRAND_BLURB, BRAND_TAGLINE, PACKAGES, type Package } from '../brand';
+import { BRAND_BLURB, PACKAGES, type Package } from '../brand';
 import { listPackages } from '../lib/packages';
 import { listGameCatalog } from '../lib/gameCatalog';
 import { useCart } from '../cart/CartContext';
@@ -15,42 +15,47 @@ import { LIVE_GAMES } from '../games/registry';
 import { hasSavedGame } from '@games/seen-jeem/state/persistence';
 import { ROUTE as SEEN_JEEM_ROUTE } from '@games/seen-jeem/route';
 import { LIFELINE_LABELS } from '@games/seen-jeem/types';
-import { GameArt, HeroArt } from './HeroArt';
+import { GameVisual } from './GameVisual';
+import logo from '../assets/logo.png';
+import logoLight from '../assets/logo-light.png';
 import './HubPage.css';
 
 /**
  * The three lifelines, in the order a team meets them on the board.
  *
- * They live in سين جيم, not on the platform, and the copy says so rather
- * than implying every game has them — حروف has none.
+ * They belong to سؤال و جواب, not to the platform, and the copy says so —
+ * حروف has none.
  */
 const HELPS = [
-  {
-    key: LIFELINE_LABELS.double,
-    body: 'خذوا ضعف نقاط السؤال إذا جاوبتم صح.',
-  },
-  {
-    key: LIFELINE_LABELS.twoAnswers,
-    body: 'محاولتان في نفس السؤال بدل وحدة.',
-  },
-  {
-    key: LIFELINE_LABELS.extraTime,
-    body: 'الجواب على طرف لسانكم؟ زيدوا وقت.',
-  },
+  { key: LIFELINE_LABELS.double, Icon: DoubleIcon, body: 'خذوا ضعف نقاط السؤال إذا جاوبتم صح.' },
+  { key: LIFELINE_LABELS.twoAnswers, Icon: CopyIcon, body: 'محاولتان في نفس السؤال بدل وحدة.' },
+  { key: LIFELINE_LABELS.extraTime, Icon: ClockIcon, body: 'الجواب على طرف لسانكم؟ زيدوا وقت.' },
 ] as const;
+
+function SectionTitle({ id, title, sub }: { id: string; title: string; sub: string }) {
+  return (
+    <div className="lsec__head">
+      <h2 className="lsec__title" id={`${id}-title`}>
+        {title}
+      </h2>
+      <p className="lsec__sub">{sub}</p>
+    </div>
+  );
+}
+
+function gamesLabel(n: number) {
+  return n === 1 ? 'لعبة' : n === 2 ? 'لعبتان' : 'ألعاب';
+}
 
 export function HubPage() {
   const navigate = useNavigate();
   const { add } = useCart();
+  const { session } = useAuth();
+  const resumable = hasSavedGame();
 
-  // Prices come from the database so an admin can change one without a
-  // deploy. They start as the build-time list rather than as null: a
-  // pricing section that flashes empty, or renders a spinner where the
-  // numbers should be, is worse than one that shows last-known prices for
-  // a moment. A failed fetch simply leaves them in place.
-  // Same pattern as the prices: start from the built-in list so the section
-  // never flashes empty, replace it when the database answers, and leave it
-  // alone if it does not.
+  // Copy and prices come from the database so an admin can change them
+  // without a deploy. Both start from the built-in lists so the page never
+  // flashes empty, and a failed fetch simply leaves those in place.
   const [games, setGames] = useState<readonly GameEntry[]>(LIVE_GAMES);
   useEffect(() => {
     let live = true;
@@ -81,117 +86,115 @@ export function HubPage() {
     };
   }, []);
 
-  const { session } = useAuth();
-  const resumable = hasSavedGame();
-
-  // Play now opens the picker rather than one game. Playing requires an
-  // account, so an unauthenticated visitor goes to sign up rather than being
-  // bounced off the guard a click later.
-  const startPath = session ? '/games' : '/signup';
+  // Playing needs an account and a balance: a signed-in player goes to the
+  // picker, a visitor goes to the packages first.
+  const startPlaying = () => {
+    if (session) navigate('/games');
+    else document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <div className="hub">
+    <div className="hub" id="top">
       <TopBar
         lead={
-          <Link className="ptopbar__play" to={startPath}>
-            العب
-          </Link>
+          <nav className="lnav" aria-label="أقسام الصفحة">
+            <a href="#games">الألعاب</a>
+            <a href="#helps">وسائل المساعدة</a>
+            <a href="#packages">الباقات</a>
+          </nav>
         }
       >
         <AccountNav />
       </TopBar>
 
       <main>
-        {/* ── Hero ──
-            One centred column, and the two boards under it as cards on a
-            table. The boards ARE the hero: the one thing a visitor has to
-            leave with is which games exist here, and a picture in a side
-            column is the part of a hero people skip. */}
-        <section className="hero hero--stage">
-          <div className="stage">
-            <h1 className="hero__title">{BRAND_TAGLINE}</h1>
-            <p className="hero__sub">{BRAND_BLURB}</p>
-            <div className="hero__actions">
-              {/* Signing up, not playing: nothing on this page can be
-                  played without an account, and «ابدأ اللعب» promised
-                  otherwise. */}
-              <Button size="lg" onClick={() => navigate(startPath)}>
-                {session ? 'ابدأ اللعب' : 'إنشاء حساب'}
-              </Button>
-              {resumable && session && (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  onClick={() => navigate(`${SEEN_JEEM_ROUTE}/play`)}
-                >
-                  كمّلوا اللعبة السابقة
-                </Button>
-              )}
-              {!session && (
-                <Button variant="ghost" size="lg" onClick={() => navigate('/signin')}>
-                  عندي حساب
-                </Button>
-              )}
+        {/* ── Hero ── */}
+        <section className="lhero">
+          <div className="lhero__grid">
+            <div className="lhero__text">
+              <h1 className="lhero__title">
+                الفطنة لها <span className="lhero__accent">ميدان</span>
+              </h1>
+              <p className="lhero__sub">{BRAND_BLURB}</p>
+              <div className="lhero__actions">
+                <button type="button" className="lbtn lbtn--primary" onClick={startPlaying}>
+                  ابدأ اللعب
+                </button>
+                {resumable && session ? (
+                  <Link className="lbtn lbtn--outline" to={`${SEEN_JEEM_ROUTE}/play`}>
+                    كمّلوا اللعبة السابقة
+                  </Link>
+                ) : (
+                  <a className="lbtn lbtn--outline" href="#games">
+                    تعرّف على الألعاب
+                  </a>
+                )}
+              </div>
             </div>
-            <HeroArt />
+
+            <div className="lhero__art">
+              <div className="lhero__glow" />
+              <img
+                className="lhero__logo theme-dark-only"
+                src={logo}
+                alt="شعار فطنة"
+                width={472}
+                height={558}
+              />
+              <img
+                className="lhero__logo theme-light-only"
+                src={logoLight}
+                alt="شعار فطنة"
+                width={472}
+                height={558}
+              />
+            </div>
           </div>
         </section>
 
         {/* ── The games ── */}
-        <section className="section" aria-labelledby="games">
-          <h2 className="section__title" id="games">
-            الألعاب
-          </h2>
-          <p className="section__sub">
-            لعبتان، كل وحدة بطريقتها — ورصيدكم يشتغل على الثنتين.
-          </p>
-          {/* Straight from the registry, so a third game is one entry there
-              and nothing at all on this page. */}
-          <div className="hubgames">
+        <section className="lsec" id="games" aria-labelledby="games-title">
+          <SectionTitle
+            id="games"
+            title="الألعاب"
+            sub="لعبتان، كل وحدة بطريقتها — ورصيدكم يشتغل على الثنتين."
+          />
+          {/* Straight from the registry and the catalog, so a third game is
+              one entry there and nothing at all on this page. */}
+          <div className="lgames">
             {games.map((g) => {
-              // The landing page announces the games, so a game that is not
-              // open yet has to say so here too — otherwise somebody signs
-              // up for one they cannot play.
+              // A game that is not open yet has to say so here too —
+              // otherwise somebody signs up for one they cannot play.
               const soon = g.comingSoon === true;
               return (
-                <article
-                  className={`hubgame hubgame--${g.id}${soon ? ' hubgame--soon' : ''}`}
-                  key={g.id}
-                >
-                  {/* A SIBLING of the blurred wrapper, not a child of it: a
-                      filter on the card itself would blur its own overlay,
-                      and the one thing that has to stay sharp is the word. */}
+                <article className={`lgame${soon ? ' lgame--soon' : ''}`} key={g.id}>
+                  {/* A sibling of the dimmed wrapper, so the word stays sharp. */}
                   {soon && (
-                    <div className="hubgame__veil">
-                      <span className="hubgame__veiltext">قريباً</span>
+                    <div className="lgame__veil">
+                      <span className="lgame__veiltext">قريباً</span>
                     </div>
                   )}
-                  <div className="hubgame__inner">
-                    <div className="hubgame__art">
-                      <GameArt gameId={g.id} />
-                    </div>
-                    <h3 className="hubgame__name">{g.nameAr}</h3>
-                    <p className="hubgame__desc">{g.descriptionAr}</p>
-                    <ul className="hubgame__facts">
+                  <div className="lgame__inner">
+                    <GameVisual gameId={g.id} />
+                    <h3 className="lgame__name">{g.nameAr}</h3>
+                    <p className="lgame__desc">{g.descriptionAr}</p>
+                    <ul className="lcheck">
                       {g.factsAr.map((f) => (
-                        <li key={f}>{f}</li>
+                        <li key={f}>
+                          <CheckIcon className="lcheck__icon" />
+                          {f}
+                        </li>
                       ))}
                     </ul>
                     {soon ? (
-                      // `disabled` as well as the wrapper's `pointer-events:
-                      // none`, because only `disabled` takes the button out
-                      // of the tab order — otherwise a keyboard reaches it.
-                      <Button variant="secondary" block disabled>
-                        قريباً
-                      </Button>
+                      <span className="lgame__cta is-off">قريباً</span>
                     ) : (
-                      <Button
-                        variant="secondary"
-                        block
-                        onClick={() => navigate(session ? `${g.route}/setup` : '/signup')}
-                      >
+                      <Link className="lgame__cta" to={session ? `${g.route}/setup` : '/signup'}>
                         العبوا {g.nameAr}
-                      </Button>
+                        <span className="lgame__arrow" aria-hidden="true">
+                          ←
+                        </span>
+                      </Link>
                     )}
                   </div>
                 </article>
@@ -201,75 +204,73 @@ export function HubPage() {
         </section>
 
         {/* ── The lifelines ── */}
-        <section className="section section--tint" aria-labelledby="helps">
-          <h2 className="section__title" id="helps">
-            وسائل المساعدة
-          </h2>
-          <p className="section__sub">
-            في السؤال وجوابه، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة.
-          </p>
-          <div className="helps">
-            {HELPS.map((h) => (
-              <article className="help" key={h.key}>
-                <h3 className="help__name">{h.key}</h3>
-                <p className="help__body">{h.body}</p>
-              </article>
-            ))}
+        <section className="lsec-band" id="helps" aria-labelledby="helps-title">
+          <div className="lsec">
+            <SectionTitle
+              id="helps"
+              title="وسائل المساعدة"
+              sub="في سؤال و جواب، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة."
+            />
+            <div className="lhelps">
+              {HELPS.map(({ key, Icon, body }) => (
+                <article className="lhelp" key={key}>
+                  <div className="lhelp__icon">
+                    <Icon size={24} />
+                  </div>
+                  <h3 className="lhelp__name">{key}</h3>
+                  <p className="lhelp__body">{body}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
         {/* ── Packages ── */}
-        <section className="section" aria-labelledby="packages">
-          <h2 className="section__title" id="packages">
-            الباقات
-          </h2>
-          <p className="section__sub">
-            تدفعون على اللي تلعبونه بس. ما فيه اشتراك شهري ولا تجديد تلقائي.
-          </p>
-          <div className="packages">
-            {packages.map((p) => (
-              <article
-                className={`package${p.badge ? ' package--featured' : ''}`}
-                key={p.id}
-              >
-                {p.badge && <span className="package__badge">{p.badge}</span>}
-                <p className="package__games">
-                  {ar(p.games)} {p.games === 1 ? 'لعبة' : p.games === 2 ? 'لعبتان' : 'ألعاب'}
-                </p>
-                {/* Tucked under the games line rather than over the price:
-                    it qualifies what this package IS, and sitting on its own
-                    row above a 44px number made it read as a banner across
-                    the card. */}
-                <SaleTag percent={p.salePercent} />
-                <p className="package__price">
-                  <Price
-                    price={p.price}
-                    basePrice={p.basePrice}
-                    currency={p.currency}
-                  />
-                </p>
-                <ul className="package__perks">
-                  {p.perks.map((perk) => (
-                    <li key={perk}>{perk}</li>
-                  ))}
-                </ul>
-                {/* Into the basket, not straight to a sign-up wall: a
-                    visitor can fill a basket and see the total before they
-                    are asked for an account. */}
-                <Button
-                  variant={p.badge ? 'primary' : 'secondary'}
-                  block
-                  onClick={() => {
-                    add(p.id);
-                    navigate('/checkout');
-                  }}
-                >
-                  أضِفها للسلة
-                </Button>
-              </article>
-            ))}
+        <section className="lsec" id="packages" aria-labelledby="packages-title">
+          <SectionTitle
+            id="packages"
+            title="الباقات"
+            sub="تدفعون على اللي تلعبونه بس. ما فيه اشتراك شهري ولا تجديد تلقائي."
+          />
+          <div className="lplans">
+            {packages.map((p) => {
+              const featured = Boolean(p.badge);
+              return (
+                <article className={`lplan${featured ? ' lplan--featured' : ''}`} key={p.id}>
+                  {p.badge && <span className="lplan__badge">{p.badge}</span>}
+                  <p className="lplan__qty">
+                    <b>{ar(p.games)}</b> {gamesLabel(p.games)}
+                  </p>
+                  <SaleTag percent={p.salePercent} />
+                  <p className="lplan__price">
+                    <Price price={p.price} basePrice={p.basePrice} currency={p.currency} />
+                  </p>
+                  <ul className="lcheck lplan__perks">
+                    {p.perks.map((perk) => (
+                      <li key={perk}>
+                        <CheckIcon className="lcheck__icon" />
+                        {perk}
+                      </li>
+                    ))}
+                  </ul>
+                  {/* Into the basket, not straight to a sign-up wall: a
+                      visitor can fill a basket and see the total before they
+                      are asked for an account. */}
+                  <button
+                    type="button"
+                    className={`lplan__btn${featured ? ' is-featured' : ''}`}
+                    onClick={() => {
+                      add(p.id);
+                      navigate('/checkout');
+                    }}
+                  >
+                    أضِفها للسلة
+                  </button>
+                </article>
+              );
+            })}
           </div>
-          <p className="packages__note">
+          <p className="lplans__note">
             الأسعار شاملة الضريبة، والألعاب تنضاف لحسابكم أول ما يتم الدفع.
           </p>
         </section>

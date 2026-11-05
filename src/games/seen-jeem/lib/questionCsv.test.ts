@@ -85,7 +85,7 @@ describe('parseQuestionCsv', () => {
       HEAD + 'من هذا؟,عنترة,100\nمن هذا؟,الخنساء,100\nمن هذا؟,عنترة,300',
     );
     expect(r.rows).toHaveLength(2);
-    expect(r.issues[0]?.message).toBe('مكرّر للسطر ٢');
+    expect(r.issues[0]?.message).toBe('مكرّر للسطر 2');
   });
 
   // The two halves are joined to form the key, so the joiner has to be a
@@ -146,11 +146,11 @@ describe('parseQuestionCsv', () => {
 });
 
 describe('issue messages', () => {
-  it('uses Arabic-Indic digits for the referenced line, like the rest of the UI', () => {
+  it('uses Western digits for the referenced line, like the rest of the UI', () => {
     const r = parseQuestionCsv(
       'question,answer,points\nنفس السؤال,ج,100\nنفس السؤال,ج,300',
     );
-    expect(r.issues[0]?.message).toBe('مكرّر للسطر ٢');
+    expect(r.issues[0]?.message).toBe('مكرّر للسطر 2');
   });
 
   describe('pictures', () => {

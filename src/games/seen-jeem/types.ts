@@ -101,8 +101,8 @@ export const TIMER_UNLIMITED = 0;
 
 /** The order they appear in setup. */
 export const TIMER_CHOICES: readonly { value: TimerSeconds; label: string }[] = [
-  { value: 30, label: '٣٠ ثانية' },
-  { value: 60, label: '٦٠ ثانية' },
+  { value: 30, label: '30 ثانية' },
+  { value: 60, label: '60 ثانية' },
   { value: TIMER_UNLIMITED, label: 'بلا وقت' },
 ];
 

@@ -12,7 +12,7 @@ import { gamesSummary, type GamesSummary } from '../lib/checkout';
 import './AccountPage.css';
 
 const GAME_AR: Record<string, string> = {
-  'seen-jeem': 'السؤال وجوابه',
+  'seen-jeem': 'سؤال و جواب',
   huroof: 'حروف',
 };
 

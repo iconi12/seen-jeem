@@ -359,7 +359,7 @@ export function SetupPage() {
           <Button size="lg" disabled={!ready || starting} onClick={() => void start()}>
             {starting ? 'جارٍ التحضير…' : 'ابدأ اللعب'}
           </Button>
-          {!ready && <span className="sj-setup__hint">اختر ٦ فئات للبدء</span>}
+          {!ready && <span className="sj-setup__hint">اختر 6 فئات للبدء</span>}
           <span className="sj-setup__spacer" />
           <Button variant="ghost" size="lg" onClick={() => navigate('/')}>
             رجوع

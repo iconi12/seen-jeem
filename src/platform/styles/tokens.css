@@ -4,115 +4,202 @@
    A future game may add an accent color; it must never
    redefine --brand or --btn.
 
-   ── ميدان ──
-   The app is designed DARK: a deep indigo table with the cards
-   lifted off it. The brand hue did not change — the same indigo
-   is here, lifted until it holds against a dark ground — so the
-   logo, the boards and the two team colours are all still
-   themselves. What changed is what they sit on.
+   ── فطنة, dark ──
+   Three colours and tints of them: a near-black ground, a cool
+   grey for text, and one blue. Cards are a step lighter than the
+   ground and separated by a hairline border rather than a shadow —
+   on near-black a shadow does nothing, the border is what lifts.
 
-   Every colour on the site resolves through this block. That is
-   the point, and it is why swapping the palette is one file:
-   anything that wrote a colour literally instead is a bug, and
-   the ones that existed are now tokens too (see "Status" below).
+   The values come from the Lovable design ("Fitna Dark Refresh"),
+   which wrote them in oklch. They are converted to hex here so the
+   rest of the CSS keeps working unchanged:
+     --page      oklch(0.12 0.005 260)   background
+     --surface   oklch(0.16 0.008 260)   card
+     --surface-2 oklch(0.21 0.01 260)    secondary / muted
+     --ink       oklch(0.93 0.005 260)   foreground
+     --ink-muted oklch(0.72 0.01 260)    muted-foreground
+     --btn       oklch(0.5 0.17 262)     primary
+     --brand     oklch(0.68 0.14 262)    accent-foreground
+
+   Every colour on the site resolves through this block. Anything
+   that writes a colour literally instead is a bug.
    ============================================================ */
 
 :root {
-  /* Declaring this is what stops browsers from force-inverting
-     form controls, scrollbars and autofill against the page —
-     the same reason it was declared `light` before. */
+  /* Stops browsers force-inverting form controls, scrollbars and
+     autofill against the page. */
   color-scheme: dark;
 
-  /* ── Surfaces ─────────────────────────────
-     `--page` is the table; `--surface` is a card ON the table and
-     is deliberately LIGHTER. That difference is the only thing
-     making a card read as raised on a dark ground — a shadow
-     alone does almost nothing down here. */
-  --page: #0b0e22;
-  --surface: #141936;
-  --surface-alt: #101430;
+  /* ── Surfaces ───────────────────────────── */
+  --page: #050607;
+  --surface: #0b0d11;
+  --surface-alt: #08090c;
   /* One step above --surface, for a panel that sits on a card. */
-  --surface-2: #1b2149;
+  --surface-2: #16181d;
 
   /* ── Brand ──────────────────────────────── */
-  --brand: #aab8ff;
-  --brand-deep: #8f9ef7;
-  --brand-tint: #1a2049;
-  --brand-border: #2f3870;
+  /* The light blue: links, highlighted words, check marks, values. */
+  --brand: #6796ee;
+  --brand-deep: #5584e0;
+  /* The blue at 15% on the ground — the icon tiles and soft chips. */
+  --brand-tint: #0c1526;
+  /* The hairline every card and field is drawn with. */
+  --brand-border: #1d1f24;
 
-  /* ── Interactive ─────────────────────────
-     #5a6bf0 was the obvious pick and carries white at 4.38:1 —
-     under the 4.5 minimum for the play chip and the sign-up
-     button. Two steps darker clears it at 5.14 and looks the
-     same on the page. */
-  --btn: #4d5ee8;
-  --btn-hover: #6270ff;
-  --btn-soft: #242c5c;
-  --btn-soft-hover: #2e376f;
-  --btn-soft-ink: #c6cfff;
-  /* A disabled control still has to be readable enough to tell WHAT is
-     disabled. #6a739f was 2.87:1 on --btn-soft. */
-  --btn-disabled-ink: #8b93c4;
-  /* The ghost button's edge. Literal #b0bbe6 before, which was a
-     light-page value and vanished down here. */
-  --btn-ghost-border: #3a4488;
+  /* ── Interactive ────────────────────────── */
+  /* White on #285cc2 is 6.2:1. */
+  --btn: #285cc2;
+  --btn-hover: #396ed6;
+  --btn-soft: #16181d;
+  --btn-soft-hover: #1e2228;
+  --btn-soft-ink: #e6e8eb;
+  --btn-disabled-ink: #80848a;
+  --btn-ghost-border: #2a2d33;
+  /* The blue as a glow/ring, for focus and the active-turn halo. */
+  --btn-ring: rgba(40, 92, 194, 0.35);
+  --btn-wash: rgba(40, 92, 194, 0.15);
 
   /* ── Text ───────────────────────────────── */
-  --ink: #eef0ff;
-  --ink-muted: #a7aed6;
-  /* Lifted from #7b82ad, which measured 4.61:1 on a card — over the line
-     on paper and under it on the two hint lines that actually use it. */
-  --ink-faint: #949bc7;
-  /* Ink for anything sitting ON a filled --btn or a team colour. */
+  --ink: #e6e8eb;
+  --ink-muted: #a1a5ab;
+  --ink-faint: #8a8e95;
+  /* Ink for anything sitting ON a filled --btn. */
   --on-accent: #ffffff;
 
+  /* ── Teams ──────────────────────────────── */
+  /* Bright, far apart from each other and from the blue free cells.
+     Text on them is the near-black ground (10.9:1 and 8.7:1). */
+  --team-a: #41d686;
+  --team-a-soft: #0e2a1c;
+  --team-b: #fe8c2c;
+  --team-b-soft: #2e1a09;
+  --on-team: #050607;
+
   /* ── States ─────────────────────────────── */
-  --grey-used: #1b2149;
-  --grey-used-ink: #5e659c;
-  --ok: #3fd9a2;
+  --grey-used: #111317;
+  --grey-used-ink: #4d5157;
+  --ok: #41d686;
   --warn: #f0b429;
-  --danger: #ff6b78;
+  --danger: #e5484d;
 
-  /* ── Status pairs ─────────────────────────
-     A soft background and an ink that reads ON it. These exist
-     because the old CSS wrote them as literals — a dark brown
-     (#7a5504) on a translucent amber, which was legible on white
-     and 1.6:1 on a dark card. Every badge, banner and pill now
-     takes the pair instead of inventing one. */
-  --ok-soft: #10312a;
-  --ok-ink: #6fe7bd;
-  --warn-soft: #33280d;
+  /* ── Status pairs ───────────────────────── */
+  /* A soft background and an ink that reads ON it. */
+  --ok-soft: #0e2a1c;
+  --ok-ink: #6fe7a8;
+  --warn-soft: #2e240b;
   --warn-ink: #f5c95c;
-  --danger-soft: #3a1620;
-  --danger-ink: #ff97a1;
+  --danger-soft: #2e1214;
+  --danger-ink: #ff9196;
 
-  /* The «قريباً» wash and the chip that sits sharp on top of it.
-     Both were white literals, which put a bright fog over a dark
-     card. */
-  --veil: rgba(11, 14, 34, 0.42);
-  --veil-chip: rgba(20, 25, 54, 0.94);
+  /* The «قريباً» wash and the chip that sits sharp on top of it. */
+  --veil: rgba(5, 6, 7, 0.5);
+  --veil-chip: rgba(11, 13, 17, 0.94);
+
+  /* ── Layers ─────────────────────────────── */
+  /* The sticky top bar: the ground at 80%, blurred behind. */
+  --header-bg: rgba(5, 6, 7, 0.8);
+  /* A full-width band a step off the ground (helpers section, board bar). */
+  --band-bg: rgba(11, 13, 17, 0.4);
+  /* An answered board cell. */
+  --used-cell: rgba(22, 24, 29, 0.5);
+  /* Behind a modal or a full-screen notice. */
+  --backdrop: rgba(0, 0, 0, 0.72);
+  /* The halo behind the hero logo. */
+  --glow: rgba(40, 92, 194, 0.22);
+
+  /* ── Layout ─────────────────────────────── */
+  /* The side margin grows with the screen, and content may run to
+     --page-max before it starts centring — so a wide monitor is filled
+     instead of showing a narrow column with empty sides. */
+  --gutter: clamp(16px, 4vw, 96px);
+  --page-max: 2400px;
 
   /* ── Shape ──────────────────────────────── */
-  --r-sm: 10px;
+  --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
-  --r-xl: 20px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
-  /* Black rather than tinted: an indigo shadow on an indigo
-     ground is invisible, and the card stops reading as raised.
-     Shallow, too — a heavy drop shadow down here reads as grime
-     around the card rather than as lift. */
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
-  --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.36);
-  --shadow-menu: 0 10px 28px rgba(0, 0, 0, 0.5);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.6);
+  /* Flat: the border does the lifting. Menus and modals still need a
+     shadow because they float over other content. */
+  --shadow-card: none;
+  --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.7);
 
   /* ── Type ───────────────────────────────── */
-  --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Noto Sans Arabic', 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* ── Motion ─────────────────────────────── */
   --t-fast: 0.18s ease-out;
   --t-base: 0.2s ease-out;
   --t-slow: 0.3s ease-out;
+}
+
+/* ============================================================
+   Light theme — the same three colours, inverted: a cool white
+   ground, near-black text, and the same blue (darkened a step
+   where it is used as text, so it holds 4.5:1 on white).
+   Switched on by <html data-theme="light"> (see lib/theme.ts).
+   ============================================================ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --page: #f6f7f9;
+  --surface: #ffffff;
+  --surface-alt: #f1f2f5;
+  --surface-2: #eceef2;
+
+  --brand: #2453b3;
+  --brand-deep: #1d4699;
+  --brand-tint: #e9effb;
+  --brand-border: #e0e3e9;
+
+  --btn: #285cc2;
+  --btn-hover: #1f4fae;
+  --btn-soft: #eceef2;
+  --btn-soft-hover: #e1e4ea;
+  --btn-soft-ink: #16181d;
+  --btn-disabled-ink: #858b94;
+  --btn-ghost-border: #d3d7de;
+  --btn-ring: rgba(40, 92, 194, 0.25);
+  --btn-wash: rgba(40, 92, 194, 0.08);
+
+  --ink: #111318;
+  --ink-muted: #5a606a;
+  --ink-faint: #6a707a;
+  --on-accent: #ffffff;
+
+  --team-a: #2fc477;
+  --team-a-soft: #e2f7eb;
+  --team-b: #f7811f;
+  --team-b-soft: #ffeedd;
+  --on-team: #050607;
+
+  --grey-used: #eceef2;
+  --grey-used-ink: #9aa0a9;
+  --ok: #1f9d5c;
+  --warn: #c98a00;
+  --danger: #d93036;
+
+  --ok-soft: #e2f6ea;
+  --ok-ink: #146c3f;
+  --warn-soft: #fdf3dc;
+  --warn-ink: #8a5a00;
+  --danger-soft: #fde8e9;
+  --danger-ink: #b3232f;
+
+  --veil: rgba(246, 247, 249, 0.55);
+  --veil-chip: rgba(255, 255, 255, 0.96);
+
+  --header-bg: rgba(246, 247, 249, 0.85);
+  --band-bg: #eef0f4;
+  --used-cell: #eef0f3;
+  --backdrop: rgba(17, 19, 24, 0.45);
+  --glow: rgba(40, 92, 194, 0.16);
+
+  --shadow-lift: 0 6px 18px rgba(16, 24, 40, 0.1);
+  --shadow-menu: 0 10px 28px rgba(16, 24, 40, 0.14);
+  --shadow-modal: 0 24px 60px rgba(16, 24, 40, 0.2);
 }

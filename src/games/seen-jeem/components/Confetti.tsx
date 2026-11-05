@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import './game.css';
 
-const COLORS = ['#3F51B5', '#6D83E8', '#DDE4FB', '#1FA97A', '#E0A21B', '#C8D0EE'] as const;
+const COLORS = ['#285CC2', '#6796EE', '#E6E8EB', '#41D686', '#FE8C2C', '#A1A5AB'] as const;
 const COUNT = 90;
 
 export function Confetti() {

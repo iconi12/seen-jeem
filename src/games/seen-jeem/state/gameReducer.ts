@@ -65,8 +65,8 @@ export function clockTeam(state: GameState): TeamIndex {
  * so these are fixed defaults rather than a palette to choose from.
  */
 const TEAM_DEFAULTS = [
-  { emoji: '🦅', color: '#3F51B5' },
-  { emoji: '🦉', color: '#6D83E8' },
+  { emoji: '🦅', color: '#285CC2' },
+  { emoji: '🦉', color: '#6796EE' },
 ] as const;
 
 function freshTeam(name: string, emoji: string, color: string): Team {

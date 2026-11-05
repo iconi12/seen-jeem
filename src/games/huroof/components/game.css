@@ -5,10 +5,11 @@
    ============================================================ */
 
 :root {
-  --hf-a: #1fa97a; /* الأخضر */
-  --hf-a-soft: #e4f6ef;
-  --hf-b: #e8833a; /* البرتقالي */
-  --hf-b-soft: #fdefe3;
+  /* The platform team tokens — green runs top↔bottom, orange right↔left. */
+  --hf-a: var(--team-a);
+  --hf-a-soft: var(--team-a-soft);
+  --hf-b: var(--team-b);
+  --hf-b-soft: var(--team-b-soft);
 }
 
 .hf {
@@ -47,11 +48,19 @@
   height: auto;
   display: block;
 }
+/* On the main screen the board grows with the screen — a television should
+   be filled by it — as far as the height allows (the board is about 1.15
+   times as wide as it is tall; 160px is the bar and the padding). */
+.hf__main > .hf-board {
+  width: min(100%, max(620px, calc((100vh - 160px) * 1.15)));
+}
 
 .hf-hex polygon {
-  fill: var(--surface);
-  stroke: var(--brand-border);
-  stroke-width: 3;
+  /* Free cells are solid blue with a dark letter; the page-coloured
+     stroke is what draws the gap between neighbours. */
+  fill: var(--btn);
+  stroke: var(--page);
+  stroke-width: 5;
   transition:
     fill var(--t-fast),
     stroke var(--t-fast);
@@ -59,7 +68,7 @@
 .hf-hex text {
   font-size: 36px;
   font-weight: 800;
-  fill: var(--brand);
+  fill: var(--page);
   pointer-events: none;
   user-select: none;
 }
@@ -68,11 +77,10 @@
   cursor: pointer;
 }
 .hf-hex--open:hover polygon {
-  fill: var(--brand-tint);
-  stroke: var(--btn);
+  fill: var(--brand);
 }
 .hf-hex--open:focus-visible polygon {
-  stroke: var(--btn);
+  stroke: var(--ink);
   stroke-width: 5;
 }
 .hf-hex--open:focus {
@@ -81,15 +89,13 @@
 
 .hf-hex--a polygon {
   fill: var(--hf-a);
-  stroke: var(--hf-a);
 }
 .hf-hex--b polygon {
   fill: var(--hf-b);
-  stroke: var(--hf-b);
 }
 .hf-hex--a text,
 .hf-hex--b text {
-  fill: #fff;
+  fill: var(--on-team);
 }
 
 /* ── The chosen hexagon ──────────────────────
@@ -100,12 +106,12 @@
    board, and the only one drawn bigger than its neighbours — two signals
    that survive distance, and neither of them colour alone. */
 .hf-hex--active polygon {
-  fill: var(--btn);
-  stroke: var(--btn);
+  fill: var(--ink);
+  stroke: var(--brand);
   stroke-width: 6;
 }
 .hf-hex--active text {
-  fill: #fff;
+  fill: var(--page);
   /* Bigger than the rest, which is the point — and it grows again with
      the hexagon under it, so the two together read from the sofa. */
   font-size: 44px;
@@ -126,8 +132,8 @@
 /* Hover must not out-shout the real choice: the chosen hexagon keeps its
    fill even while the cursor is over it. */
 .hf-hex--open.hf-hex--active:hover polygon {
-  fill: var(--btn);
-  stroke: var(--btn);
+  fill: var(--ink);
+  stroke: var(--brand);
 }
 
 /* ── Painted edges: the board says which way each team runs ── */
@@ -159,7 +165,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--ink);
 }
 .hf-qr__box {
   display: flex;
@@ -326,7 +332,7 @@
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(27, 28, 48, 0.3);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
   transition: transform 0.08s ease-out;
 }
 .hf-rebell svg {
@@ -566,7 +572,7 @@
   font-size: 34px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 12px 30px rgba(63, 81, 181, 0.35);
+  box-shadow: 0 12px 30px var(--btn-ring);
   transition: transform 0.08s ease-out, background var(--t-fast);
 }
 .hf-buzzer:active {
@@ -653,15 +659,14 @@
 .hf-award:active {
   transform: translateY(1px);
 }
-/* Dark ink, not white: white on #1fa97a is 2.99:1 and on #e8833a is
-   2.71:1 — both under the minimum even for a large bold label. The team
-   colours themselves are unchanged. */
+/* Dark ink, not white: the team colours are bright, and white on either
+   is under 3:1. */
 .hf-award--a {
-  color: #04231a;
+  color: var(--on-team);
   background: var(--hf-a);
 }
 .hf-award--b {
-  color: #2b1403;
+  color: var(--on-team);
   background: var(--hf-b);
 }
 
@@ -701,7 +706,7 @@
   margin: 0;
   font-size: 32px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--ink);
   text-align: center;
 }
 .hf-setup__sub {
@@ -856,12 +861,12 @@
 .hf-teampick__btn--A.is-on {
   background: var(--hf-a);
   border-color: var(--hf-a);
-  color: #04231a;
+  color: var(--on-team);
 }
 .hf-teampick__btn--B.is-on {
   background: var(--hf-b);
   border-color: var(--hf-b);
-  color: #2b1403;
+  color: var(--on-team);
 }
 .hf-teampick__btn:focus-visible {
   outline: 3px solid var(--brand);

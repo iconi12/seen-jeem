@@ -67,7 +67,7 @@ export function SaleControl({
       setPct(String(n));
       await onSaved(
         n > 0
-          ? `الخصم صار ${ar(n)}٪ على كل الباقات.`
+          ? `الخصم صار ${ar(n)}% على كل الباقات.`
           : 'أُلغي الخصم. الأسعار رجعت زي ما هي.',
       );
     } catch (e) {
@@ -85,18 +85,18 @@ export function SaleControl({
         <h3 className="sale__title" id="sale-h">
           خصم على كل الباقات
         </h3>
-        {saved > 0 && <span className="sale__live">شغّال الآن: {ar(saved)}٪</span>}
+        {saved > 0 && <span className="sale__live">شغّال الآن: {ar(saved)}%</span>}
       </div>
 
       <p className="sale__note">
-        ينطبق على السعر المعروض وعلى الدفع. وينحسب لأعلى ريال كامل: ٣٤ مع ٢٠٪ يطلع
-        ٦٫٨، فينخصم ٧ ويصير ٢٧.
+        ينطبق على السعر المعروض وعلى الدفع. وينحسب لأعلى ريال كامل: 34 مع 20% يطلع
+        6.8، فينخصم 7 ويصير 27.
       </p>
 
       <div className="sale__row">
         <div className="sale__field">
           <TextField
-            label="النسبة ٪"
+            label="النسبة %"
             id="sale-pct"
             type="number"
             min={0}
@@ -125,7 +125,7 @@ export function SaleControl({
 
       {!valid && pct.trim() !== '' && (
         <p className="auth__error" role="alert">
-          النسبة لازم تكون بين ٠ و١٠٠.
+          النسبة لازم تكون بين 0 و100.
         </p>
       )}
       {error && (

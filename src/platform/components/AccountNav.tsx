@@ -25,7 +25,7 @@ export function AccountNav() {
         <PlansMenu />
         <CartButton />
         <Link className="anav__link" to="/signin">
-          تسجيل الدخول
+          عندي حساب
         </Link>
         <Link className="anav__cta" to="/signup">
           إنشاء حساب

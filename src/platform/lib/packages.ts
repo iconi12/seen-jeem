@@ -1,4 +1,5 @@
 import { getSupabase } from './supabase';
+import { ar } from './arabic';
 import { PACKAGES, type Package } from '../brand';
 
 /**
@@ -49,8 +50,8 @@ export async function listPackages(): Promise<Package[]> {
       basePrice: Number.isFinite(base) ? base : price,
       salePercent: Number(r.sale_percent ?? 0) || 0,
       currency: r.currency,
-      perks: r.perks ?? [],
-      ...(r.badge ? { badge: r.badge } : {}),
+      perks: (r.perks ?? []).map(ar),
+      ...(r.badge ? { badge: ar(r.badge) } : {}),
     };
   });
 }

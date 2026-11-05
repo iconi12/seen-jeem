@@ -9,6 +9,8 @@ import { LIVE_GAMES, type GameEntry } from '../games/registry';
 import { hasSavedGame as hasSeenJeemGame } from '@games/seen-jeem/state/persistence';
 import { hasSavedGame as hasHuroofGame } from '@games/huroof/state/persistence';
 import { listGameCatalog } from '../lib/gameCatalog';
+import { CheckIcon } from '../components/icons';
+import { GameVisual } from './GameVisual';
 import './GamesPage.css';
 
 /**
@@ -45,11 +47,15 @@ function GameCard({ game }: { game: GameEntry }) {
           card itself so the veil above stays legible — a filter on the
           card would blur its own overlay too. */}
       <div className="gcard__inner">
+        <GameVisual gameId={game.id} />
         <h2 className="gcard__name">{game.nameAr}</h2>
         <p className="gcard__desc">{game.descriptionAr}</p>
         <ul className="gcard__facts">
           {game.factsAr.map((f) => (
-            <li key={f}>{f}</li>
+            <li key={f}>
+              <CheckIcon className="gcard__check" />
+              {f}
+            </li>
           ))}
         </ul>
         <div className="gcard__actions">

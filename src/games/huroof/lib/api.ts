@@ -9,6 +9,7 @@
  */
 
 import { getSupabase } from '@platform/lib/supabase';
+import { ar } from '@platform/lib/arabic';
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const client = getSupabase() as unknown as {
@@ -160,8 +161,8 @@ export async function hostCell(hostToken: string, hex: number): Promise<HostQues
   });
   return (rows ?? []).map((r) => ({
     id: r.question_id,
-    textAr: r.text_ar,
-    answerAr: r.answer_ar,
+    textAr: ar(r.text_ar),
+    answerAr: ar(r.answer_ar),
     isRepeat: r.is_repeat,
   }));
 }
@@ -180,8 +181,8 @@ export async function hostMore(hostToken: string, hex: number): Promise<HostQues
   });
   return (rows ?? []).map((r) => ({
     id: r.question_id,
-    textAr: r.text_ar,
-    answerAr: r.answer_ar,
+    textAr: ar(r.text_ar),
+    answerAr: ar(r.answer_ar),
     isRepeat: r.is_repeat,
   }));
 }

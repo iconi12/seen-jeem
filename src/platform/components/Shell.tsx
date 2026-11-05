@@ -2,11 +2,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ar } from '../lib/arabic';
 import { BRAND_NAME } from '../brand';
+import logoIcon from '../assets/logo-icon.png';
+import logoIconLight from '../assets/logo-icon-light.png';
+import { ThemeToggle } from './ThemeToggle';
 import './ui.css';
 
+/** The brain mark and the wordmark, as in every header and footer. */
 export function Logo({ to }: { to?: string }) {
   const inner = (
     <span className="plogo">
+      <img className="plogo__mark theme-dark-only" src={logoIcon} alt="" width={32} height={32} />
+      <img className="plogo__mark theme-light-only" src={logoIconLight} alt="" width={32} height={32} />
       <span className="plogo__text">{BRAND_NAME}</span>
     </span>
   );
@@ -35,6 +41,7 @@ export function TopBar({ lead, children }: { lead?: ReactNode; children?: ReactN
       {lead}
       <span className="ptopbar__spacer" />
       {children}
+      <ThemeToggle />
     </header>
   );
 }
@@ -42,12 +49,11 @@ export function TopBar({ lead, children }: { lead?: ReactNode; children?: ReactN
 export function Footer() {
   return (
     <footer className="pfooter">
-      <span>
-        {/* Not a · — next to Arabic-Indic digits it reads as ٠, turning
-            ٢٠٢٦ into ٢٠٢٦٠. See ppill__sep in ui.css. */}
-        {BRAND_NAME} — {ar(new Date().getFullYear())}
-      </span>
+      <Logo />
       <span className="pfooter__spacer" />
+      <span>
+        © {ar(new Date().getFullYear())} {BRAND_NAME}. جميع الحقوق محفوظة.
+      </span>
       <Link className="pfooter__link" to="/terms">
         الشروط
       </Link>

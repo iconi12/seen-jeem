@@ -14,7 +14,7 @@ function messageAr(raw: string): string {
   const m = raw.toLowerCase();
   if (m.includes('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
   if (m.includes('already registered')) return 'هذا البريد مسجّل مسبقاً. سجّل الدخول بدلاً من ذلك.';
-  if (m.includes('password should be at least')) return 'كلمة المرور قصيرة جداً (٦ أحرف على الأقل).';
+  if (m.includes('password should be at least')) return 'كلمة المرور قصيرة جداً (6 أحرف على الأقل).';
   if (m.includes('unable to validate email')) return 'صيغة البريد الإلكتروني غير صحيحة.';
   if (m.includes('email not confirmed')) return 'لم يتم تأكيد البريد بعد. راجع بريدك الإلكتروني.';
   return 'تعذّر إتمام العملية. حاول مرة أخرى.';

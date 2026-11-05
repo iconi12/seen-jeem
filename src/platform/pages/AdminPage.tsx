@@ -314,9 +314,9 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                 <thead>
                   <tr>
                     <th scope="col">الفئة</th>
-                    <th scope="col">١٠٠</th>
-                    <th scope="col">٣٠٠</th>
-                    <th scope="col">٥٠٠</th>
+                    <th scope="col">100</th>
+                    <th scope="col">300</th>
+                    <th scope="col">500</th>
                     <th scope="col">
                       {/* The long word does not fit a phone's column, and
                           overlapped «ألعاب» beside it. */}
@@ -531,6 +531,11 @@ function NewCategoryPanel({
       return;
     }
     setFileName(file.name);
+    // The file is usually named after the category («سيارات.csv»), and an
+    // empty name was the one thing that kept «أضف» greyed out with no
+    // explanation. Filled only when the field is still empty.
+    const stem = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 30);
+    if (stem) setName((current) => (current.trim() ? current : stem));
     setParsed(parseQuestionCsv(await file.text()));
   }
 
@@ -624,7 +629,7 @@ function NewCategoryPanel({
           result.sampled && result.sampled > 0
             ? ` وفيها عيّنة مجانية من ${ar(result.sampled)} أسئلة.`
             : caveat === ''
-              ? ' بس بلا عيّنة مجانية — تحتاج ٤ أسئلة في كل مستوى.'
+              ? ' بس بلا عيّنة مجانية — تحتاج 4 أسئلة في كل مستوى.'
               : '';
         await onDone(
           `أُضيفت الفئة «${category.name_ar}» مع ${ar(result.inserted)} سؤالاً.${caveat}${sample}`,
@@ -722,7 +727,7 @@ function NewCategoryPanel({
           <div className="admin__hint">
             <p>
               الأعمدة المطلوبة: <code>question</code>، <code>answer</code>،{' '}
-              <code>points</code>. النقاط ١٠٠ أو ٣٠٠ أو ٥٠٠.
+              <code>points</code>. النقاط 100 أو 300 أو 500.
             </p>
             {/* Both of these were added after the first version of this
                 screen, and neither is discoverable from the form itself. */}
@@ -817,7 +822,7 @@ function NewCategoryPanel({
                   ))}
                 </ul>
                 <p className="admin__issuesmore">
-                  إذا كل واحد من الفريق يرقّم من ١، خلّ كل واحد يبدأ اسم ملفاته
+                  إذا كل واحد من الفريق يرقّم من 1، خلّ كل واحد يبدأ اسم ملفاته
                   باسمه — مثلاً <code>saud-1.mp4</code> و<code>nora-1.mp4</code>.
                 </p>
               </div>
@@ -840,8 +845,8 @@ function NewCategoryPanel({
 
             {mediaCheck.oversized.length > 0 && (
               <p className="admin__hidden" role="status">
-                {ar(mediaCheck.oversized.length)} مقطع أكبر من ٣ ميجا. بيشتغل، بس
-                مقطع ١٥ ثانية مضغوط زين يطلع أقل من ميجا — والفرق يبان على نت
+                {ar(mediaCheck.oversized.length)} مقطع أكبر من 3 ميجا. بيشتغل، بس
+                مقطع 15 ثانية مضغوط زين يطلع أقل من ميجا — والفرق يبان على نت
                 ضعيف في نص اللعبة.
               </p>
             )}
@@ -854,9 +859,9 @@ function NewCategoryPanel({
               {fileName} — {ar(parsed.rows.length)} سؤالاً صالحاً
             </p>
             <div className="admin__counts">
-              <span>١٠٠: {ar(parsed.counts[100])}</span>
-              <span>٣٠٠: {ar(parsed.counts[300])}</span>
-              <span>٥٠٠: {ar(parsed.counts[500])}</span>
+              <span>100: {ar(parsed.counts[100])}</span>
+              <span>300: {ar(parsed.counts[300])}</span>
+              <span>500: {ar(parsed.counts[500])}</span>
               <span className="admin__gamespill">تكفي {ar(parsed.games)} مباراة</span>
             </div>
 
@@ -909,14 +914,14 @@ function NewCategoryPanel({
         {cannotFillABoard && (
           <p className="admin__hidden" role="status">
             هذا الملف ما يكفي مباراة: كل مباراة تحتاج سؤالين على الأقل في كل
-            من ١٠٠ و٣٠٠ و٥٠٠. الفئة راح تنحفظ، بس ما تظهر في اختيار الفئات
+            من 100 و300 و500. الفئة راح تنحفظ، بس ما تظهر في اختيار الفئات
             لين تكتمل.
           </p>
         )}
         {noSample && !cannotFillABoard && (
           <p className="admin__hidden" role="status">
             ما راح تاخذ عيّنة مجانية: العيّنة تسحب سؤالين من كل مستوى، فالفئة
-            تحتاج ٤ أسئلة على الأقل في كل من ١٠٠ و٣٠٠ و٥٠٠ عشان يبقى للنسخة
+            تحتاج 4 أسئلة على الأقل في كل من 100 و300 و500 عشان يبقى للنسخة
             المدفوعة نصيبها. الفئة راح تنحفظ وتشتغل مدفوعة عادي، بس ما تظهر
             في النسخة المجانية.
           </p>
@@ -942,6 +947,11 @@ function NewCategoryPanel({
                 ? 'أضف الفئة واستورد الأسئلة'
                 : 'أضف الفئة'}
         </Button>
+        {/* Say why the button is grey. A disabled button with no reason
+            reads as a broken page. */}
+        {!name.trim() && (
+          <p className="admin__hint">اكتب اسم الفئة فوق عشان تقدر تضيفها.</p>
+        )}
         {blocked && (
           <p className="admin__hint">
             الملف لا يحتوي على صفوف صالحة. صحّح المشاكل أعلاه أو أزل الملف.

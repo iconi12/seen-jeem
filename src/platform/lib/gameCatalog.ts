@@ -1,4 +1,5 @@
 import { getSupabase } from './supabase';
+import { ar } from './arabic';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
 
 /**
@@ -44,9 +45,9 @@ export async function listGameCatalog(): Promise<GameEntry[]> {
       if (!base) return null;
       return {
         ...base,
-        nameAr: r.name_ar,
-        descriptionAr: r.description_ar || base.descriptionAr,
-        factsAr: r.facts_ar?.length ? r.facts_ar : base.factsAr,
+        nameAr: ar(r.name_ar),
+        descriptionAr: ar(r.description_ar || base.descriptionAr),
+        factsAr: (r.facts_ar?.length ? r.facts_ar : base.factsAr).map(ar),
         comingSoon: r.coming_soon ?? false,
       };
     })
