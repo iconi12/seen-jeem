@@ -965,3 +965,39 @@ select.pfield {
   font-size: 13px;
   color: var(--ink-muted);
 }
+
+/* «صور الفئات (CSV)»: each category that will change, with its new picture. */
+.admin__imglist {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.admin__imglist li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.admin__imglist img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: calc(var(--r-md) - 4px);
+  background: var(--brand-tint);
+}
+.admin__imgname {
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.admin__imgnote {
+  font-size: 12px;
+  color: var(--ink-muted);
+}

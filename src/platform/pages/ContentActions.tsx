@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '../components';
+import { Button, Card } from '../components';
 import { ar } from '../lib/arabic';
 import {
   importQuestions,
   listQuestions,
+  setCategoryImage,
   type AdminCategory,
   type ImportSummary,
 } from '../lib/admin';
+import { matchCategoryImages, type CategoryImagesResult } from '../lib/categoryImagesCsv';
 import { checkMedia, uploadQuestionMedia, type UploadProgress } from '../lib/questionMedia';
 import { onlyNewQuestions, parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
 import {
@@ -391,5 +393,157 @@ export function UpdateQuestionsPanel({
       )}
       <MediaBlockedHint check={mediaCheck} />
     </div>
+  );
+}
+
+/* ── Category pictures from a sheet ──────────────────────── */
+
+/**
+ * A CSV of category name + picture link. Each name is matched to the
+ * category of that name and, after a preview, its picture is set to the
+ * link. Nothing is written until the button is pressed.
+ */
+export function CategoryImagesPanel({
+  categories,
+  onDone,
+}: {
+  categories: AdminCategory[];
+  onDone: (msg: string) => void | Promise<void>;
+}) {
+  const [fileName, setFileName] = useState('');
+  const [result, setResult] = useState<CategoryImagesResult | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState('');
+
+  async function onFile(file: File | undefined) {
+    setError('');
+    if (!file) {
+      setResult(null);
+      setFileName('');
+      return;
+    }
+    setFileName(file.name);
+    setResult(matchCategoryImages(await file.text(), categories));
+  }
+
+  const toApply = (result?.matches ?? []).filter((m) => !m.unchanged);
+  const same = (result?.matches.length ?? 0) - toApply.length;
+  const jobs = toApply.flatMap((m) => m.categories.map((c) => ({ id: c.id, url: m.url })));
+
+  async function apply() {
+    if (jobs.length === 0 || progress) return;
+    setError('');
+    setProgress({ done: 0, total: jobs.length });
+    let done = 0;
+    try {
+      for (const job of jobs) {
+        await setCategoryImage(job.id, job.url);
+        done += 1;
+        setProgress({ done, total: jobs.length });
+      }
+      await onDone(`تحدّثت صورة ${ar(done)} فئة.`);
+    } catch (e) {
+      // Some may already be saved; say how many, so a retry makes sense.
+      setError(
+        `${e instanceof Error ? e.message : 'تعذّر حفظ الصور.'} — انحفظت ${ar(done)} من ${ar(
+          jobs.length,
+        )} قبل الخطأ.`,
+      );
+      setProgress(null);
+    }
+  }
+
+  const problems = [...(result?.unmatched ?? []), ...(result?.problems ?? [])].sort(
+    (a, b) => a.line - b.line,
+  );
+
+  return (
+    <Card className="admin__panel">
+      <h3 className="admin__paneltitle">صور الفئات من ملف</h3>
+      <p className="admin__hint">
+        ملف CSV فيه عمودين: <code>section</code> (اسم الفئة) و<code>url</code> (رابط
+        الصورة، يبدأ بـ https). كل اسم يطابق فئة، تصير صورتها هذا الرابط.
+      </p>
+
+      <div className="admin__upload">
+        <div className="admin__filerow">
+          <input
+            id="admin-images-csv"
+            type="file"
+            accept=".csv,text/csv"
+            className="admin__fileinput"
+            disabled={progress !== null}
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+          <label className="admin__filebtn" htmlFor="admin-images-csv">
+            اختر ملفاً
+          </label>
+          <span className={`admin__filename${fileName ? '' : ' is-empty'}`}>
+            {fileName || 'لم يُختر ملف بعد'}
+          </span>
+        </div>
+      </div>
+
+      {result && (
+        <>
+          <p className="admin__updatesplit" role="status">
+            <b>{ar(toApply.length)} فئة بتتغيّر صورتها</b>
+            {same > 0 && `، و${ar(same)} صورتها نفس الرابط من قبل`}
+            {problems.length > 0 && `، و${ar(problems.length)} سطر ما ينفع`}.
+          </p>
+
+          {toApply.length > 0 && (
+            <ul className="admin__imglist">
+              {toApply.map((m) => (
+                <li key={m.line}>
+                  <img src={m.url} alt="" referrerPolicy="no-referrer" loading="lazy" />
+                  <span className="admin__imgname">
+                    {m.categories[0]?.name_ar}
+                    {m.categories.length > 1 && ` (${ar(m.categories.length)} فئات بنفس الاسم)`}
+                  </span>
+                  {m.categories.some((c) => c.image_url) && (
+                    <span className="admin__imgnote">تستبدل الصورة الحالية</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {problems.length > 0 && (
+            <div className="admin__issues" role="alert">
+              <p className="admin__issueshead">هذه الأسطر ما راح تُستخدم:</p>
+              <ul>
+                {problems.slice(0, 20).map((p, i) => (
+                  <li key={i}>
+                    {p.line > 0 ? `سطر ${ar(p.line)}: ` : ''}
+                    {p.name ? `«${p.name}» — ` : ''}
+                    {p.message}
+                  </li>
+                ))}
+              </ul>
+              {problems.length > 20 && (
+                <p className="admin__issuesmore">و{ar(problems.length - 20)} غيرها…</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {result && (
+        <Button disabled={jobs.length === 0 || progress !== null} onClick={() => void apply()}>
+          {progress
+            ? `جارٍ الحفظ ${ar(progress.done)}/${ar(progress.total)}…`
+            : jobs.length > 0
+              ? `طبّق الصور على ${ar(jobs.length)} فئة`
+              : 'ما فيه صور جديدة'}
+        </Button>
+      )}
+    </Card>
   );
 }
