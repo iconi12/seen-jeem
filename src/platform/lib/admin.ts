@@ -48,8 +48,30 @@ export interface AdminSection {
   categories: AdminCategory[];
 }
 
-export function listContent(): Promise<AdminSection[]> {
-  return rpc<AdminSection[] | null>('admin_list_content').then((r) => r ?? []);
+export interface AdminContent {
+  sections: AdminSection[];
+  /** Categories created with «بدون قسم». Players see them under «أخرى». */
+  loose: AdminCategory[];
+}
+
+export async function listContent(): Promise<AdminContent> {
+  // The categories with no section come back as one extra entry whose
+  // id is null, after the real sections.
+  const all = (await rpc<(Omit<AdminSection, 'id'> & { id: string | null })[] | null>(
+    'admin_list_content',
+  )) ?? [];
+  return {
+    sections: all.filter((s): s is AdminSection => s.id !== null),
+    loose: all.filter((s) => s.id === null).flatMap((s) => s.categories),
+  };
+}
+
+/** Move a category into a section, or out of every section with null. */
+export function moveCategory(categoryId: string, sectionId: string | null): Promise<void> {
+  return rpc<void>('admin_set_category_section', {
+    p_category_id: categoryId,
+    p_section_id: sectionId,
+  });
 }
 
 export function createSection(title: string, published: boolean) {

@@ -76,3 +76,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/hardening.test.sql"
 
 echo "▸ tests: deleting content"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/delete.test.sql"
+
+echo "▸ tests: categories with no section"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/sections.test.sql"

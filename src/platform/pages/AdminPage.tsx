@@ -13,7 +13,9 @@ import {
   deleteSection,
   importQuestions,
   listContent,
+  moveCategory,
   setSectionPublished,
+  type AdminCategory,
   type AdminSection,
   type ImportSummary,
 } from '../lib/admin';
@@ -162,6 +164,9 @@ export function AdminPage() {
 
 function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const [sections, setSections] = useState<AdminSection[] | null>(null);
+  // Categories made with «بدون قسم»: listed in a group of their own at the
+  // end, so they can be found, edited and moved into a section.
+  const [loose, setLoose] = useState<AdminCategory[]>([]);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>('none');
   // One open at a time: the editor fetches a category's questions, and
@@ -173,6 +178,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   // Remounts the question editor after an update, so it lists the new rows.
   const [editorKey, setEditorKey] = useState(0);
   const [deletingSection, setDeletingSection] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState('');
 
   // The editor renders below the whole section table, so on a section with
   // several categories the panel you just opened can land off-screen and
@@ -180,6 +186,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setCatAction('none');
+    setMoveError('');
     if (!openCategory) return;
     editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [openCategory]);
@@ -187,7 +194,9 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   const load = useCallback(async () => {
     setError('');
     try {
-      setSections(await listContent());
+      const content = await listContent();
+      setSections(content.sections);
+      setLoose(content.loose);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذّر تحميل المحتوى.');
     }
@@ -221,16 +230,54 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
     await load();
   }
 
+  async function move(cat: AdminCategory, sectionId: string | null) {
+    setMoveError('');
+    try {
+      await moveCategory(cat.id, sectionId);
+      const to = sections?.find((s) => s.id === sectionId);
+      onNotice(
+        to
+          ? `انتقلت الفئة «${cat.name_ar}» إلى قسم «${to.title_ar}».`
+          : `صارت الفئة «${cat.name_ar}» بدون قسم.`,
+      );
+      await load();
+      // The editor now sits under a different section card.
+      setTimeout(() => editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+    } catch (e) {
+      setMoveError(e instanceof Error ? e.message : 'تعذّر نقل الفئة.');
+    }
+  }
+
+  // The real sections, then the categories with no section as a group of
+  // their own. That group has no switch and no delete: it is not a row in
+  // the database, just the place those categories are listed.
+  const groups = useMemo(() => {
+    const list: (AdminSection & { loose?: boolean })[] = [...(sections ?? [])];
+    if (loose.length > 0) {
+      list.push({
+        id: '__loose',
+        title_ar: 'بدون قسم',
+        is_published: true,
+        sort_order: 0,
+        categories: loose,
+        loose: true,
+      });
+    }
+    return list;
+  }, [sections, loose]);
+
   const openCat = useMemo(
-    () => (sections ?? []).flatMap((s) => s.categories).find((c) => c.id === openCategory) ?? null,
-    [sections, openCategory],
+    () => groups.flatMap((s) => s.categories).find((c) => c.id === openCategory) ?? null,
+    [groups, openCategory],
   );
+  const openCatSection =
+    (sections ?? []).find((s) => openCat && s.categories.includes(openCat))?.id ?? '';
 
   // The binding number is the weakest category, not the total: a game needs
   // six categories that can each fill all three levels, so one thin category
   // is what actually stops a match from being dealt.
   const totals = useMemo(() => {
-    const cats = (sections ?? []).flatMap((s) => s.categories);
+    const cats = groups.flatMap((s) => s.categories);
     return {
       sections: (sections ?? []).length,
       categories: cats.length,
@@ -238,7 +285,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
       pictured: cats.reduce((n, c) => n + c.pictured, 0),
       thin: cats.filter((c) => c.games === 0).length,
     };
-  }, [sections]);
+  }, [sections, groups]);
 
   return (
     <>
@@ -307,13 +354,13 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {!error && !sections && <Spinner label="جارٍ تحميل المحتوى…" />}
 
-      {sections?.length === 0 && (
+      {sections && groups.length === 0 && (
         <Card>
           <p className="admin__empty">لا توجد أقسام بعد. ابدأ بإضافة قسم جديد.</p>
         </Card>
       )}
 
-      {sections?.map((section) => (
+      {sections && groups.map((section) => (
         <Card
           key={section.id}
           pad="none"
@@ -324,27 +371,36 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
               <h3 className="admin__sectiontitle">{section.title_ar}</h3>
               <span className="admin__count">{ar(section.categories.length)} فئة</span>
             </div>
-            <div className="admin__sectionctl">
-              <Toggle
-                ariaLabel={`نشر ${section.title_ar}`}
-                on={section.is_published}
-                onLabel="منشور"
-                offLabel="غير منشور"
-                onChange={() => void togglePublished(section)}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="admin__delbtn"
-                aria-expanded={deletingSection === section.id}
-                onClick={() =>
-                  setDeletingSection(deletingSection === section.id ? null : section.id)
-                }
-              >
-                احذف القسم
-              </Button>
-            </div>
+            {!section.loose && (
+              <div className="admin__sectionctl">
+                <Toggle
+                  ariaLabel={`نشر ${section.title_ar}`}
+                  on={section.is_published}
+                  onLabel="منشور"
+                  offLabel="غير منشور"
+                  onChange={() => void togglePublished(section)}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="admin__delbtn"
+                  aria-expanded={deletingSection === section.id}
+                  onClick={() =>
+                    setDeletingSection(deletingSection === section.id ? null : section.id)
+                  }
+                >
+                  احذف القسم
+                </Button>
+              </div>
+            )}
           </div>
+
+          {section.loose && (
+            <p className="admin__hint admin__loosehint">
+              فئات انضافت بدون قسم. اللاعبين يشوفونها تحت «أخرى». افتح أي فئة
+              واختر لها قسم من قائمة «القسم».
+            </p>
+          )}
 
           {deletingSection === section.id && (
             <DeleteConfirm
@@ -486,6 +542,22 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                   فئة «{openCat.name_ar}»
                 </h4>
                 <div className="admin__actions">
+                  <label className="admin__move">
+                    <span>القسم</span>
+                    <select
+                      className="pfield"
+                      value={openCatSection}
+                      onChange={(e) => void move(openCat, e.target.value || null)}
+                    >
+                      <option value="">بدون قسم</option>
+                      {(sections ?? []).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title_ar}
+                          {s.is_published ? '' : ' (غير منشور)'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -505,6 +577,12 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                   </Button>
                 </div>
               </div>
+
+              {moveError && (
+                <p className="auth__error" role="alert">
+                  {moveError}
+                </p>
+              )}
 
               {catAction === 'delete' && (
                 <DeleteConfirm
