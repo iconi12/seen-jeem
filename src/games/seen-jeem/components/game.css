@@ -1691,9 +1691,26 @@
   width: auto;
 }
 
+/* After the reveal the question's picture is a reminder, not the subject:
+   the answer (and its own picture) needs the room. Same for the question's
+   clip, which sits in the same place. */
+.sj-reveal__head .sj-img,
+.sj-reveal__head .sj-vid {
+  flex-basis: 100%;
+  margin-top: 10px;
+}
+.sj-reveal__head .sj-img img,
+.sj-reveal__head .sj-vid video {
+  max-height: min(16vh, 180px);
+}
+
 @media (max-width: 767px) {
   .sj-img img {
     max-height: 30vh;
+  }
+  .sj-reveal__head .sj-img img,
+  .sj-reveal__head .sj-vid video {
+    max-height: 14vh;
   }
   .sj-img--answer img {
     min-height: 0;
