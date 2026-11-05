@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuestionCsv } from './questionCsv';
+import { onlyNewQuestions, parseQuestionCsv } from './questionCsv';
 
 const HEAD = 'question,answer,points\n';
 
@@ -208,5 +208,63 @@ describe('issue messages', () => {
       expect(r.issues).toEqual([]);
       expect(r.rows).toHaveLength(1);
     });
+  });
+});
+
+describe('onlyNewQuestions (re-uploading a category file)', () => {
+  const file = parseQuestionCsv(
+    [
+      'question,answer,points,video',
+      'سؤال قديم,جواب,100,',
+      'سؤال جديد,جواب,300,new.mp4',
+      'ما اسم الشخصية؟,سالم,500,',
+      'ما اسم الشخصية؟,نورة,500,',
+    ].join('\n'),
+  );
+
+  it('drops the rows the category already holds and keeps the rest', () => {
+    const r = onlyNewQuestions(file, [
+      { text_ar: 'سؤال قديم', answer_ar: 'جواب' },
+      { text_ar: 'ما اسم الشخصية؟', answer_ar: 'سالم' },
+    ]);
+    expect(r.existing).toBe(2);
+    expect(r.parsed.rows.map((q) => q.answer_ar)).toEqual(['جواب', 'نورة']);
+    expect(r.parsed.rows[0]?.text_ar).toBe('سؤال جديد');
+  });
+
+  it('matches on question AND answer, like the database', () => {
+    // Same prompt, different answer: a different picture question.
+    const r = onlyNewQuestions(file, [{ text_ar: 'ما اسم الشخصية؟', answer_ar: 'خالد' }]);
+    expect(r.existing).toBe(0);
+    expect(r.parsed.rows).toHaveLength(4);
+  });
+
+  it('ignores spacing differences against what is stored', () => {
+    const r = onlyNewQuestions(file, [{ text_ar: '  سؤال   قديم ', answer_ar: 'جواب ' }]);
+    expect(r.existing).toBe(1);
+  });
+
+  it('recounts levels, games and clips for the new rows only', () => {
+    const r = onlyNewQuestions(file, [{ text_ar: 'سؤال قديم', answer_ar: 'جواب' }]);
+    expect(r.parsed.counts).toEqual({ 100: 0, 300: 1, 500: 2 });
+    expect(r.parsed.games).toBe(0);
+    expect(r.parsed.mediaFiles).toEqual(['new.mp4']);
+
+    const none = onlyNewQuestions(file, [{ text_ar: 'سؤال جديد', answer_ar: 'جواب' }]);
+    expect(none.parsed.mediaFiles).toEqual([]);
+  });
+
+  it('keeps the file issues, so a broken row is still reported', () => {
+    const broken = parseQuestionCsv('question,answer,points\nسؤال,جواب,200\n');
+    const r = onlyNewQuestions(broken, []);
+    expect(r.parsed.issues).toHaveLength(1);
+    expect(r.parsed.rows).toEqual([]);
+  });
+
+  it('with nothing stored, everything is new', () => {
+    const r = onlyNewQuestions(file, []);
+    expect(r.existing).toBe(0);
+    expect(r.parsed.rows).toEqual(file.rows);
+    expect(r.parsed.counts).toEqual(file.counts);
   });
 });

@@ -5,6 +5,7 @@
  */
 
 import { getSupabase } from './supabase';
+import { removeQuestionMedia } from './questionMedia';
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const client = getSupabase() as unknown as {
@@ -88,6 +89,37 @@ export async function setSectionPublished(id: string, published: boolean): Promi
     .update({ is_published: published })
     .eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+/* ── Deleting ────────────────────────────────────────────────
+   The rows go in one database call; the uploaded files behind them
+   are removed afterwards through Storage, because SQL cannot reach
+   them. That second step is best-effort: a file left behind costs a
+   few kilobytes, while failing the delete over it would leave the
+   admin unsure whether the category is gone (it is). */
+
+export interface DeleteResult {
+  name_ar: string;
+  categories: number;
+  questions: number;
+}
+
+interface DeleteResponse extends DeleteResult {
+  /** Media URLs that only the deleted questions used. */
+  media: string[] | null;
+}
+
+export async function deleteCategory(id: string): Promise<DeleteResult> {
+  const r = await rpc<DeleteResponse>('admin_delete_category', { p_category_id: id });
+  await removeQuestionMedia(r.media ?? []);
+  return { name_ar: r.name_ar, categories: r.categories, questions: r.questions };
+}
+
+/** The section and every category in it, with all their questions. */
+export async function deleteSection(id: string): Promise<DeleteResult> {
+  const r = await rpc<DeleteResponse>('admin_delete_section', { p_section_id: id });
+  await removeQuestionMedia(r.media ?? []);
+  return { name_ar: r.name_ar, categories: r.categories, questions: r.questions };
 }
 
 export interface ImportOutcome {

@@ -302,6 +302,61 @@ function stripFileKeys(r: ParsedQuestion): ParsedQuestion & {
   return { ...rest };
 }
 
+/**
+ * Which of these URLs are files in OUR bucket, as bucket paths.
+ *
+ * A question's picture may be any https link — a file elsewhere is not
+ * ours to delete — so only URLs under this project's public bucket prefix
+ * are kept. Query strings are dropped and the path decoded, because the
+ * Storage API takes the object name, not its URL.
+ */
+export function mediaPaths(urls: readonly string[], publicPrefix: string): string[] {
+  const out = new Set<string>();
+  for (const url of urls) {
+    if (!url.startsWith(publicPrefix)) continue;
+    const rest = url.slice(publicPrefix.length).split(/[?#]/)[0] ?? '';
+    if (!rest) continue;
+    try {
+      out.add(decodeURIComponent(rest));
+    } catch {
+      out.add(rest);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Removes the bucket files behind deleted questions. Best-effort: the rows
+ * are already gone by the time this runs, so a failure here only leaves an
+ * unreferenced file behind, and is logged rather than thrown.
+ */
+export async function removeQuestionMedia(urls: readonly string[]): Promise<void> {
+  if (urls.length === 0) return;
+  const client = getSupabase() as unknown as {
+    storage: {
+      from: (bucket: string) => {
+        remove: (paths: string[]) => PromiseLike<{ error: { message: string } | null }>;
+        getPublicUrl: (path: string) => { data: { publicUrl: string } };
+      };
+    };
+  };
+  const bucket = client.storage.from(MEDIA_BUCKET);
+  // The URL of an object named "x", minus the "x": exactly the prefix every
+  // file uploaded by uploadQuestionMedia starts with.
+  const probe = bucket.getPublicUrl('x').data.publicUrl;
+  const paths = mediaPaths(urls, probe.slice(0, -1));
+
+  // Storage takes at most 1000 names per call.
+  for (let i = 0; i < paths.length; i += 1000) {
+    try {
+      const { error } = await bucket.remove(paths.slice(i, i + 1000));
+      if (error) console.warn('removing question media failed', error.message);
+    } catch (err: unknown) {
+      console.warn('removing question media failed', err);
+    }
+  }
+}
+
 /** «١٫٤ ميجا» — sizes a person can argue with. */
 export function humanBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} بايت`;

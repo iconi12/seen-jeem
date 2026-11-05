@@ -250,6 +250,14 @@ export function parseQuestionCsv(input: string): ParseResult {
     });
   });
 
+  return { ...summarise(rows), issues };
+}
+
+/** Counts, games and clip list for a set of rows. */
+function summarise(rows: ParsedQuestion[]): Omit<ParseResult, 'issues'> {
+  const counts: Record<PointValue, number> = { 100: 0, 300: 0, 500: 0 };
+  for (const r of rows) counts[r.points]++;
+
   // A game takes 2 questions at each value, so the weakest value binds.
   const games = Math.floor(Math.min(counts[100], counts[300], counts[500]) / 2);
 
@@ -261,5 +269,38 @@ export function parseQuestionCsv(input: string): ParseResult {
     ),
   ];
 
-  return { rows, issues, counts, games, mediaFiles };
+  return { rows, counts, games, mediaFiles };
+}
+
+/** A question is its text AND its answer — the same key the database uses. */
+function questionKey(text: string, answer: string): string {
+  return `${normalise(text)}\u0000${normalise(answer)}`;
+}
+
+export interface NewQuestions {
+  /** The file cut down to the rows the category does not have yet. */
+  parsed: ParseResult;
+  /** Rows skipped because the category already has that question. */
+  existing: number;
+}
+
+/**
+ * Re-uploading a category's file with more questions added: keeps only the
+ * rows the category does not already hold. Questions already there are not
+ * sent at all, so nothing about them changes — not their pictures, not
+ * their level, not their play history.
+ */
+export function onlyNewQuestions(
+  parsed: ParseResult,
+  have: ReadonlyArray<{ text_ar: string; answer_ar: string }>,
+): NewQuestions {
+  // Rows repeated within the file never get here: the parser already
+  // reports them as issues and keeps the first.
+  const known = new Set(have.map((q) => questionKey(q.text_ar, q.answer_ar)));
+  const fresh = parsed.rows.filter((r) => !known.has(questionKey(r.text_ar, r.answer_ar)));
+
+  return {
+    parsed: { ...summarise(fresh), issues: parsed.issues },
+    existing: parsed.rows.length - fresh.length,
+  };
 }

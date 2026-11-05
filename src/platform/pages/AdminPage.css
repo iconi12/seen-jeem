@@ -832,3 +832,83 @@ select.pfield {
     gap: 10px;
   }
 }
+
+/* ── Delete and update ────────────────────── */
+
+.admin__sectionctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Ghost, but red: a delete should never look like the safe choice. */
+.admin__delbtn.pbtn--ghost {
+  color: var(--danger-ink);
+}
+.admin__delbtn.pbtn--ghost:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+.admin__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r-lg);
+  background: var(--danger-soft);
+}
+.admin__section > .admin__confirm {
+  margin: 0;
+}
+.admin__confirmtext {
+  margin: 0;
+  color: var(--danger-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.admin__editorhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.admin__editorhead .admin__editortitle {
+  margin: 0;
+}
+
+.admin__update {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--btn);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.admin__update > .pbtn {
+  align-self: flex-start;
+}
+.admin__updatetitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.admin__updatesplit {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+.admin__updatesplit b {
+  color: var(--brand);
+}

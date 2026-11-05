@@ -73,3 +73,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/reports.test.sql"
 
 echo "▸ tests: hardening"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/hardening.test.sql"
+
+echo "▸ tests: deleting content"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/delete.test.sql"

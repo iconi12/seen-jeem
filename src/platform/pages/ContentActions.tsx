@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '../components';
+import { ar } from '../lib/arabic';
+import {
+  importQuestions,
+  listQuestions,
+  type AdminCategory,
+  type ImportSummary,
+} from '../lib/admin';
+import { checkMedia, uploadQuestionMedia, type UploadProgress } from '../lib/questionMedia';
+import { onlyNewQuestions, parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
+import {
+  DbErrors,
+  isMediaBlocked,
+  MediaBlockedHint,
+  MediaPicker,
+  MediaReport,
+  ParsePreview,
+} from './ImportReports';
+
+/* ── Delete, with a second press ─────────────────────────── */
+
+/**
+ * The box that appears under a section or category header after «احذف».
+ * Says exactly what will go, because nothing here can be undone.
+ */
+export function DeleteConfirm({
+  warning,
+  onConfirm,
+  onCancel,
+}: {
+  warning: string;
+  onConfirm: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذّر الحذف.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="admin__confirm" role="alert">
+      <p className="admin__confirmtext">{warning}</p>
+      {error && <p className="auth__error">{error}</p>}
+      <div className="admin__actions">
+        <Button variant="danger" size="sm" disabled={busy} onClick={() => void confirm()}>
+          {busy ? 'جارٍ الحذف…' : 'تأكيد الحذف'}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+          تراجع
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Re-upload a category's file, keep only the new rows ─── */
+
+/**
+ * The same file the category was made from, with more rows added. Every
+ * row the category already holds (same question, same answer) is dropped
+ * before anything is sent, so existing questions stay exactly as they are
+ * and only the new ones are imported.
+ */
+export function UpdateQuestionsPanel({
+  category,
+  onDone,
+}: {
+  category: AdminCategory;
+  onDone: (msg: string) => void | Promise<void>;
+}) {
+  const [have, setHave] = useState<{ text_ar: string; answer_ar: string }[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [parsed, setParsed] = useState<ParseResult | null>(null);
+  const [media, setMedia] = useState<File[]>([]);
+  const [uploading, setUploading] = useState<UploadProgress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const mediaRef = useRef<HTMLInputElement>(null);
+
+  // What the category holds right now, inactive questions included: the
+  // database's duplicate rule counts them too.
+  useEffect(() => {
+    let live = true;
+    listQuestions(category.id)
+      .then((qs) => live && setHave(qs))
+      .catch((e: unknown) =>
+        live && setLoadError(e instanceof Error ? e.message : 'تعذّر تحميل أسئلة الفئة.'),
+      );
+    return () => {
+      live = false;
+    };
+  }, [category.id]);
+
+  async function onFile(file: File | undefined) {
+    setSummary(null);
+    setError('');
+    setMedia([]);
+    if (mediaRef.current) mediaRef.current.value = '';
+    if (!file) {
+      setParsed(null);
+      setFileName('');
+      return;
+    }
+    setFileName(file.name);
+    setParsed(parseQuestionCsv(await file.text()));
+  }
+
+  const fresh = parsed && have ? onlyNewQuestions(parsed, have) : null;
+  const rows = fresh?.parsed.rows ?? [];
+  // Only the clips the NEW rows need: an existing question's clip is
+  // already uploaded, and asking for it again would only add noise.
+  const mediaCheck =
+    fresh && fresh.parsed.mediaFiles.length > 0 ? checkMedia(fresh.parsed, media) : null;
+  const mediaBlocked = isMediaBlocked(mediaCheck);
+  const canImport = rows.length > 0 && !busy && !mediaBlocked;
+
+  // The category as it will be once the new rows are in. A game takes two
+  // questions at each value, so the thinnest level decides.
+  const after = fresh
+    ? {
+        total: category.total + rows.length,
+        games: Math.floor(
+          Math.min(
+            category.level_1 + fresh.parsed.counts[100],
+            category.level_2 + fresh.parsed.counts[300],
+            category.level_3 + fresh.parsed.counts[500],
+          ) / 2,
+        ),
+      }
+    : null;
+
+  async function submit() {
+    if (!fresh || !canImport) return;
+    setBusy(true);
+    setError('');
+    try {
+      let toSend = fresh.parsed.rows;
+      if (fresh.parsed.mediaFiles.length > 0) {
+        toSend = await uploadQuestionMedia(toSend, media, category.slug, setUploading);
+        setUploading(null);
+      }
+
+      const result = await importQuestions(category.id, toSend);
+      setSummary(result);
+
+      const kept =
+        fresh.existing > 0 ? ` و${ar(fresh.existing)} سؤال كان موجود وما تغيّر.` : '';
+      const sample =
+        result.sampled && result.sampled > 0
+          ? ` وصار فيها عيّنة مجانية من ${ar(result.sampled)} أسئلة.`
+          : '';
+      const msg = `أُضيف ${ar(result.inserted)} سؤال جديد لفئة «${category.name_ar}»${
+        kept ? '،' : '.'
+      }${kept}${sample}`;
+
+      if (result.errors.length > 0) {
+        // Stay open: the refused rows are listed below and need fixing.
+        // Re-read the category so a second press after fixing the file
+        // counts the rows that just went in as existing, not new.
+        setHave(await listQuestions(category.id));
+        setError(`${msg} لكن ${ar(result.errors.length)} صف انرفض — شوف التفاصيل تحت.`);
+        setBusy(false);
+        return;
+      }
+      await onDone(msg);
+    } catch (e) {
+      setUploading(null);
+      setError(e instanceof Error ? e.message : 'تعذّر تحديث الأسئلة.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="admin__update">
+      <h5 className="admin__updatetitle">تحديث أسئلة الفئة</h5>
+      <p className="admin__hint">
+        ارفع نفس ملف الفئة بعد ما تضيف له الأسئلة الجديدة. الأسئلة اللي
+        موجودة من قبل (نفس السؤال ونفس الإجابة) نتخطّاها وما تتغيّر، وننزّل
+        بس الجديدة.
+      </p>
+
+      {loadError && <p className="auth__error">{loadError}</p>}
+
+      <div className="admin__upload">
+        <label className="plabel" htmlFor="admin-update-csv">
+          ملف الأسئلة (CSV)
+        </label>
+        <div className="admin__filerow">
+          <input
+            id="admin-update-csv"
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="admin__fileinput"
+            disabled={busy}
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+          <label className="admin__filebtn" htmlFor="admin-update-csv">
+            اختر ملفاً
+          </label>
+          <span className={`admin__filename${fileName ? '' : ' is-empty'}`}>
+            {fileName || 'لم يُختر ملف بعد'}
+          </span>
+        </div>
+      </div>
+
+      {parsed && !have && !loadError && (
+        <p className="admin__hint">جارٍ مقارنة الملف بأسئلة الفئة…</p>
+      )}
+
+      {fresh && (
+        <>
+          <p className="admin__updatesplit" role="status">
+            في الملف {ar(parsed?.rows.length ?? 0)} سؤال صالح:{' '}
+            <b>{ar(rows.length)} جديد</b>
+            {fresh.existing > 0 && `، و${ar(fresh.existing)} موجود من قبل (بنتخطّاه)`}.
+          </p>
+
+          {fresh.parsed.mediaFiles.length > 0 && (
+            <MediaPicker
+              id="admin-update-media"
+              needed={fresh.parsed.mediaFiles.length}
+              chosen={media.length}
+              inputRef={mediaRef}
+              onChange={setMedia}
+            />
+          )}
+          {mediaCheck && (
+            <MediaReport check={mediaCheck} needed={fresh.parsed.mediaFiles.length} />
+          )}
+
+          <ParsePreview
+            parsed={fresh.parsed}
+            heading={`الأسئلة الجديدة — ${ar(rows.length)} سؤال`}
+            showGames={false}
+          />
+
+          {after && rows.length > 0 && (
+            <p className="admin__updatesplit">
+              بعد الإضافة: الفئة فيها {ar(after.total)} سؤال وتكفي{' '}
+              <b>{ar(after.games)} مباراة</b>.
+            </p>
+          )}
+        </>
+      )}
+
+      <DbErrors summary={summary} />
+
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {fresh && (
+        <Button size="sm" disabled={!canImport} onClick={() => void submit()}>
+          {uploading
+            ? `جارٍ رفع المقاطع ${ar(uploading.done)}/${ar(uploading.total)}…`
+            : busy
+              ? 'جارٍ الإضافة…'
+              : rows.length > 0
+                ? `أضف ${ar(rows.length)} سؤال جديد`
+                : 'ما فيه أسئلة جديدة'}
+        </Button>
+      )}
+      {fresh && rows.length === 0 && (parsed?.rows.length ?? 0) > 0 && (
+        <p className="admin__hint">كل الأسئلة اللي في الملف موجودة في الفئة من قبل.</p>
+      )}
+      <MediaBlockedHint check={mediaCheck} />
+    </div>
+  );
+}

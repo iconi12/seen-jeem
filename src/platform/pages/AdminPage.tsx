@@ -9,6 +9,8 @@ import { ar } from '../lib/arabic';
 import {
   createCategory,
   createSection,
+  deleteCategory,
+  deleteSection,
   importQuestions,
   listContent,
   setSectionPublished,
@@ -23,14 +25,22 @@ import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
 import {
   checkMedia,
-  humanBytes,
   uploadQuestionMedia,
   type MediaCheck,
   type UploadProgress,
 } from '../lib/questionMedia';
+import {
+  DbErrors,
+  isMediaBlocked,
+  MediaBlockedHint,
+  MediaPicker,
+  MediaReport,
+  ParsePreview,
+} from './ImportReports';
 import { GamesConfigPanel } from './GamesConfigPanel';
 import { CouponsPanel } from './CouponsPanel';
 import { CategoryQuestions } from '@games/seen-jeem/components/CategoryQuestions';
+import { DeleteConfirm, UpdateQuestionsPanel } from './ContentActions';
 import './AdminPage.css';
 
 type Panel = 'none' | 'class' | 'category';
@@ -157,12 +167,19 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   // One open at a time: the editor fetches a category's questions, and
   // leaving several expanded turns the page into a wall of URL fields.
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  // What the open category's header is showing below it: nothing, the
+  // re-upload panel, or the delete confirmation.
+  const [catAction, setCatAction] = useState<'none' | 'update' | 'delete'>('none');
+  // Remounts the question editor after an update, so it lists the new rows.
+  const [editorKey, setEditorKey] = useState(0);
+  const [deletingSection, setDeletingSection] = useState<string | null>(null);
 
   // The editor renders below the whole section table, so on a section with
   // several categories the panel you just opened can land off-screen and
   // the click looks like it did nothing.
   const editorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
+    setCatAction('none');
     if (!openCategory) return;
     editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [openCategory]);
@@ -184,6 +201,30 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
     await setSectionPublished(section.id, !section.is_published);
     await load();
   }
+
+  async function removeSection(section: AdminSection) {
+    const r = await deleteSection(section.id);
+    setDeletingSection(null);
+    if (section.categories.some((c) => c.id === openCategory)) setOpenCategory(null);
+    onNotice(
+      r.categories > 0
+        ? `انحذف القسم «${r.name_ar}» مع ${ar(r.categories)} فئة و${ar(r.questions)} سؤال.`
+        : `انحذف القسم «${r.name_ar}».`,
+    );
+    await load();
+  }
+
+  async function removeCategory(id: string) {
+    const r = await deleteCategory(id);
+    setOpenCategory(null);
+    onNotice(`انحذفت الفئة «${r.name_ar}» مع ${ar(r.questions)} سؤال.`);
+    await load();
+  }
+
+  const openCat = useMemo(
+    () => (sections ?? []).flatMap((s) => s.categories).find((c) => c.id === openCategory) ?? null,
+    [sections, openCategory],
+  );
 
   // The binding number is the weakest category, not the total: a game needs
   // six categories that can each fill all three levels, so one thin category
@@ -283,14 +324,43 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
               <h3 className="admin__sectiontitle">{section.title_ar}</h3>
               <span className="admin__count">{ar(section.categories.length)} فئة</span>
             </div>
-            <Toggle
-              ariaLabel={`نشر ${section.title_ar}`}
-              on={section.is_published}
-              onLabel="منشور"
-              offLabel="غير منشور"
-              onChange={() => void togglePublished(section)}
-            />
+            <div className="admin__sectionctl">
+              <Toggle
+                ariaLabel={`نشر ${section.title_ar}`}
+                on={section.is_published}
+                onLabel="منشور"
+                offLabel="غير منشور"
+                onChange={() => void togglePublished(section)}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="admin__delbtn"
+                aria-expanded={deletingSection === section.id}
+                onClick={() =>
+                  setDeletingSection(deletingSection === section.id ? null : section.id)
+                }
+              >
+                احذف القسم
+              </Button>
+            </div>
           </div>
+
+          {deletingSection === section.id && (
+            <DeleteConfirm
+              warning={
+                section.categories.length > 0
+                  ? `بيُحذف قسم «${section.title_ar}» مع كل فئاته (${ar(
+                      section.categories.length,
+                    )} فئة) وكل أسئلتها (${ar(
+                      section.categories.reduce((n, c) => n + c.total, 0),
+                    )} سؤال). ما تقدر ترجعها بعدين.`
+                  : `بيُحذف قسم «${section.title_ar}». ما فيه فئات.`
+              }
+              onConfirm={() => removeSection(section)}
+              onCancel={() => setDeletingSection(null)}
+            />
+          )}
 
           {/* The CONSEQUENCE, not just the state. «غير منشور» on a switch
               reads as a draft flag; it is actually a wall. `list_categories`
@@ -406,22 +476,64 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
           {/* Below the table rather than inside it: a full-width panel in a
               six-column tbody needs a colSpan row and fights the table's own
               horizontal scroll on a phone. */}
-          {openCategory && section.categories.some((c) => c.id === openCategory) && (
+          {openCat && section.categories.includes(openCat) && (
             <div className="admin__editor" ref={editorRef}>
               {/* Just the name. The panel below titles its own two parts —
                   the cover and the questions — and repeating "صور فئة" here
                   said the same thing a third time. */}
-              <h4 className="admin__editortitle">
-                فئة «{section.categories.find((c) => c.id === openCategory)?.name_ar}»
-              </h4>
+              <div className="admin__editorhead">
+                <h4 className="admin__editortitle">
+                  فئة «{openCat.name_ar}»
+                </h4>
+                <div className="admin__actions">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-expanded={catAction === 'update'}
+                    onClick={() => setCatAction(catAction === 'update' ? 'none' : 'update')}
+                  >
+                    {catAction === 'update' ? 'إلغاء التحديث' : 'حدّث الأسئلة'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="admin__delbtn"
+                    aria-expanded={catAction === 'delete'}
+                    onClick={() => setCatAction(catAction === 'delete' ? 'none' : 'delete')}
+                  >
+                    احذف الفئة
+                  </Button>
+                </div>
+              </div>
+
+              {catAction === 'delete' && (
+                <DeleteConfirm
+                  warning={`بتنحذف فئة «${openCat.name_ar}» مع كل أسئلتها (${ar(
+                    openCat.total,
+                  )} سؤال) وصورها ومقاطعها المرفوعة. ما تقدر ترجعها بعدين.`}
+                  onConfirm={() => removeCategory(openCat.id)}
+                  onCancel={() => setCatAction('none')}
+                />
+              )}
+
+              {catAction === 'update' && (
+                <UpdateQuestionsPanel
+                  key={openCat.id}
+                  category={openCat}
+                  onDone={async (msg) => {
+                    setCatAction('none');
+                    setEditorKey((k) => k + 1);
+                    onNotice(msg);
+                    await load();
+                  }}
+                />
+              )}
+
               <CategoryQuestions
-                categoryId={openCategory}
-                categoryName={
-                  section.categories.find((c) => c.id === openCategory)?.name_ar ?? ''
-                }
-                categoryImage={
-                  section.categories.find((c) => c.id === openCategory)?.image_url ?? null
-                }
+                key={`${openCat.id}-${editorKey}`}
+                categoryId={openCat.id}
+                categoryName={openCat.name_ar}
+                categoryImage={openCat.image_url}
                 onNotice={async (msg) => {
                   onNotice(msg);
                   // The category picture lives in the section listing above,
@@ -552,8 +664,7 @@ function NewCategoryPanel({
   // Two reasons to refuse, both of them things that cannot be undone after
   // the press: a file the server would reject (half a category imported),
   // and two files with one name (the WRONG clip on a question, silently).
-  const mediaBlocked =
-    (mediaCheck?.rejected.length ?? 0) > 0 || (mediaCheck?.duplicates.length ?? 0) > 0;
+  const mediaBlocked = isMediaBlocked(mediaCheck);
 
   const blocked = parsed !== null && parsed.rows.length === 0;
 
@@ -751,157 +862,25 @@ function NewCategoryPanel({
         {/* Only once the sheet has asked for clips. A folder picker on a
             text-only category is a control that can do nothing. */}
         {parsed && parsed.mediaFiles.length > 0 && (
-          <div className="admin__upload">
-            <label className="plabel" htmlFor="admin-media">
-              مجلد المقاطع ({ar(parsed.mediaFiles.length)} مقطع مطلوب)
-            </label>
-            <div className="admin__filerow">
-              <input
-                id="admin-media"
-                ref={mediaRef}
-                type="file"
-                multiple
-                accept="video/mp4,video/webm,image/jpeg,image/png,image/webp"
-                className="admin__fileinput"
-                onChange={(e) => setMedia(Array.from(e.target.files ?? []))}
-              />
-              <label className="admin__filebtn" htmlFor="admin-media">
-                اختر الملفات
-              </label>
-              <span className={`admin__filename${media.length ? '' : ' is-empty'}`}>
-                {media.length ? `${ar(media.length)} ملف` : 'لم تُختر ملفات بعد'}
-              </span>
-            </div>
-            <div className="admin__hint">
-              <p>
-                حدّد المقاطع كلها مع صور الواجهة. أسماء الملفات تنطابق مع اللي
-                مكتوب في الجدول — والترتيب والمجلدات ما تفرق.
-              </p>
-            </div>
-          </div>
+          <MediaPicker
+            id="admin-media"
+            needed={parsed.mediaFiles.length}
+            chosen={media.length}
+            inputRef={mediaRef}
+            onChange={setMedia}
+          />
         )}
 
-        {mediaCheck && (
-          <div className="admin__media">
-            <p className="admin__mediahead">
-              {ar(mediaCheck.found.length)} من {ar(parsed?.mediaFiles.length ?? 0)} مقطع
-              جاهز
-              {mediaCheck.found.length > 0 && ` — ${humanBytes(mediaCheck.bytes)}`}
-              {mediaCheck.withPoster > 0 &&
-                `، و${ar(mediaCheck.withPoster)} منها له واجهة`}
-            </p>
-
-            {/* The one that cannot be fixed afterwards: import now and the
-                question ships with no video at all. */}
-            {mediaCheck.missing.length > 0 && (
-              <div className="admin__issues" role="alert">
-                <p className="admin__issueshead">
-                  {ar(mediaCheck.missing.length)} مقطع مذكور في الجدول وما لقيناه:
-                </p>
-                <ul>
-                  {mediaCheck.missing.slice(0, 10).map((m) => (
-                    <li key={m}>{m}</li>
-                  ))}
-                </ul>
-                {mediaCheck.missing.length > 10 && (
-                  <p className="admin__issuesmore">
-                    و{ar(mediaCheck.missing.length - 10)} غيرها…
-                  </p>
-                )}
-              </div>
-            )}
-
-            {mediaCheck.duplicates.length > 0 && (
-              <div className="admin__issues" role="alert">
-                <p className="admin__issueshead">
-                  ملفات لها نفس الاسم — ما نقدر نعرف أيّها المقصود:
-                </p>
-                <ul>
-                  {mediaCheck.duplicates.slice(0, 10).map((d) => (
-                    <li key={d}>{d}</li>
-                  ))}
-                </ul>
-                <p className="admin__issuesmore">
-                  إذا كل واحد من الفريق يرقّم من 1، خلّ كل واحد يبدأ اسم ملفاته
-                  باسمه — مثلاً <code>saud-1.mp4</code> و<code>nora-1.mp4</code>.
-                </p>
-              </div>
-            )}
-
-            {mediaCheck.rejected.length > 0 && (
-              <div className="admin__issues" role="alert">
-                <p className="admin__issueshead">
-                  ملفات أكبر من الحد وما راح تنرفع — شغّلها على سكربت الضغط أول:
-                </p>
-                <ul>
-                  {mediaCheck.rejected.map((f) => (
-                    <li key={f.name}>
-                      {f.name} — {humanBytes(f.bytes)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {mediaCheck.oversized.length > 0 && (
-              <p className="admin__hidden" role="status">
-                {ar(mediaCheck.oversized.length)} مقطع أكبر من 3 ميجا. بيشتغل، بس
-                مقطع 15 ثانية مضغوط زين يطلع أقل من ميجا — والفرق يبان على نت
-                ضعيف في نص اللعبة.
-              </p>
-            )}
-          </div>
-        )}
+        {mediaCheck && <MediaReport check={mediaCheck} needed={parsed?.mediaFiles.length ?? 0} />}
 
         {parsed && (
-          <div className="admin__preview">
-            <p className="admin__previewhead">
-              {fileName} — {ar(parsed.rows.length)} سؤالاً صالحاً
-            </p>
-            <div className="admin__counts">
-              <span>100: {ar(parsed.counts[100])}</span>
-              <span>300: {ar(parsed.counts[300])}</span>
-              <span>500: {ar(parsed.counts[500])}</span>
-              <span className="admin__gamespill">تكفي {ar(parsed.games)} مباراة</span>
-            </div>
-
-            {parsed.issues.length > 0 && (
-              <div className="admin__issues" role="alert">
-                <p className="admin__issueshead">
-                  {ar(parsed.issues.length)} مشكلة — هذه الصفوف لن تُستورد:
-                </p>
-                <ul>
-                  {parsed.issues.slice(0, 12).map((issue, i) => (
-                    <li key={i}>
-                      {issue.line > 0 ? `سطر ${ar(issue.line)}: ` : ''}
-                      {issue.message}
-                    </li>
-                  ))}
-                </ul>
-                {parsed.issues.length > 12 && (
-                  <p className="admin__issuesmore">
-                    و{ar(parsed.issues.length - 12)} أخرى…
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          <ParsePreview
+            parsed={parsed}
+            heading={`${fileName} — ${ar(parsed.rows.length)} سؤالاً صالحاً`}
+          />
         )}
 
-        {summary && summary.errors.length > 0 && (
-          <div className="admin__issues" role="alert">
-            <p className="admin__issueshead">
-              رفضت قاعدة البيانات {ar(summary.errors.length)} صفاً:
-            </p>
-            <ul>
-              {summary.errors.slice(0, 8).map((e, i) => (
-                <li key={i}>
-                  سطر {ar(e.row_index)}: {e.detail}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <DbErrors summary={summary} />
 
         {/* Before the press, while it can still be changed. Not an error —
             both of these are legitimate things to do on purpose. */}
@@ -957,13 +936,7 @@ function NewCategoryPanel({
             الملف لا يحتوي على صفوف صالحة. صحّح المشاكل أعلاه أو أزل الملف.
           </p>
         )}
-        {mediaBlocked && (
-          <p className="admin__hint">
-            {(mediaCheck?.duplicates.length ?? 0) > 0
-              ? 'في ملفات متكرّرة الاسم. غيّر أسماءها واختر المجلد مرة ثانية.'
-              : 'في ملفات أكبر من الحد المسموح. اضغطها أول، وبعدها اختر المجلد مرة ثانية.'}
-          </p>
-        )}
+        <MediaBlockedHint check={mediaCheck} />
       </div>
     </Card>
   );

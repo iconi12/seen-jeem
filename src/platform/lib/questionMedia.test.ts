@@ -7,6 +7,7 @@ import {
   humanBytes,
   LARGE_CLIP_BYTES,
   MAX_CLIP_BYTES,
+  mediaPaths,
 } from './questionMedia';
 
 /** A File without a DOM: only `name` and `size` are ever read. */
@@ -184,5 +185,36 @@ describe('humanBytes', () => {
     expect(humanBytes(512)).toMatch(/بايت/);
     expect(humanBytes(2048)).toMatch(/كيلو/);
     expect(humanBytes(5 * 1024 * 1024)).toMatch(/ميجا/);
+  });
+});
+
+describe('mediaPaths (cleaning up after a delete)', () => {
+  const PREFIX = 'https://abc.supabase.co/storage/v1/object/public/question-media/';
+
+  it('keeps only files in our bucket, as bucket paths', () => {
+    expect(
+      mediaPaths(
+        [
+          `${PREFIX}cars/1111.mp4`,
+          `${PREFIX}cars/2222.jpg`,
+          'https://raw.githubusercontent.com/someone/pics/main/a.jpg',
+          'https://other.supabase.co/storage/v1/object/public/question-media/x.mp4',
+        ],
+        PREFIX,
+      ),
+    ).toEqual(['cars/1111.mp4', 'cars/2222.jpg']);
+  });
+
+  it('drops query strings, decodes names and removes repeats', () => {
+    expect(
+      mediaPaths(
+        [`${PREFIX}%D8%B3/a.mp4?t=1`, `${PREFIX}%D8%B3/a.mp4`, `${PREFIX}b.jpg#x`],
+        PREFIX,
+      ),
+    ).toEqual(['س/a.mp4', 'b.jpg']);
+  });
+
+  it('never returns the bucket root', () => {
+    expect(mediaPaths([PREFIX, `${PREFIX}?x=1`], PREFIX)).toEqual([]);
   });
 });
