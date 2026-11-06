@@ -4,13 +4,16 @@ import { ar } from '../lib/arabic';
 import {
   importQuestions,
   listQuestions,
+  setCategoryBrief,
   setCategoryImage,
+  updateQuestionMargins,
   updateQuestionPictures,
   type AdminCategory,
   type AdminQuestion,
   type ImportSummary,
 } from '../lib/admin';
 import { matchCategoryImages, type CategoryImagesResult } from '../lib/categoryImagesCsv';
+import { matchCategoryBriefs, type CategoryBriefsResult } from '../lib/categoryBriefsCsv';
 import { checkMedia, uploadQuestionMedia, type UploadProgress } from '../lib/questionMedia';
 import { onlyNewQuestions, parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
 import {
@@ -242,7 +245,10 @@ export function UpdateQuestionsPanel({
   const mediaBlocked = isMediaBlocked(mediaCheck);
   // Questions already here whose pictures the file adds or changes.
   const pictures = fresh?.pictures ?? [];
-  const canImport = (rows.length > 0 || pictures.length > 0) && !busy && !mediaBlocked;
+  // And those whose margin («± 2») the file sets or changes.
+  const margins = fresh?.margins ?? [];
+  const changes = pictures.length + margins.length;
+  const canImport = (rows.length > 0 || changes > 0) && !busy && !mediaBlocked;
 
   // The category as it will be once the new rows are in. A game takes two
   // questions at each value, so the thinnest level decides.
@@ -296,6 +302,14 @@ export function UpdateQuestionsPanel({
               pics.failed[0]!.message
             })`,
           );
+        }
+      }
+
+      if (margins.length > 0) {
+        const ms = await updateQuestionMargins(margins);
+        said.push(`تحدّث هامش ${ar(ms.done)} سؤال`);
+        if (ms.failed.length > 0) {
+          problems.push(`${ar(ms.failed.length)} هامش ما انحفظ (${ms.failed[0]!.message})`);
         }
       }
 
@@ -362,10 +376,20 @@ export function UpdateQuestionsPanel({
             في الملف {ar(parsed?.rows.length ?? 0)} سؤال صالح:{' '}
             <b>{ar(rows.length)} جديد</b>
             {fresh.existing > 0 && `، و${ar(fresh.existing)} موجود من قبل`}
-            {pictures.length > 0 ? (
+            {changes > 0 ? (
               <>
                 {' '}
-                — <b>منها {ar(pictures.length)} بتتحدّث صورها</b>.
+                —{' '}
+                <b>
+                  منها{' '}
+                  {[
+                    pictures.length > 0 ? `${ar(pictures.length)} بتتحدّث صورها` : '',
+                    margins.length > 0 ? `${ar(margins.length)} بيتحدّث هامشها` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' و')}
+                </b>
+                .
               </>
             ) : (
               fresh.existing > 0 && ' (بنتخطّاه).'
@@ -418,16 +442,20 @@ export function UpdateQuestionsPanel({
               ? `جارٍ تحديث الصور ${ar(picProgress.done)}/${ar(picProgress.total)}…`
               : busy
                 ? 'جارٍ الحفظ…'
-                : rows.length > 0 && pictures.length > 0
-                  ? `أضف ${ar(rows.length)} سؤال وحدّث صور ${ar(pictures.length)}`
+                : rows.length > 0 && changes > 0
+                  ? `أضف ${ar(rows.length)} سؤال وحدّث ${ar(changes)}`
                   : rows.length > 0
                     ? `أضف ${ar(rows.length)} سؤال جديد`
-                    : pictures.length > 0
+                    : pictures.length > 0 && margins.length === 0
                       ? `حدّث صور ${ar(pictures.length)} سؤال`
-                      : 'ما فيه شي جديد'}
+                      : margins.length > 0 && pictures.length === 0
+                        ? `حدّث هامش ${ar(margins.length)} سؤال`
+                        : changes > 0
+                          ? `حدّث ${ar(changes)} تغيير`
+                          : 'ما فيه شي جديد'}
         </Button>
       )}
-      {fresh && rows.length === 0 && pictures.length === 0 && (parsed?.rows.length ?? 0) > 0 && (
+      {fresh && rows.length === 0 && changes === 0 && (parsed?.rows.length ?? 0) > 0 && (
         <p className="admin__hint">
           كل الأسئلة اللي في الملف موجودة في الفئة من قبل، وبنفس الصور.
         </p>
@@ -583,6 +611,152 @@ export function CategoryImagesPanel({
             : jobs.length > 0
               ? `طبّق الصور على ${ar(jobs.length)} فئة`
               : 'ما فيه صور جديدة'}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/* ── Category briefs from info.csv ───────────────────────── */
+
+/**
+ * info.csv — section, brief. The text behind the «i» on each category card.
+ * Matched by name like the picture sheet; nothing is written until the
+ * button is pressed.
+ */
+export function CategoryBriefsPanel({
+  categories,
+  onDone,
+}: {
+  categories: AdminCategory[];
+  onDone: (msg: string) => void | Promise<void>;
+}) {
+  const [fileName, setFileName] = useState('');
+  const [result, setResult] = useState<CategoryBriefsResult | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState('');
+
+  async function onFile(file: File | undefined) {
+    setError('');
+    if (!file) {
+      setResult(null);
+      setFileName('');
+      return;
+    }
+    setFileName(file.name);
+    setResult(matchCategoryBriefs(await file.text(), categories));
+  }
+
+  const jobs = (result?.matches ?? []).flatMap((m) =>
+    m.categories.map((c) => ({ id: c.id, name: c.name_ar, brief: m.brief })),
+  );
+
+  async function apply() {
+    if (jobs.length === 0 || progress) return;
+    setError('');
+    setProgress({ done: 0, total: jobs.length });
+    let done = 0;
+    try {
+      for (const job of jobs) {
+        await setCategoryBrief(job.id, job.brief);
+        done += 1;
+        setProgress({ done, total: jobs.length });
+      }
+      await onDone(`انحفظت نبذة ${ar(done)} فئة.`);
+    } catch (e) {
+      setError(
+        `${e instanceof Error ? e.message : 'تعذّر حفظ النبذة.'} — انحفظت ${ar(done)} من ${ar(
+          jobs.length,
+        )} قبل الخطأ.`,
+      );
+      setProgress(null);
+    }
+  }
+
+  const problems = [...(result?.unmatched ?? []), ...(result?.problems ?? [])].sort(
+    (a, b) => a.line - b.line,
+  );
+
+  return (
+    <Card className="admin__panel">
+      <h3 className="admin__paneltitle">نبذة الفئات من ملف</h3>
+      <p className="admin__hint">
+        ملف <code>info.csv</code> فيه عمودين: <code>section</code> (اسم الفئة) و
+        <code>brief</code> (النبذة). تظهر للاعبين لما يضغطون «i» على بطاقة الفئة،
+        مع زر «تجربة الفئة».
+      </p>
+
+      <div className="admin__upload">
+        <div className="admin__filerow">
+          <input
+            id="admin-briefs-csv"
+            type="file"
+            accept=".csv,text/csv"
+            className="admin__fileinput"
+            disabled={progress !== null}
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+          <label className="admin__filebtn" htmlFor="admin-briefs-csv">
+            اختر ملفاً
+          </label>
+          <span className={`admin__filename${fileName ? '' : ' is-empty'}`}>
+            {fileName || 'لم يُختر ملف بعد'}
+          </span>
+        </div>
+      </div>
+
+      {result && (
+        <>
+          <p className="admin__updatesplit" role="status">
+            <b>{ar(jobs.length)} فئة بتنحفظ نبذتها</b>
+            {problems.length > 0 && `، و${ar(problems.length)} سطر ما ينفع`}.
+          </p>
+
+          {result.matches.length > 0 && (
+            <ul className="admin__brieflist">
+              {result.matches.map((m) => (
+                <li key={m.line}>
+                  <b>{m.categories[0]?.name_ar}</b>
+                  {m.categories.length > 1 && ` (${ar(m.categories.length)} فئات بنفس الاسم)`}
+                  <span>{m.brief}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {problems.length > 0 && (
+            <div className="admin__issues" role="alert">
+              <p className="admin__issueshead">هذه الأسطر ما راح تُستخدم:</p>
+              <ul>
+                {problems.slice(0, 20).map((p, i) => (
+                  <li key={i}>
+                    {p.line > 0 ? `سطر ${ar(p.line)}: ` : ''}
+                    {p.name ? `«${p.name}» — ` : ''}
+                    {p.message}
+                  </li>
+                ))}
+              </ul>
+              {problems.length > 20 && (
+                <p className="admin__issuesmore">و{ar(problems.length - 20)} غيرها…</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {result && (
+        <Button disabled={jobs.length === 0 || progress !== null} onClick={() => void apply()}>
+          {progress
+            ? `جارٍ الحفظ ${ar(progress.done)}/${ar(progress.total)}…`
+            : jobs.length > 0
+              ? `احفظ نبذة ${ar(jobs.length)} فئة`
+              : 'ما فيه نبذة تنحفظ'}
         </Button>
       )}
     </Card>

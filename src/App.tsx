@@ -10,6 +10,7 @@ import { CheckoutPage } from '@platform/pages/CheckoutPage';
 import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
 import { LegalPage } from '@platform/pages/LegalPage';
 import { CartProvider } from '@platform/cart/CartContext';
+import { ScrollToTop } from '@platform/components/ScrollToTop';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
 
@@ -24,6 +25,7 @@ export function App() {
       {/* Outside the routes: the basket badge is in the top bar of every
           screen, and a basket that reset on navigation would be useless. */}
       <CartProvider>
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<HubPage />} />
         {/* Public. Somebody has to be able to fill a basket and SEE the

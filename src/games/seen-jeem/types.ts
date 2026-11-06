@@ -85,6 +85,11 @@ export interface Cell {
   /** Optional clip shown with the revealed answer. */
   answerVideoUrl?: string | null;
   answerVideoPosterUrl?: string | null;
+  /**
+   * How far off a number answer may be and still count («± 2»), shown
+   * under the category name. Absent on most questions: exact is required.
+   */
+  answerMargin?: number | null;
   used: boolean;
   awardedTo: TeamIndex | null;
   /** True when the player has seen this question before (bank ran dry). */

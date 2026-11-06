@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
+import { MarginBadge } from '../components/MarginBadge';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -78,6 +79,9 @@ export function QuestionPage() {
             )}
           </Pill>
         </div>
+
+        {/* Under the category, above the question: read before answering. */}
+        <MarginBadge margin={cell.answerMargin} />
 
         <div className="sj-question__mid">
           <div className="sj-question__body">

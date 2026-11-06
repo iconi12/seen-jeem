@@ -185,6 +185,8 @@ export async function importQuestions(
     video_poster_url?: string;
     answer_video_url?: string;
     answer_video_poster_url?: string;
+    /** «± N» on a number answer. Omitted = exact. */
+    answer_margin?: number;
   }>,
 ): Promise<ImportSummary> {
   const summary: ImportSummary = { inserted: 0, updated: 0, unchanged: 0, errors: [] };
@@ -217,7 +219,38 @@ export async function importQuestions(
     console.warn('admin_seal_samples failed', err);
   }
 
+  // «تجربة الفئة»: chosen on upload, from the level with the most
+  // questions. Keeps the one already chosen if it is still there.
+  try {
+    await pickCategoryPreview(categoryId);
+  } catch (err: unknown) {
+    console.warn('admin_pick_preview failed', err);
+  }
+
   return summary;
+}
+
+/* ── A category's brief and its sample question ─────────── */
+
+export interface CategoryInfo {
+  description_ar: string | null;
+  preview: { id: string; text_ar: string; answer_ar: string; points: number } | null;
+}
+
+export function getCategoryInfo(categoryId: string): Promise<CategoryInfo> {
+  return rpc<CategoryInfo | null>('admin_category_info', { p_category_id: categoryId }).then(
+    (r) => r ?? { description_ar: null, preview: null },
+  );
+}
+
+/** Blank clears it. */
+export function setCategoryBrief(categoryId: string, brief: string): Promise<unknown> {
+  return rpc('admin_set_category_brief', { p_category_id: categoryId, p_brief: brief });
+}
+
+/** `force` picks a different question than the current sample. */
+export function pickCategoryPreview(categoryId: string, force = false): Promise<string | null> {
+  return rpc<string | null>('admin_pick_preview', { p_category_id: categoryId, p_force: force });
 }
 
 /* ── حروف ────────────────────────────────────────────────
@@ -342,13 +375,29 @@ export interface AdminQuestion {
   answer_ar: string;
   image_url: string | null;
   answer_image_url: string | null;
+  /** Null = the exact answer is required. Absent before the margin update. */
+  answer_margin?: number | null;
   is_active: boolean;
 }
 
 export function listQuestions(categoryId: string): Promise<AdminQuestion[]> {
   return rpc<AdminQuestion[] | null>('admin_list_questions', {
     p_category_id: categoryId,
-  }).then((r) => r ?? []);
+  }).then((r) =>
+    (r ?? []).map((q) => {
+      // numeric may arrive as a string; keep the type honest.
+      const m = q.answer_margin == null ? null : Number(q.answer_margin);
+      return { ...q, answer_margin: m !== null && Number.isFinite(m) && m > 0 ? m : null };
+    }),
+  );
+}
+
+/** Null clears it: the exact answer is required again. */
+export function setQuestionMargin(questionId: string, margin: number | null): Promise<unknown> {
+  return rpc('admin_set_question_margin', {
+    p_question_id: questionId,
+    p_margin: margin,
+  });
 }
 
 /** Blank clears the picture. The RPC stores null, never an empty string. */
@@ -374,13 +423,41 @@ export interface PictureUpdateResult {
  * two picture links change: clips, level and play history stay as they are.
  * One failure does not stop the rest; each is reported by its question.
  */
-export async function updateQuestionPictures(
+export function updateQuestionPictures(
   updates: ReadonlyArray<{
     id: string;
     text_ar: string;
     image_url: string | null;
     answer_image_url: string | null;
   }>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<PictureUpdateResult> {
+  return eachQuestion(
+    updates,
+    (u) => setQuestionImages(u.id, u.image_url ?? '', u.answer_image_url ?? ''),
+    'تعذّر حفظ الصورة',
+    onProgress,
+  );
+}
+
+/** New margins for questions already on the site — the margin only. */
+export function updateQuestionMargins(
+  updates: ReadonlyArray<{ id: string; text_ar: string; answer_margin: number }>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<PictureUpdateResult> {
+  return eachQuestion(
+    updates,
+    (u) => setQuestionMargin(u.id, u.answer_margin),
+    'تعذّر حفظ الهامش',
+    onProgress,
+  );
+}
+
+/** One call per question, six at a time; a failure is reported, not fatal. */
+async function eachQuestion<T extends { text_ar: string }>(
+  updates: ReadonlyArray<T>,
+  save: (u: T) => Promise<unknown>,
+  fallback: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<PictureUpdateResult> {
   const result: PictureUpdateResult = { done: 0, failed: [] };
@@ -391,13 +468,10 @@ export async function updateQuestionPictures(
     while (next < updates.length) {
       const u = updates[next++]!;
       try {
-        await setQuestionImages(u.id, u.image_url ?? '', u.answer_image_url ?? '');
+        await save(u);
         result.done++;
       } catch (e) {
-        result.failed.push({
-          text_ar: u.text_ar,
-          message: e instanceof Error ? e.message : 'تعذّر حفظ الصورة',
-        });
+        result.failed.push({ text_ar: u.text_ar, message: e instanceof Error ? e.message : fallback });
       }
       finished++;
       onProgress?.(finished, updates.length);

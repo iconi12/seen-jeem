@@ -383,3 +383,31 @@ describe('onlyNewQuestions — picture updates for questions already on the site
     expect(r.pictures).toEqual([]);
   });
 });
+
+describe('answer margins', () => {
+  const file = (lines: string[]) =>
+    parseQuestionCsv(['question,answer,points,margin', ...lines].join('\n'));
+
+  it('reads a margin in any of the usual spellings', () => {
+    const r = file(['س1؟,1953,300,2', 'س2؟,9.58,500,0.05', 'س3؟,130,500,± ١٠', 'س4؟,28,100,']);
+    expect(r.rows.map((q) => q.answer_margin)).toEqual([2, 0.05, 10, undefined]);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('refuses zero, negative and text', () => {
+    const r = file(['س1؟,5,300,0', 'س2؟,5,300,-2', 'س3؟,5,300,كثير']);
+    expect(r.rows).toEqual([]);
+    expect(r.issues.map((i) => i.line)).toEqual([2, 3, 4]);
+  });
+
+  it('lists a new or changed margin on a question already on the site', () => {
+    const site = [
+      { id: 'a', text_ar: 'س1؟', answer_ar: '1953', answer_margin: null },
+      { id: 'b', text_ar: 'س2؟', answer_ar: '130', answer_margin: 10 },
+      { id: 'c', text_ar: 'س3؟', answer_ar: '7', answer_margin: 1 },
+    ];
+    const r = onlyNewQuestions(file(['س1؟,1953,300,2', 'س2؟,130,500,10', 'س3؟,7,300,']), site);
+    expect(r.margins).toEqual([{ id: 'a', text_ar: 'س1؟', answer_margin: 2 }]);
+    expect(r.parsed.rows).toEqual([]);
+  });
+});

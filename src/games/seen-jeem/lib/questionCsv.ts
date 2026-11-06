@@ -33,6 +33,8 @@ const COLUMN_ALIASES = {
   // Optional. A working sheet carries every row's review state; only the
   // approved ones are questions yet.
   status: ['status', 'الحالة'],
+  // Optional. How far off a number answer may be («± 2»). Empty = exact.
+  margin: ['margin', 'answer_margin', 'الهامش', 'هامش'],
   // Optional. Which category the sheet is for, when the file says so.
   section: ['section', 'category', 'الفئة', 'فئة'],
 } as const;
@@ -78,6 +80,8 @@ export interface ParsedQuestion {
    */
   video_file?: string;
   answer_video_file?: string;
+  /** How far off a number answer may be and still count. Omitted = exact. */
+  answer_margin?: number;
 }
 
 export interface CsvIssue {
@@ -262,6 +266,20 @@ export function parseQuestionCsv(input: string): ParseResult {
     }
     if (clipProblem) return;
 
+    // «2», «٢», «± 2», «0.05», «1,000» — a positive number, in the answer's unit.
+    const rawMargin = pick(record, COLUMN_ALIASES.margin);
+    let margin: number | undefined;
+    if (rawMargin) {
+      margin = Number(toLatinDigits(rawMargin).replace(/[±+\s,،٬]/g, '').replace('٫', '.'));
+      if (!Number.isFinite(margin) || margin <= 0) {
+        issues.push({
+          line,
+          message: `الهامش لازم يكون رقم أكبر من صفر مثل 2 أو 0.05 (ورد «${rawMargin}»)`,
+        });
+        return;
+      }
+    }
+
     counts[points as PointValue]++;
     rows.push({
       text_ar: question,
@@ -273,6 +291,7 @@ export function parseQuestionCsv(input: string): ParseResult {
       ...(clips.file ? { video_file: clips.file } : {}),
       ...(answerClips.url ? { answer_video_url: answerClips.url } : {}),
       ...(answerClips.file ? { answer_video_file: answerClips.file } : {}),
+      ...(margin !== undefined ? { answer_margin: margin } : {}),
     });
   });
 
@@ -321,6 +340,15 @@ export interface NewQuestions {
    * filled when `have` carries ids and picture links.
    */
   pictures: PictureUpdate[];
+  /** Questions already on the site whose margin the file sets or changes. */
+  margins: MarginUpdate[];
+}
+
+/** A new margin for a question that is already on the site. */
+export interface MarginUpdate {
+  id: string;
+  text_ar: string;
+  answer_margin: number;
 }
 
 /** New picture links for a question that is already on the site. */
@@ -338,17 +366,18 @@ export interface ExistingQuestion {
   id?: string;
   image_url?: string | null;
   answer_image_url?: string | null;
+  answer_margin?: number | null;
 }
 
 /**
  * Re-uploading a category's file: keeps only the rows the category does
  * not already hold, and, for the ones it does, lists those whose pictures
- * the file changes.
+ * or margin the file changes.
  *
- * A picture update only ever adds or replaces: an empty cell in the file
- * keeps the picture the site has, so an older copy of the sheet can never
- * wipe pictures. Nothing else about an existing question is touched — not
- * its level, its clips, or its play history.
+ * An update only ever adds or replaces: an empty cell in the file keeps
+ * what the site has, so an older copy of the sheet can never wipe a
+ * picture or a margin. Nothing else about an existing question is touched
+ * — not its level, its clips, or its play history.
  */
 export function onlyNewQuestions(
   parsed: ParseResult,
@@ -364,6 +393,7 @@ export function onlyNewQuestions(
 
   const fresh: ParsedQuestion[] = [];
   const pictures: PictureUpdate[] = [];
+  const margins: MarginUpdate[] = [];
   for (const r of parsed.rows) {
     const q = known.get(questionKey(r.text_ar, r.answer_ar));
     if (!q) {
@@ -378,11 +408,15 @@ export function onlyNewQuestions(
     if (image !== oldImage || answer !== oldAnswer) {
       pictures.push({ id: q.id, text_ar: q.text_ar, image_url: image, answer_image_url: answer });
     }
+    if (r.answer_margin !== undefined && r.answer_margin !== (q.answer_margin ?? null)) {
+      margins.push({ id: q.id, text_ar: q.text_ar, answer_margin: r.answer_margin });
+    }
   }
 
   return {
     parsed: { ...parsed, ...summarise(fresh) },
     existing: parsed.rows.length - fresh.length,
     pictures,
+    margins,
   };
 }

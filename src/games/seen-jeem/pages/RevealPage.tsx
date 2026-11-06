@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
+import { MarginBadge } from '../components/MarginBadge';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -52,6 +53,8 @@ export function RevealPage() {
             <span className="ppill__sep" aria-hidden="true" />
             <bdi>{ar(value)}</bdi>
           </Pill>
+          {/* Still in view while the host judges a near-miss. */}
+          <MarginBadge margin={cell.answerMargin} compact />
           {isReview && <span className="sj-review">مراجعة — بدون نقاط</span>}
           <p className="sj-reveal__q">{cell.text}</p>
           {/* The question's own picture stays up while the answer is read —

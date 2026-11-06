@@ -12,8 +12,11 @@ import {
   ERROR_MESSAGES_AR,
   createGame,
   listCategories,
+  listCategoryBriefs,
+  type CategoryBrief,
   type CategoryOption,
 } from '../data/api';
+import { TryCategory } from '../components/TryCategory';
 import { useGame } from '../state/GameContext';
 import {
   CATEGORIES_PER_GAME,
@@ -56,12 +59,28 @@ export function SetupPage() {
   const [startError, setStartError] = useState('');
   const [starting, setStarting] = useState(false);
   const [search, setSearch] = useState('');
+  // The «i» on each card: its brief, and whether «تجربة الفئة» has a question.
+  const [briefs, setBriefs] = useState<Map<string, CategoryBrief>>(new Map());
+  const [infoOpen, setInfoOpen] = useState<string | null>(null);
+  const [trying, setTrying] = useState<{ id: string; name: string } | null>(null);
+  const closeTry = useCallback(() => setTrying(null), []);
+
+  useEffect(() => {
+    if (!infoOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInfoOpen(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [infoOpen]);
 
   const load = useCallback(async () => {
     setLoadError('');
     setCategories(null);
     try {
-      setCategories(await listCategories());
+      const [cats, info] = await Promise.all([listCategories(), listCategoryBriefs()]);
+      setBriefs(info);
+      setCategories(cats);
     } catch (err) {
       setLoadError(
         err instanceof ApiError ? ERROR_MESSAGES_AR[err.code] : ERROR_MESSAGES_AR.unknown,
@@ -243,33 +262,73 @@ export function SetupPage() {
                     {group.cards.map((cat) => {
                       const on = selected.includes(cat.id);
                       const dim = !on && atLimit;
+                      const brief = briefs.get(cat.id);
+                      const hasInfo = !!brief && (!!brief.description || brief.hasPreview);
+                      const open = infoOpen === cat.id;
                       return (
-                        <button
-                          type="button"
-                          key={cat.id}
-                          className={`sj-catcard${dim ? ' sj-catcard--dim' : ''}`}
-                          aria-pressed={on}
-                          onClick={() => dispatch({ type: 'toggleCategory', id: cat.id })}
-                        >
-                          {on && (
-                            <span className="sj-catcard__check" aria-hidden="true">
-                              ✓
-                            </span>
+                        // The «i» sits beside the card, not inside it: the
+                        // card is itself a button, and a button cannot hold
+                        // another one.
+                        <div className="sj-catcell" key={cat.id}>
+                          {hasInfo && (
+                            <button
+                              type="button"
+                              className={`sj-catinfo${open ? ' is-open' : ''}`}
+                              aria-label={`عن فئة ${cat.name}`}
+                              aria-expanded={open}
+                              onClick={() => setInfoOpen(open ? null : cat.id)}
+                            >
+                              i
+                            </button>
                           )}
-                          {/* The card IS the picture. The box is always the
-                              same size, so a category with no picture — or
-                              one whose link died — leaves a visible gap to
-                              fill rather than silently shrinking the card
-                              and shifting every other one in the row. */}
-                          <span className="sj-catcard__pic">
-                            <CategoryImage
-                              src={cat.imageUrl}
-                              className="sj-catcard__img"
-                              fallback={<NoPicture />}
-                            />
-                          </span>
-                          <span className="sj-catcard__name">{cat.name}</span>
-                        </button>
+                          {open && brief && (
+                            <div className="sj-catabout" role="dialog" aria-label={`عن فئة ${cat.name}`}>
+                              {brief.description && (
+                                <p className="sj-catabout__text">{brief.description}</p>
+                              )}
+                              {brief.hasPreview && (
+                                <button
+                                  type="button"
+                                  className="sj-catabout__try"
+                                  onClick={() => {
+                                    setInfoOpen(null);
+                                    setTrying({ id: cat.id, name: cat.name });
+                                  }}
+                                >
+                                  تجربة الفئة
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            className={`sj-catcard${dim ? ' sj-catcard--dim' : ''}`}
+                            aria-pressed={on}
+                            onClick={() => {
+                              setInfoOpen(null);
+                              dispatch({ type: 'toggleCategory', id: cat.id });
+                            }}
+                          >
+                            {on && (
+                              <span className="sj-catcard__check" aria-hidden="true">
+                                ✓
+                              </span>
+                            )}
+                            {/* The card IS the picture. The box is always the
+                                same size, so a category with no picture — or
+                                one whose link died — leaves a visible gap to
+                                fill rather than silently shrinking the card
+                                and shifting every other one in the row. */}
+                            <span className="sj-catcard__pic">
+                              <CategoryImage
+                                src={cat.imageUrl}
+                                className="sj-catcard__img"
+                                fallback={<NoPicture />}
+                              />
+                            </span>
+                            <span className="sj-catcard__name">{cat.name}</span>
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -287,6 +346,10 @@ export function SetupPage() {
             {state.teams.map((team, i) => {
               const index = i as TeamIndex;
               const ordinal = DEFAULT_TEAM_NAMES[index] ?? `الفريق ${index + 1}`;
+              // A finished game writes the default name into the team, so
+              // coming back here showed «الفريق الأول» as real text that had
+              // to be deleted first. The default is the placeholder's job.
+              const typed = team.name === ordinal ? '' : team.name;
               return (
                 <div className="sj-team" key={index}>
                   {/* No label and no pre-filled value: the name shows as
@@ -294,7 +357,7 @@ export function SetupPage() {
                       they type. Left blank, it falls back to this default
                       when the game starts. */}
                   <TextField
-                    value={team.name}
+                    value={typed}
                     maxLength={20}
                     placeholder={ordinal}
                     aria-label={ordinal}
@@ -368,6 +431,10 @@ export function SetupPage() {
       </main>
 
       <Footer />
+
+      {trying && (
+        <TryCategory categoryId={trying.id} categoryName={trying.name} onClose={closeTry} />
+      )}
     </div>
   );
 }

@@ -54,6 +54,8 @@ export interface BuildBoardRow {
   video_poster_url?: string | null;
   answer_video_url?: string | null;
   answer_video_poster_url?: string | null;
+  /** How far off a number answer may be. Null or absent = exact. */
+  answer_margin?: number | string | null;
   column_index: number;
   row_index: number;
   is_repeat: boolean;

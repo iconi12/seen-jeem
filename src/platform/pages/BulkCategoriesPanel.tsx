@@ -5,6 +5,7 @@ import {
   createCategory,
   importQuestions,
   listQuestions,
+  updateQuestionMargins,
   updateQuestionPictures,
   type AdminCategory,
   type AdminSection,
@@ -16,6 +17,7 @@ import {
   parseQuestionCsv,
   type ExistingQuestion,
   type ParseResult,
+  type MarginUpdate,
   type PictureUpdate,
 } from '@games/seen-jeem/lib/questionCsv';
 import { isMediaBlocked, MediaBlockedHint, MediaPicker, MediaReport } from './ImportReports';
@@ -58,6 +60,8 @@ type Plan =
       send: ParseResult;
       /** Questions already on the site getting new pictures. */
       pictures: PictureUpdate[];
+      /** Questions already on the site getting a new margin. */
+      margins: MarginUpdate[];
       existing: number;
     }
   | { kind: 'same'; category: AdminCategory; existing: number };
@@ -167,13 +171,16 @@ export function BulkCategoriesPanel({
     if (!have || have.state === 'loading') return { kind: 'wait' };
     if (have.state === 'error') return { kind: 'skip', why: have.message };
     const fresh = onlyNewQuestions(it.parsed, have.qs);
-    return fresh.parsed.rows.length === 0 && fresh.pictures.length === 0
+    return fresh.parsed.rows.length === 0 &&
+      fresh.pictures.length === 0 &&
+      fresh.margins.length === 0
       ? { kind: 'same', category, existing: fresh.existing }
       : {
           kind: 'add',
           category,
           send: fresh.parsed,
           pictures: fresh.pictures,
+          margins: fresh.margins,
           existing: fresh.existing,
         };
   }
@@ -217,6 +224,7 @@ export function BulkCategoriesPanel({
       0,
     ),
     pictures: ready.reduce((n, { plan }) => n + (plan.kind === 'add' ? plan.pictures.length : 0), 0),
+    margins: ready.reduce((n, { plan }) => n + (plan.kind === 'add' ? plan.margins.length : 0), 0),
   };
   const chosenSection = sections.find((s) => s.id === sectionId) ?? null;
 
@@ -232,6 +240,7 @@ export function BulkCategoriesPanel({
     let failed = 0;
     let questions = 0;
     let pictured = 0;
+    let margined = 0;
 
     for (const { it, plan } of ready) {
       if (plan.kind !== 'new' && plan.kind !== 'add') continue;
@@ -276,6 +285,14 @@ export function BulkCategoriesPanel({
           if (pics.failed.length > 0) console.warn('picture updates failed', pics.failed);
         }
 
+        if (plan.kind === 'add' && plan.margins.length > 0) {
+          const ms = await updateQuestionMargins(plan.margins);
+          margined += ms.done;
+          refused += ms.failed.length;
+          said.push(`تحدّث هامش ${ar(ms.done)} سؤال`);
+          if (ms.failed.length > 0) console.warn('margin updates failed', ms.failed);
+        }
+
         if (plan.kind === 'new') created += 1;
         else updated += 1;
         setStatus((s) => ({
@@ -317,8 +334,9 @@ export function BulkCategoriesPanel({
     const msg =
       `${parts.join('، ') || 'ما تغيّر شي'} — ` +
       [
-        questions > 0 || pictured === 0 ? `${ar(questions)} سؤال جديد` : '',
+        questions > 0 || (pictured === 0 && margined === 0) ? `${ar(questions)} سؤال جديد` : '',
         pictured > 0 ? `صور ${ar(pictured)} سؤال تحدّثت` : '',
+        margined > 0 ? `هامش ${ar(margined)} سؤال تحدّث` : '',
       ]
         .filter(Boolean)
         .join('، و') +
@@ -414,10 +432,11 @@ export function BulkCategoriesPanel({
                 {ar(tally.same)} محدّثة
                 {tally.skip > 0 && `، ${ar(tally.skip)} بنتخطّاها`} —{' '}
                 {[
-                  tally.questions > 0 || tally.pictures === 0
+                  tally.questions > 0 || (tally.pictures === 0 && tally.margins === 0)
                     ? `${ar(tally.questions)} سؤال جديد`
                     : '',
                   tally.pictures > 0 ? `بنحدّث صور ${ar(tally.pictures)} سؤال` : '',
+                  tally.margins > 0 ? `بنحدّث هامش ${ar(tally.margins)} سؤال` : '',
                 ]
                   .filter(Boolean)
                   .join('، و')}
@@ -451,6 +470,7 @@ export function BulkCategoriesPanel({
                         : null;
                   const fresh = plan.kind === 'new' || plan.kind === 'add' ? plan.send.rows.length : 0;
                   const pics = plan.kind === 'add' ? plan.pictures.length : 0;
+                  const margins = plan.kind === 'add' ? plan.margins.length : 0;
                   return (
                     <tr
                       key={it.key}
@@ -479,9 +499,12 @@ export function BulkCategoriesPanel({
                         )}
                       </td>
                       <td>
-                        {fresh === 0 && pics === 0 && '—'}
+                        {fresh === 0 && pics === 0 && margins === 0 && '—'}
                         {fresh > 0 && <b>+{ar(fresh)} سؤال</b>}
                         {pics > 0 && <span className="admin__bulkpics">{ar(pics)} صورة</span>}
+                        {margins > 0 && (
+                          <span className="admin__bulkpics">{ar(margins)} هامش</span>
+                        )}
                       </td>
                       <td>
                         {st ? (
@@ -497,11 +520,16 @@ export function BulkCategoriesPanel({
                           <span className="admin__bulkstate is-done">✓ محدّثة</span>
                         ) : plan.kind === 'add' ? (
                           <span className="admin__bulkstate is-add">
-                            {plan.send.rows.length > 0 && plan.pictures.length > 0
-                              ? 'بنضيف أسئلة ونحدّث صور'
+                            {plan.send.rows.length > 0 &&
+                            (plan.pictures.length > 0 || plan.margins.length > 0)
+                              ? 'بنضيف أسئلة ونحدّث'
                               : plan.send.rows.length > 0
                                 ? 'بنضيف لها'
-                                : 'بنحدّث الصور'}{' '}
+                                : plan.pictures.length > 0 && plan.margins.length > 0
+                                  ? 'بنحدّث الصور والهامش'
+                                  : plan.pictures.length > 0
+                                    ? 'بنحدّث الصور'
+                                    : 'بنحدّث الهامش'}{' '}
                             — في «{sectionOf(plan.category.id) ?? 'بدون قسم'}»
                           </span>
                         ) : (
@@ -541,6 +569,7 @@ export function BulkCategoriesPanel({
                       [
                         tally.questions > 0 ? `${ar(tally.questions)} سؤال` : '',
                         tally.pictures > 0 ? `${ar(tally.pictures)} صورة` : '',
+                        tally.margins > 0 ? `${ar(tally.margins)} هامش` : '',
                       ]
                         .filter(Boolean)
                         .join(' + ') +

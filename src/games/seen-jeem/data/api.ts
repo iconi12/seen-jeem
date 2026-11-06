@@ -118,6 +118,12 @@ export async function listCategories(free = false): Promise<CategoryOption[]> {
  * recycling, entitlement) all happens server-side; this only reshapes the
  * rows into the Cell type the reducer already understands.
  */
+/** Postgres numeric can arrive as a number or a string; anything else is exact. */
+function toMargin(v: number | string | null | undefined): number | null {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
+}
+
 function toCells(rows: BuildBoardRow[]): Cell[] {
   if (rows.length !== 36) {
     throw new ApiError('unknown', `Expected 36 cells, received ${rows.length}`);
@@ -146,6 +152,7 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
       videoPosterUrl: r.video_poster_url,
       answerVideoUrl: r.answer_video_url,
       answerVideoPosterUrl: r.answer_video_poster_url,
+      answerMargin: toMargin(r.answer_margin),
       used: false,
       awardedTo: null,
       isRepeat: r.is_repeat,
@@ -215,4 +222,78 @@ export function finishGame(
   }).catch((err: unknown) => {
     console.warn('finish_game failed', err);
   });
+}
+
+/* ── «i» on a category card ──────────────────────────────── */
+
+export interface CategoryBrief {
+  description: string | null;
+  hasPreview: boolean;
+}
+
+/**
+ * The brief and whether «تجربة الفئة» has a question, per category. Best
+ * effort: the picker works without it, so a failure (or a database that
+ * has not had the update yet) simply shows no «i».
+ */
+export async function listCategoryBriefs(): Promise<Map<string, CategoryBrief>> {
+  try {
+    const rows = await rpc<
+      { category_id: string; description_ar: string | null; has_preview: boolean }[] | null
+    >('category_briefs');
+    return new Map(
+      (rows ?? []).map((r) => [
+        r.category_id,
+        { description: r.description_ar, hasPreview: r.has_preview },
+      ]),
+    );
+  } catch (err) {
+    console.warn('category_briefs failed', err);
+    return new Map();
+  }
+}
+
+/** The one question «تجربة الفئة» shows. */
+export interface PreviewQuestion {
+  text: string;
+  answer: string;
+  value: PointValue;
+  imageUrl: string | null;
+  answerImageUrl: string | null;
+  videoUrl: string | null;
+  videoPosterUrl: string | null;
+  answerVideoUrl: string | null;
+  answerVideoPosterUrl: string | null;
+  answerMargin: number | null;
+}
+
+export async function getCategoryPreview(categoryId: string): Promise<PreviewQuestion | null> {
+  const rows = await rpc<
+    {
+      text_ar: string;
+      answer_ar: string;
+      points: number;
+      image_url: string | null;
+      answer_image_url: string | null;
+      video_url: string | null;
+      video_poster_url: string | null;
+      answer_video_url: string | null;
+      answer_video_poster_url: string | null;
+      answer_margin: number | string | null;
+    }[]
+  >('category_preview', { p_category_id: categoryId });
+  const r = rows?.[0];
+  if (!r) return null;
+  return {
+    text: ar(r.text_ar),
+    answer: ar(r.answer_ar),
+    value: r.points as PointValue,
+    imageUrl: r.image_url,
+    answerImageUrl: r.answer_image_url,
+    videoUrl: r.video_url,
+    videoPosterUrl: r.video_poster_url,
+    answerVideoUrl: r.answer_video_url,
+    answerVideoPosterUrl: r.answer_video_poster_url,
+    answerMargin: toMargin(r.answer_margin),
+  };
 }

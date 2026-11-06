@@ -65,7 +65,9 @@
   align-items: start;
   gap: 20px;
 }
-.sj-setup > .pcard {
+.sj-setup > .pcard,
+.sj-setup > .sj-setup__actions,
+.sj-setup > .auth__error {
   grid-column: 2;
 }
 
@@ -221,7 +223,9 @@
   .sj-setup {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sj-setup > .pcard {
+  .sj-setup > .pcard,
+  .sj-setup > .sj-setup__actions,
+  .sj-setup > .auth__error {
     grid-column: 1;
   }
   .sj-chosen {
@@ -296,6 +300,21 @@
 }
 .sj-setup__spacer {
   flex: 1;
+}
+/* On a phone the two buttons need the whole row; the hint goes under them
+   instead of pushing «رجوع» onto a line of its own. */
+@media (max-width: 600px) {
+  .sj-setup__actions {
+    flex-wrap: wrap;
+  }
+  .sj-setup__hint {
+    order: 3;
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .sj-setup__spacer {
+    display: none;
+  }
 }
 .sj-rule {
   height: 1px;
@@ -1034,6 +1053,34 @@
 }
 .sj-question__pill {
   margin-top: 20px;
+}
+/* «الهامش المقبول ± 2»: under the category, above the question. */
+.sj-margin {
+  margin: 14px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 20px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  border: 1px solid var(--brand-border);
+  color: var(--ink-muted);
+  font-size: 18px;
+  font-weight: 700;
+}
+.sj-margin__value {
+  color: var(--brand);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sj-margin--compact {
+  margin: 0;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+.sj-margin--compact .sj-margin__value {
+  font-size: 17px;
 }
 .sj-question__mid {
   flex: 1;
@@ -1797,5 +1844,197 @@
   .sj-vid--answer video {
     min-height: 0;
     max-height: 32vh;
+  }
+}
+
+/* ── «i» on a category card ──────────────────────────────────
+   The card and its «i» share a cell: the card is a button, so the «i»
+   cannot live inside it. The info box covers the card's picture. */
+.sj-catcell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.sj-catcell > .sj-catcard {
+  flex: 1;
+}
+.sj-catinfo {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  z-index: 3;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 3px var(--surface);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 30px;
+  cursor: pointer;
+  transition: transform var(--t-base);
+}
+.sj-catinfo:hover,
+.sj-catinfo.is-open {
+  transform: scale(1.1);
+}
+/* Above its own open box, which covers the rest of the card. */
+.sj-catinfo.is-open {
+  z-index: 5;
+}
+/* At least the card's size, and taller when the brief needs it: it grows
+   down over the row below rather than hiding text behind a scrollbar. */
+.sj-catabout {
+  position: absolute;
+  inset: 1px 1px auto;
+  min-block-size: calc(100% - 2px);
+  z-index: 4;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  padding: 38px 10px 10px;
+  border-radius: var(--r-lg);
+  background: rgba(12, 16, 28, 0.92);
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+  animation: sj-in 0.15s ease-out;
+}
+.sj-catabout__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sj-catabout__try {
+  flex: none;
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 6px 12px;
+  background: var(--btn);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sj-catabout__try:hover {
+  filter: brightness(1.1);
+}
+
+/* ── «تجربة الفئة» ───────────────────────────────────────── */
+.sj-try {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--backdrop);
+}
+.sj-try__box {
+  position: relative;
+  inline-size: min(1100px, 100%);
+  max-block-size: calc(100vh - 40px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 32px;
+  border: 2px solid var(--btn);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  outline: none;
+  animation: sj-in 0.2s ease-out;
+}
+.sj-try__close {
+  position: absolute;
+  top: 14px;
+  inset-inline-start: 14px;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--brand-border);
+  border-radius: 50%;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.sj-try__close:hover {
+  border-color: var(--brand);
+}
+.sj-try__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sj-try__tag {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.sj-try__body {
+  inline-size: 100%;
+  min-block-size: 38vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+.sj-try__question {
+  margin: 0;
+  font-size: clamp(22px, 2.6vw, 38px);
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sj-try__label {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ok-ink);
+}
+.sj-try__answer {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 48px);
+  font-weight: 800;
+  color: var(--ink);
+}
+.sj-try__note {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink-muted);
+}
+.sj-try .sj-img img,
+.sj-try .sj-vid video {
+  max-height: 42vh;
+}
+.sj-try__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+@media (max-width: 600px) {
+  .sj-try {
+    padding: 10px;
+  }
+  .sj-try__box {
+    padding: 56px 16px 20px;
   }
 }

@@ -79,3 +79,9 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/delete.test.sql"
 
 echo "▸ tests: categories with no section"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/sections.test.sql"
+
+echo "▸ tests: answer margins"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/margin.test.sql"
+
+echo "▸ tests: category brief and sample"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/preview.test.sql"

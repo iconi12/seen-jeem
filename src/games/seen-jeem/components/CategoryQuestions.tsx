@@ -3,11 +3,17 @@ import { Button, SegmentedControl, TextField } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { ar } from '@platform/lib/arabic';
 import {
+  getCategoryInfo,
   listQuestions,
+  pickCategoryPreview,
+  setCategoryBrief,
   setCategoryImage,
   setQuestionImages,
+  setQuestionMargin,
   type AdminQuestion,
+  type CategoryInfo,
 } from '@platform/lib/admin';
+import { formatMargin } from './MarginBadge';
 import './adminQuestions.css';
 
 /**
@@ -115,24 +121,43 @@ function QuestionRow({
 }) {
   const [q, setQ] = useState(question.image_url ?? '');
   const [a, setA] = useState(question.answer_image_url ?? '');
+  const savedMargin = question.answer_margin ?? null;
+  const [m, setM] = useState(savedMargin === null ? '' : String(savedMargin));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
 
-  const dirty =
+  // Empty = exact. Otherwise a positive number, Arabic digits accepted.
+  const marginText = m.trim();
+  const margin =
+    marginText === ''
+      ? null
+      : Number(
+          marginText
+            .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+            .replace(/[±+\s,]/g, '')
+            .replace('٫', '.'),
+        );
+  const badMargin = margin !== null && (!Number.isFinite(margin) || margin <= 0);
+
+  const picturesDirty =
     q.trim() !== (question.image_url ?? '') ||
     a.trim() !== (question.answer_image_url ?? '');
+  const marginDirty = !badMargin && margin !== savedMargin;
+  const dirty = picturesDirty || marginDirty;
   const malformed =
     (q.trim() !== '' && !HTTPS.test(q.trim())) ||
-    (a.trim() !== '' && !HTTPS.test(a.trim()));
+    (a.trim() !== '' && !HTTPS.test(a.trim())) ||
+    badMargin;
 
   async function save() {
     if (busy || !dirty || malformed) return;
     setBusy(true);
     setError('');
     try {
-      await setQuestionImages(question.id, q.trim(), a.trim());
-      onSaved(`حُفظت صور «${question.answer_ar}».`);
+      if (picturesDirty) await setQuestionImages(question.id, q.trim(), a.trim());
+      if (marginDirty) await setQuestionMargin(question.id, margin);
+      onSaved(`حُفظت تعديلات «${question.answer_ar}».`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذّر الحفظ.');
     } finally {
@@ -158,13 +183,18 @@ function QuestionRow({
               may be shared by several of them. It is not a detail here. */}
           <p className="sjq__answer">{question.answer_ar}</p>
         </div>
+        {savedMargin !== null && (
+          <span className="sjq__margin" title="الهامش المقبول" dir="ltr">
+            ± {formatMargin(savedMargin)}
+          </span>
+        )}
         {hasA && (
           <span className="sjq__badge" title="على الإجابة صورة">
             ▣
           </span>
         )}
         <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
-          {open ? 'إغلاق' : hasQ || hasA ? 'عدّل' : 'أضف صورة'}
+          {open ? 'إغلاق' : hasQ || hasA || savedMargin !== null ? 'عدّل' : 'أضف صورة'}
         </Button>
       </div>
 
@@ -173,6 +203,23 @@ function QuestionRow({
           <div className="sjq__fields">
             <ImageField label="رابط صورة السؤال" value={q} onChange={setQ} />
             <ImageField label="رابط صورة الإجابة" value={a} onChange={setA} />
+            <div className="sjq__field sjq__field--margin">
+              <TextField
+                label="الهامش المقبول (±)"
+                value={m}
+                dir="ltr"
+                inputMode="decimal"
+                placeholder="فاضي = الجواب بالضبط"
+                onChange={(e) => setM(e.target.value)}
+              />
+              {badMargin ? (
+                <p className="sjq__bad">الهامش لازم يكون رقم أكبر من صفر، مثل 2 أو 0.05.</p>
+              ) : (
+                <p className="sjq__hint">
+                  للأجوبة الرقمية بس، مثل سنة أو عدد. يظهر للاعبين تحت اسم الفئة.
+                </p>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -255,6 +302,135 @@ function CategoryImageRow({
   );
 }
 
+/**
+ * The «i» on the category card: its brief, and the one question
+ * «تجربة الفئة» shows. The sample is chosen on upload; this lets it be
+ * swapped for another from the same level.
+ */
+function CategoryBriefRow({
+  categoryId,
+  categoryName,
+  onSaved,
+}: {
+  categoryId: string;
+  categoryName: string;
+  onSaved: (msg: string) => void;
+}) {
+  const [info, setInfo] = useState<CategoryInfo | null>(null);
+  const [brief, setBrief] = useState('');
+  const [busy, setBusy] = useState<'' | 'brief' | 'pick'>('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    getCategoryInfo(categoryId)
+      .then((i) => {
+        if (!live) return;
+        setInfo(i);
+        setBrief(i.description_ar ?? '');
+      })
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : 'تعذّر التحميل.'));
+    return () => {
+      live = false;
+    };
+  }, [categoryId]);
+
+  const tidy = brief.replace(/\s+/g, ' ').trim();
+  const dirty = info !== null && tidy !== (info.description_ar ?? '');
+  const tooLong = tidy.length > 300;
+
+  async function saveBrief() {
+    if (!dirty || tooLong || busy) return;
+    setBusy('brief');
+    setError('');
+    try {
+      await setCategoryBrief(categoryId, tidy);
+      setInfo((i) => (i ? { ...i, description_ar: tidy || null } : i));
+      onSaved(`حُفظت نبذة فئة «${categoryName}».`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذّر الحفظ.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function pickAnother() {
+    if (busy) return;
+    setBusy('pick');
+    setError('');
+    try {
+      await pickCategoryPreview(categoryId, true);
+      setInfo(await getCategoryInfo(categoryId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذّر اختيار سؤال.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <div className="sjq__cover sjq__brief">
+      <div className="sjq__coverid">
+        <h5 className="sjq__covertitle">نبذة الفئة</h5>
+        <p className="sjq__coverwhy">
+          تظهر للاعبين لما يضغطون «i» على بطاقة الفئة، مع «تجربة الفئة».
+        </p>
+      </div>
+      <div className="sjq__field">
+        <label className="plabel" htmlFor={`brief-${categoryId}`}>
+          النبذة
+        </label>
+        <textarea
+          id={`brief-${categoryId}`}
+          className="pfield sjq__brieftext"
+          rows={2}
+          value={brief}
+          placeholder="مثال: يحتوي على أسئلة تتعلق بتاريخ الدول والحروب"
+          onChange={(e) => setBrief(e.target.value)}
+        />
+        {tooLong && <p className="sjq__bad">النبذة أطول من 300 حرف.</p>}
+
+        <div className="sjq__sample">
+          <span className="sjq__samplelabel">تجربة الفئة:</span>
+          {info === null ? (
+            <span>…</span>
+          ) : info.preview ? (
+            <span>
+              {info.preview.text_ar} — <b>{info.preview.answer_ar}</b> ({ar(info.preview.points)})
+            </span>
+          ) : (
+            <span>ما فيه سؤال بعد — ينختار تلقائياً أول ما تنرفع أسئلة.</span>
+          )}
+        </div>
+      </div>
+      <div className="sjq__coveract">
+        {error && (
+          <p className="sjq__bad" role="alert">
+            {error}
+          </p>
+        )}
+        <Button
+          size="sm"
+          disabled={!dirty || tooLong || busy !== ''}
+          onClick={() => void saveBrief()}
+        >
+          {busy === 'brief' ? 'جارٍ الحفظ…' : dirty ? 'احفظ النبذة' : 'لا تغييرات'}
+        </Button>
+        {info?.preview && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy !== ''}
+            onClick={() => void pickAnother()}
+          >
+            {busy === 'pick' ? 'جارٍ الاختيار…' : 'اختر سؤال ثاني'}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type Filter = 'all' | 'without' | 'with';
 
 const FILTERS = [
@@ -326,6 +502,8 @@ export function CategoryQuestions({
         initial={categoryImage}
         onSaved={onNotice}
       />
+
+      <CategoryBriefRow categoryId={categoryId} categoryName={categoryName} onSaved={onNotice} />
 
       {questions.length === 0 ? (
         <p className="admin__empty">لا توجد أسئلة في هذه الفئة بعد.</p>

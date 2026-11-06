@@ -43,6 +43,7 @@ import { GamesConfigPanel } from './GamesConfigPanel';
 import { CouponsPanel } from './CouponsPanel';
 import { CategoryQuestions } from '@games/seen-jeem/components/CategoryQuestions';
 import {
+  CategoryBriefsPanel,
   CategoryImagesPanel,
   DeleteConfirm,
   MoveCategoryDialog,
@@ -51,7 +52,7 @@ import {
 import { BulkCategoriesPanel } from './BulkCategoriesPanel';
 import './AdminPage.css';
 
-type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images';
+type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images' | 'briefs';
 
 /**
  * The tabs: one per game, then the things that are not a game.
@@ -321,6 +322,13 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
           <Button
             variant="secondary"
             size="sm"
+            onClick={() => setPanel(panel === 'briefs' ? 'none' : 'briefs')}
+          >
+            {panel === 'briefs' ? 'إلغاء' : 'نبذة الفئات (CSV)'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setPanel(panel === 'images' ? 'none' : 'images')}
           >
             {panel === 'images' ? 'إلغاء' : 'صور الفئات (CSV)'}
@@ -368,6 +376,17 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
             await load();
           }}
           onNotice={async (msg) => {
+            onNotice(msg);
+            await load();
+          }}
+        />
+      )}
+
+      {panel === 'briefs' && (
+        <CategoryBriefsPanel
+          categories={groups.flatMap((g) => g.categories)}
+          onDone={async (msg) => {
+            setPanel('none');
             onNotice(msg);
             await load();
           }}
