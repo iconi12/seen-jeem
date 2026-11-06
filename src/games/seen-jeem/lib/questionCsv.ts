@@ -30,7 +30,15 @@ const COLUMN_ALIASES = {
     'مقطع الجواب',
     'فيديو الإجابة',
   ],
+  // Optional. A working sheet carries every row's review state; only the
+  // approved ones are questions yet.
+  status: ['status', 'الحالة'],
+  // Optional. Which category the sheet is for, when the file says so.
+  section: ['section', 'category', 'الفئة', 'فئة'],
 } as const;
+
+/** The only status that means "ready for players". */
+const APPROVED = 'approved';
 
 /** https only: the app is served over https, so an http image is blocked
  *  as mixed content and shows nothing at all. Same rule the CHECK uses. */
@@ -90,6 +98,13 @@ export interface ParseResult {
    * could not find while the upload can still be fixed.
    */
   mediaFiles: string[];
+  /**
+   * Rows left out because the sheet has a status column and the row is not
+   * approved yet. Not issues: they are unfinished, not wrong.
+   */
+  notApproved?: number;
+  /** The category the sheet names in its section column, if it has one. */
+  sectionName?: string;
 }
 
 function pick(record: Record<string, string>, aliases: readonly string[]): string {
@@ -141,6 +156,9 @@ export function parseQuestionCsv(input: string): ParseResult {
   }
 
   const seen = new Map<string, number>();
+  const hasStatus = headerFound(headers, COLUMN_ALIASES.status);
+  let notApproved = 0;
+  const sectionNames = new Map<string, number>();
 
   records.forEach((record, i) => {
     const line = i + 2; // +1 header, +1 for 1-based lines
@@ -155,6 +173,14 @@ export function parseQuestionCsv(input: string): ParseResult {
     if (!question && !answer && !rawPoints && !image && !answerImage && !video && !answerVideo) {
       return; // blank row
     }
+
+    if (hasStatus && pick(record, COLUMN_ALIASES.status).toLowerCase() !== APPROVED) {
+      notApproved++;
+      return;
+    }
+
+    const sectionName = normalise(pick(record, COLUMN_ALIASES.section));
+    if (sectionName) sectionNames.set(sectionName, (sectionNames.get(sectionName) ?? 0) + 1);
 
     if (!question) {
       issues.push({ line, message: 'السؤال فارغ' });
@@ -250,7 +276,15 @@ export function parseQuestionCsv(input: string): ParseResult {
     });
   });
 
-  return { ...summarise(rows), issues };
+  // The name most rows give, in case a stray row says something else.
+  const sectionName = [...sectionNames].sort((a, b) => b[1] - a[1])[0]?.[0];
+
+  return {
+    ...summarise(rows),
+    issues,
+    ...(hasStatus ? { notApproved } : {}),
+    ...(sectionName ? { sectionName } : {}),
+  };
 }
 
 /** Counts, games and clip list for a set of rows. */
@@ -282,25 +316,73 @@ export interface NewQuestions {
   parsed: ParseResult;
   /** Rows skipped because the category already has that question. */
   existing: number;
+  /**
+   * Questions already on the site whose pictures the file changes. Only
+   * filled when `have` carries ids and picture links.
+   */
+  pictures: PictureUpdate[];
+}
+
+/** New picture links for a question that is already on the site. */
+export interface PictureUpdate {
+  id: string;
+  text_ar: string;
+  image_url: string | null;
+  answer_image_url: string | null;
+}
+
+/** A question as the site holds it — the fields the comparison needs. */
+export interface ExistingQuestion {
+  text_ar: string;
+  answer_ar: string;
+  id?: string;
+  image_url?: string | null;
+  answer_image_url?: string | null;
 }
 
 /**
- * Re-uploading a category's file with more questions added: keeps only the
- * rows the category does not already hold. Questions already there are not
- * sent at all, so nothing about them changes — not their pictures, not
- * their level, not their play history.
+ * Re-uploading a category's file: keeps only the rows the category does
+ * not already hold, and, for the ones it does, lists those whose pictures
+ * the file changes.
+ *
+ * A picture update only ever adds or replaces: an empty cell in the file
+ * keeps the picture the site has, so an older copy of the sheet can never
+ * wipe pictures. Nothing else about an existing question is touched — not
+ * its level, its clips, or its play history.
  */
 export function onlyNewQuestions(
   parsed: ParseResult,
-  have: ReadonlyArray<{ text_ar: string; answer_ar: string }>,
+  have: ReadonlyArray<ExistingQuestion>,
 ): NewQuestions {
   // Rows repeated within the file never get here: the parser already
   // reports them as issues and keeps the first.
-  const known = new Set(have.map((q) => questionKey(q.text_ar, q.answer_ar)));
-  const fresh = parsed.rows.filter((r) => !known.has(questionKey(r.text_ar, r.answer_ar)));
+  const known = new Map<string, ExistingQuestion>();
+  for (const q of have) {
+    const k = questionKey(q.text_ar, q.answer_ar);
+    if (!known.has(k)) known.set(k, q);
+  }
+
+  const fresh: ParsedQuestion[] = [];
+  const pictures: PictureUpdate[] = [];
+  for (const r of parsed.rows) {
+    const q = known.get(questionKey(r.text_ar, r.answer_ar));
+    if (!q) {
+      fresh.push(r);
+      continue;
+    }
+    if (!q.id) continue;
+    const oldImage = q.image_url ?? null;
+    const oldAnswer = q.answer_image_url ?? null;
+    const image = r.image_url ?? oldImage;
+    const answer = r.answer_image_url ?? oldAnswer;
+    if (image !== oldImage || answer !== oldAnswer) {
+      pictures.push({ id: q.id, text_ar: q.text_ar, image_url: image, answer_image_url: answer });
+    }
+  }
 
   return {
-    parsed: { ...summarise(fresh), issues: parsed.issues },
+    parsed: { ...parsed, ...summarise(fresh) },
     existing: parsed.rows.length - fresh.length,
+    pictures,
   };
 }

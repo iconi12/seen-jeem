@@ -5,7 +5,9 @@ import {
   importQuestions,
   listQuestions,
   setCategoryImage,
+  updateQuestionPictures,
   type AdminCategory,
+  type AdminQuestion,
   type ImportSummary,
 } from '../lib/admin';
 import { matchCategoryImages, type CategoryImagesResult } from '../lib/categoryImagesCsv';
@@ -190,7 +192,8 @@ export function UpdateQuestionsPanel({
   category: AdminCategory;
   onDone: (msg: string) => void | Promise<void>;
 }) {
-  const [have, setHave] = useState<{ text_ar: string; answer_ar: string }[] | null>(null);
+  const [have, setHave] = useState<AdminQuestion[] | null>(null);
+  const [picProgress, setPicProgress] = useState<{ done: number; total: number } | null>(null);
   const [loadError, setLoadError] = useState('');
   const [fileName, setFileName] = useState('');
   const [parsed, setParsed] = useState<ParseResult | null>(null);
@@ -237,7 +240,9 @@ export function UpdateQuestionsPanel({
   const mediaCheck =
     fresh && fresh.parsed.mediaFiles.length > 0 ? checkMedia(fresh.parsed, media) : null;
   const mediaBlocked = isMediaBlocked(mediaCheck);
-  const canImport = rows.length > 0 && !busy && !mediaBlocked;
+  // Questions already here whose pictures the file adds or changes.
+  const pictures = fresh?.pictures ?? [];
+  const canImport = (rows.length > 0 || pictures.length > 0) && !busy && !mediaBlocked;
 
   // The category as it will be once the new rows are in. A game takes two
   // questions at each value, so the thinnest level decides.
@@ -259,37 +264,54 @@ export function UpdateQuestionsPanel({
     setBusy(true);
     setError('');
     try {
-      let toSend = fresh.parsed.rows;
-      if (fresh.parsed.mediaFiles.length > 0) {
-        toSend = await uploadQuestionMedia(toSend, media, category.slug, setUploading);
-        setUploading(null);
+      const said: string[] = [];
+      const problems: string[] = [];
+
+      if (fresh.parsed.rows.length > 0) {
+        let toSend = fresh.parsed.rows;
+        if (fresh.parsed.mediaFiles.length > 0) {
+          toSend = await uploadQuestionMedia(toSend, media, category.slug, setUploading);
+          setUploading(null);
+        }
+        const result = await importQuestions(category.id, toSend);
+        setSummary(result);
+        said.push(`أُضيف ${ar(result.inserted)} سؤال جديد`);
+        if (result.sampled && result.sampled > 0) {
+          said.push(`وصار فيها عيّنة مجانية من ${ar(result.sampled)} أسئلة`);
+        }
+        if (result.errors.length > 0) {
+          problems.push(`${ar(result.errors.length)} صف انرفض — شوف التفاصيل تحت`);
+        }
       }
 
-      const result = await importQuestions(category.id, toSend);
-      setSummary(result);
+      if (pictures.length > 0) {
+        const pics = await updateQuestionPictures(pictures, (done, total) =>
+          setPicProgress({ done, total }),
+        );
+        setPicProgress(null);
+        said.push(`تحدّثت صور ${ar(pics.done)} سؤال`);
+        if (pics.failed.length > 0) {
+          problems.push(
+            `${ar(pics.failed.length)} صورة ما انحفظت (أولها «${pics.failed[0]!.text_ar}»: ${
+              pics.failed[0]!.message
+            })`,
+          );
+        }
+      }
 
-      const kept =
-        fresh.existing > 0 ? ` و${ar(fresh.existing)} سؤال كان موجود وما تغيّر.` : '';
-      const sample =
-        result.sampled && result.sampled > 0
-          ? ` وصار فيها عيّنة مجانية من ${ar(result.sampled)} أسئلة.`
-          : '';
-      const msg = `أُضيف ${ar(result.inserted)} سؤال جديد لفئة «${category.name_ar}»${
-        kept ? '،' : '.'
-      }${kept}${sample}`;
-
-      if (result.errors.length > 0) {
-        // Stay open: the refused rows are listed below and need fixing.
-        // Re-read the category so a second press after fixing the file
-        // counts the rows that just went in as existing, not new.
+      const msg = `فئة «${category.name_ar}»: ${said.join('، ')}.`;
+      if (problems.length > 0) {
+        // Stay open: what failed needs fixing. Re-read the category so a
+        // second press counts what just went in as already there.
         setHave(await listQuestions(category.id));
-        setError(`${msg} لكن ${ar(result.errors.length)} صف انرفض — شوف التفاصيل تحت.`);
+        setError(`${msg} لكن ${problems.join('، و')}.`);
         setBusy(false);
         return;
       }
       await onDone(msg);
     } catch (e) {
       setUploading(null);
+      setPicProgress(null);
       setError(e instanceof Error ? e.message : 'تعذّر تحديث الأسئلة.');
       setBusy(false);
     }
@@ -299,9 +321,10 @@ export function UpdateQuestionsPanel({
     <div className="admin__update">
       <h5 className="admin__updatetitle">تحديث أسئلة الفئة</h5>
       <p className="admin__hint">
-        ارفع نفس ملف الفئة بعد ما تضيف له الأسئلة الجديدة. الأسئلة اللي
-        موجودة من قبل (نفس السؤال ونفس الإجابة) نتخطّاها وما تتغيّر، وننزّل
-        بس الجديدة.
+        ارفع نفس ملف الفئة بعد ما تضيف له الأسئلة الجديدة أو الصور. الأسئلة
+        اللي موجودة من قبل (نفس السؤال ونفس الإجابة) ما تتكرّر: ننزّل الجديدة
+        بس، وإذا الملف فيه صور جديدة لسؤال موجود نحدّث صوره. الخانة الفاضية ما
+        تمسح صورة موجودة.
       </p>
 
       {loadError && <p className="auth__error">{loadError}</p>}
@@ -338,7 +361,15 @@ export function UpdateQuestionsPanel({
           <p className="admin__updatesplit" role="status">
             في الملف {ar(parsed?.rows.length ?? 0)} سؤال صالح:{' '}
             <b>{ar(rows.length)} جديد</b>
-            {fresh.existing > 0 && `، و${ar(fresh.existing)} موجود من قبل (بنتخطّاه)`}.
+            {fresh.existing > 0 && `، و${ar(fresh.existing)} موجود من قبل`}
+            {pictures.length > 0 ? (
+              <>
+                {' '}
+                — <b>منها {ar(pictures.length)} بتتحدّث صورها</b>.
+              </>
+            ) : (
+              fresh.existing > 0 && ' (بنتخطّاه).'
+            )}
           </p>
 
           {fresh.parsed.mediaFiles.length > 0 && (
@@ -354,11 +385,13 @@ export function UpdateQuestionsPanel({
             <MediaReport check={mediaCheck} needed={fresh.parsed.mediaFiles.length} />
           )}
 
-          <ParsePreview
-            parsed={fresh.parsed}
-            heading={`الأسئلة الجديدة — ${ar(rows.length)} سؤال`}
-            showGames={false}
-          />
+          {(rows.length > 0 || fresh.parsed.issues.length > 0) && (
+            <ParsePreview
+              parsed={fresh.parsed}
+              heading={`الأسئلة الجديدة — ${ar(rows.length)} سؤال`}
+              showGames={false}
+            />
+          )}
 
           {after && rows.length > 0 && (
             <p className="admin__updatesplit">
@@ -381,15 +414,23 @@ export function UpdateQuestionsPanel({
         <Button size="sm" disabled={!canImport} onClick={() => void submit()}>
           {uploading
             ? `جارٍ رفع المقاطع ${ar(uploading.done)}/${ar(uploading.total)}…`
-            : busy
-              ? 'جارٍ الإضافة…'
-              : rows.length > 0
-                ? `أضف ${ar(rows.length)} سؤال جديد`
-                : 'ما فيه أسئلة جديدة'}
+            : picProgress
+              ? `جارٍ تحديث الصور ${ar(picProgress.done)}/${ar(picProgress.total)}…`
+              : busy
+                ? 'جارٍ الحفظ…'
+                : rows.length > 0 && pictures.length > 0
+                  ? `أضف ${ar(rows.length)} سؤال وحدّث صور ${ar(pictures.length)}`
+                  : rows.length > 0
+                    ? `أضف ${ar(rows.length)} سؤال جديد`
+                    : pictures.length > 0
+                      ? `حدّث صور ${ar(pictures.length)} سؤال`
+                      : 'ما فيه شي جديد'}
         </Button>
       )}
-      {fresh && rows.length === 0 && (parsed?.rows.length ?? 0) > 0 && (
-        <p className="admin__hint">كل الأسئلة اللي في الملف موجودة في الفئة من قبل.</p>
+      {fresh && rows.length === 0 && pictures.length === 0 && (parsed?.rows.length ?? 0) > 0 && (
+        <p className="admin__hint">
+          كل الأسئلة اللي في الملف موجودة في الفئة من قبل، وبنفس الصور.
+        </p>
       )}
       <MediaBlockedHint check={mediaCheck} />
     </div>

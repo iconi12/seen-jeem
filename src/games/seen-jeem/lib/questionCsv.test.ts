@@ -268,3 +268,118 @@ describe('onlyNewQuestions (re-uploading a category file)', () => {
     expect(r.parsed.counts).toEqual(file.counts);
   });
 });
+
+describe('working sheets with status and section columns', () => {
+  const sheet = [
+    'section,question,answer,points,question_image,answer_image,question_video,answer_video,status,note',
+    'سيارات,س1؟,ج1,100,,,car-1.mp4,,approved,ملاحظة',
+    'سيارات,س2؟,ج2,300,,,,,pending,',
+    'سيارات,س3؟,ج3,500,,,,,flagged,',
+    'سيارات,س4؟,ج4,500,,,,, Approved ,',
+  ].join('\n');
+
+  it('keeps only approved rows and counts the rest', () => {
+    const r = parseQuestionCsv(sheet);
+    expect(r.rows.map((q) => q.text_ar)).toEqual(['س1؟', 'س4؟']);
+    expect(r.notApproved).toBe(2);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('reads the category name from the section column', () => {
+    expect(parseQuestionCsv(sheet).sectionName).toBe('سيارات');
+  });
+
+  it('reads the staging column names for clips', () => {
+    expect(parseQuestionCsv(sheet).mediaFiles).toEqual(['car-1.mp4']);
+  });
+
+  it('does not report a pending row as a duplicate of an approved one', () => {
+    const r = parseQuestionCsv(
+      ['question,answer,points,status', 'س؟,ج,100,approved', 'س؟,ج,100,pending'].join('\n'),
+    );
+    expect(r.rows).toHaveLength(1);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('leaves files without a status column exactly as before', () => {
+    const r = parseQuestionCsv('question,answer,points\nس؟,ج,100');
+    expect(r.rows).toHaveLength(1);
+    expect(r.notApproved).toBeUndefined();
+    expect(r.sectionName).toBeUndefined();
+  });
+
+  it('keeps the section name through onlyNewQuestions', () => {
+    const r = onlyNewQuestions(parseQuestionCsv(sheet), [{ text_ar: 'س1؟', answer_ar: 'ج1' }]);
+    expect(r.parsed.sectionName).toBe('سيارات');
+    expect(r.parsed.rows.map((q) => q.text_ar)).toEqual(['س4؟']);
+  });
+});
+
+describe('onlyNewQuestions — picture updates for questions already on the site', () => {
+  const site = [
+    { id: 'q1', text_ar: 'من هذا؟', answer_ar: 'آيرون مان', image_url: null, answer_image_url: null },
+    {
+      id: 'q2',
+      text_ar: 'من هذه؟',
+      answer_ar: 'بلاك ويدو',
+      image_url: 'https://x.com/old.png',
+      answer_image_url: 'https://x.com/a.png',
+    },
+    { id: 'q3', text_ar: 'ما هذا؟', answer_ar: 'الدرع', image_url: null, answer_image_url: null },
+  ];
+  const file = (lines: string[]) =>
+    parseQuestionCsv(['question,answer,points,image,answer_image', ...lines].join('\n'));
+
+  it('lists questions whose file now has pictures, without re-adding them', () => {
+    const r = onlyNewQuestions(
+      file([
+        'من هذا؟,آيرون مان,100,https://x.com/q1.png,https://x.com/q1a.png',
+        'ما هذا؟,الدرع,300,,',
+        'سؤال جديد؟,جواب,500,https://x.com/n.png,',
+      ]),
+      site,
+    );
+    expect(r.parsed.rows.map((q) => q.text_ar)).toEqual(['سؤال جديد؟']);
+    expect(r.existing).toBe(2);
+    expect(r.pictures).toEqual([
+      {
+        id: 'q1',
+        text_ar: 'من هذا؟',
+        image_url: 'https://x.com/q1.png',
+        answer_image_url: 'https://x.com/q1a.png',
+      },
+    ]);
+  });
+
+  it('replaces a changed picture and keeps the other one when its cell is empty', () => {
+    const r = onlyNewQuestions(file(['من هذه؟,بلاك ويدو,100,https://x.com/new.png,']), site);
+    expect(r.pictures).toEqual([
+      {
+        id: 'q2',
+        text_ar: 'من هذه؟',
+        image_url: 'https://x.com/new.png',
+        answer_image_url: 'https://x.com/a.png',
+      },
+    ]);
+  });
+
+  it('never removes a picture because the file left it empty', () => {
+    const r = onlyNewQuestions(file(['من هذه؟,بلاك ويدو,100,,']), site);
+    expect(r.pictures).toEqual([]);
+  });
+
+  it('reports nothing when the pictures are already the same', () => {
+    const r = onlyNewQuestions(
+      file(['من هذه؟,بلاك ويدو,100,https://x.com/old.png,https://x.com/a.png']),
+      site,
+    );
+    expect(r.pictures).toEqual([]);
+  });
+
+  it('skips picture comparison when the site list carries no ids', () => {
+    const r = onlyNewQuestions(file(['من هذا؟,آيرون مان,100,https://x.com/q1.png,']), [
+      { text_ar: 'من هذا؟', answer_ar: 'آيرون مان' },
+    ]);
+    expect(r.pictures).toEqual([]);
+  });
+});

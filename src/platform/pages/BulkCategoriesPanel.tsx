@@ -1,23 +1,38 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card } from '../components';
 import { ar } from '../lib/arabic';
 import {
   createCategory,
   importQuestions,
+  listQuestions,
+  updateQuestionPictures,
   type AdminCategory,
   type AdminSection,
 } from '../lib/admin';
 import { normaliseName } from '../lib/categoryImagesCsv';
 import { checkMedia, uploadQuestionMedia, type UploadProgress } from '../lib/questionMedia';
-import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
+import {
+  onlyNewQuestions,
+  parseQuestionCsv,
+  type ExistingQuestion,
+  type ParseResult,
+  type PictureUpdate,
+} from '@games/seen-jeem/lib/questionCsv';
 import { isMediaBlocked, MediaBlockedHint, MediaPicker, MediaReport } from './ImportReports';
 
 /**
- * Several categories at once: one CSV per category, all into one section.
- * Each file becomes a category named after the file («سيارات.csv» →
- * «سيارات»), the name editable before the press. The files are imported
- * one after another exactly as «فئة جديدة» would, and one that fails does
- * not stop the rest.
+ * Brings the site in line with a folder of category files — one CSV per
+ * category — without having to remember what was uploaded before.
+ *
+ * For every file it works out the right move by itself:
+ *   • no category of that name  → create it in the chosen section;
+ *   • the category exists       → add only the questions it does not have;
+ *   • nothing new               → «محدّثة», skipped.
+ * So the whole folder can be picked every time, and running it twice
+ * changes nothing the second time.
+ *
+ * A working sheet with a `status` column contributes its approved rows
+ * only, and its `section` column names the category.
  */
 
 interface Item {
@@ -26,6 +41,26 @@ interface Item {
   name: string;
   parsed: ParseResult;
 }
+
+type Have =
+  | { state: 'loading' }
+  | { state: 'ready'; qs: ExistingQuestion[] }
+  | { state: 'error'; message: string };
+
+type Plan =
+  | { kind: 'skip'; why: string }
+  | { kind: 'wait' }
+  | { kind: 'new'; send: ParseResult }
+  | {
+      kind: 'add';
+      category: AdminCategory;
+      /** New questions — may be none when only pictures change. */
+      send: ParseResult;
+      /** Questions already on the site getting new pictures. */
+      pictures: PictureUpdate[];
+      existing: number;
+    }
+  | { kind: 'same'; category: AdminCategory; existing: number };
 
 type Status = { state: 'working' | 'done' | 'failed'; message: string };
 
@@ -36,7 +71,7 @@ export function BulkCategoriesPanel({
   onNotice,
 }: {
   sections: AdminSection[];
-  /** Every category there is, to catch a name that is already taken. */
+  /** Every category on the site, sectioned or not. */
   existing: AdminCategory[];
   onDone: (msg: string) => void | Promise<void>;
   /** For a run that ends with failures: the panel stays open to show them. */
@@ -45,50 +80,144 @@ export function BulkCategoriesPanel({
   const [sectionId, setSectionId] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [media, setMedia] = useState<File[]>([]);
+  const [haves, setHaves] = useState<Record<string, Have>>({});
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [uploading, setUploading] = useState<UploadProgress | null>(null);
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<HTMLInputElement>(null);
 
   async function onFiles(files: FileList | null) {
     setStatus({});
     const list = Array.from(files ?? []);
     const read = await Promise.all(
-      list.map(async (f, i) => ({
-        key: `${i}-${f.name}`,
-        fileName: f.name,
-        name: f.name.replace(/\.[^.]+$/, '').trim().slice(0, 30),
-        parsed: parseQuestionCsv(await f.text()),
-      })),
+      list.map(async (f, i) => {
+        const parsed = parseQuestionCsv(await f.text());
+        return {
+          key: `${i}-${f.name}`,
+          fileName: f.name,
+          // The sheet's own section column wins over the file name.
+          name: (parsed.sectionName ?? f.name.replace(/\.[^.]+$/, '')).trim().slice(0, 30),
+          parsed,
+        };
+      }),
     );
     setItems(read.sort((a, b) => a.name.localeCompare(b.name, 'ar')));
   }
 
-  const taken = new Set(existing.map((c) => normaliseName(c.name_ar)));
+  const byName = new Map<string, AdminCategory[]>();
+  for (const c of existing) {
+    const k = normaliseName(c.name_ar);
+    byName.set(k, [...(byName.get(k) ?? []), c]);
+  }
+  const sectionOf = (id: string) =>
+    sections.find((s) => s.categories.some((c) => c.id === id))?.title_ar ?? null;
 
-  // Every clip any of the files asks for, checked against one folder.
-  const allMedia = [...new Set(items.flatMap((it) => it.parsed.mediaFiles))];
+  // The questions each matching category already holds, fetched once.
+  const matchedIds = items
+    .map((it) => byName.get(normaliseName(it.name)))
+    .filter((m): m is AdminCategory[] => m?.length === 1)
+    .map((m) => m[0]!.id);
+  const toFetch = [...new Set(matchedIds)].filter((id) => !haves[id]);
+  const fetchKey = toFetch.join(',');
+
+  useEffect(() => {
+    if (!fetchKey) return;
+    const ids = fetchKey.split(',');
+    setHaves((h) => ({ ...h, ...Object.fromEntries(ids.map((id) => [id, { state: 'loading' }])) }));
+    for (const id of ids) {
+      listQuestions(id)
+        .then((qs) => setHaves((h) => ({ ...h, [id]: { state: 'ready', qs } })))
+        .catch((e: unknown) =>
+          setHaves((h) => ({
+            ...h,
+            [id]: {
+              state: 'error',
+              message: e instanceof Error ? e.message : 'تعذّر تحميل أسئلة الفئة',
+            },
+          })),
+        );
+    }
+  }, [fetchKey]);
+
+  /** What to do with a file, before checking its clips are in the selection. */
+  function basePlan(it: Item, index: number): Plan {
+    const key = normaliseName(it.name);
+    if (!key) return { kind: 'skip', why: 'اسم الفئة فارغ' };
+    if (items.findIndex((o) => normaliseName(o.name) === key) < index) {
+      return { kind: 'skip', why: 'نفس اسم ملف ثاني فوق' };
+    }
+    if (it.parsed.rows.length === 0) {
+      return {
+        kind: 'skip',
+        why:
+          (it.parsed.notApproved ?? 0) > 0
+            ? 'ما فيه أسئلة معتمدة (approved) بعد'
+            : (it.parsed.issues[0]?.message ?? 'ما فيه أسئلة صالحة'),
+      };
+    }
+
+    const matches = byName.get(key) ?? [];
+    if (matches.length > 1) {
+      return { kind: 'skip', why: `فيه ${ar(matches.length)} فئات بهذا الاسم على الموقع` };
+    }
+
+    const category = matches[0];
+    if (!category) return { kind: 'new', send: it.parsed };
+    const have = haves[category.id];
+    if (!have || have.state === 'loading') return { kind: 'wait' };
+    if (have.state === 'error') return { kind: 'skip', why: have.message };
+    const fresh = onlyNewQuestions(it.parsed, have.qs);
+    return fresh.parsed.rows.length === 0 && fresh.pictures.length === 0
+      ? { kind: 'same', category, existing: fresh.existing }
+      : {
+          kind: 'add',
+          category,
+          send: fresh.parsed,
+          pictures: fresh.pictures,
+          existing: fresh.existing,
+        };
+  }
+
+  const pending = (it: Item) => status[it.key]?.state !== 'done';
+  const base = items.map((it, i) => basePlan(it, i));
+
+  // Every clip the rows about to be sent ask for — only those: a clip of a
+  // question already on the site is uploaded already.
+  const allMedia = [
+    ...new Set(
+      base.flatMap((p, i) =>
+        (p.kind === 'new' || p.kind === 'add') && pending(items[i]!) ? p.send.mediaFiles : [],
+      ),
+    ),
+  ];
+
+  // A file whose clips are not all in the selection waits for them.
+  const plans: Plan[] = base.map((p) => {
+    if ((p.kind === 'new' || p.kind === 'add') && p.send.mediaFiles.length > 0) {
+      const missing = checkMedia(p.send, media).missing.length;
+      if (missing > 0) return { kind: 'skip', why: `ينقصه ${ar(missing)} مقطع من المجلد` };
+    }
+    return p;
+  });
+  const ready = items
+    .map((it, i) => ({ it, plan: plans[i]! }))
+    .filter(({ it, plan }) => (plan.kind === 'new' || plan.kind === 'add') && pending(it));
+  const comparing = plans.some((p) => p.kind === 'wait');
+
   const mediaCheck = allMedia.length > 0 ? checkMedia({ mediaFiles: allMedia }, media) : null;
   const mediaBlocked = isMediaBlocked(mediaCheck);
 
-  /** Why a file will be skipped, or '' when it is ready to go. */
-  function problem(it: Item, index: number): string {
-    const key = normaliseName(it.name);
-    if (!key) return 'اسم الفئة فارغ';
-    if (taken.has(key)) return 'الاسم موجود من قبل — استخدم «حدّث الأسئلة» لها';
-    if (items.findIndex((o) => normaliseName(o.name) === key) < index) {
-      return 'نفس اسم ملف ثاني فوق';
-    }
-    if (it.parsed.rows.length === 0) return 'ما فيه أسئلة صالحة';
-    if (it.parsed.mediaFiles.length > 0) {
-      const missing = checkMedia(it.parsed, media).missing.length;
-      if (missing > 0) return `ينقصه ${ar(missing)} مقطع من المجلد`;
-    }
-    return '';
-  }
-
-  const ready = items.filter((it, i) => problem(it, i) === '' && status[it.key]?.state !== 'done');
+  const tally = {
+    new: plans.filter((p) => p.kind === 'new').length,
+    add: plans.filter((p) => p.kind === 'add').length,
+    same: plans.filter((p) => p.kind === 'same').length,
+    skip: plans.filter((p) => p.kind === 'skip').length,
+    questions: ready.reduce(
+      (n, { plan }) => n + (plan.kind === 'new' || plan.kind === 'add' ? plan.send.rows.length : 0),
+      0,
+    ),
+    pictures: ready.reduce((n, { plan }) => n + (plan.kind === 'add' ? plan.pictures.length : 0), 0),
+  };
   const chosenSection = sections.find((s) => s.id === sectionId) ?? null;
 
   function rename(key: string, name: string) {
@@ -96,45 +225,82 @@ export function BulkCategoriesPanel({
   }
 
   async function run() {
-    if (ready.length === 0 || busy || mediaBlocked) return;
+    if (ready.length === 0 || busy || comparing || mediaBlocked) return;
     setBusy(true);
-    let ok = 0;
+    let created = 0;
+    let updated = 0;
     let failed = 0;
     let questions = 0;
+    let pictured = 0;
 
-    for (const it of ready) {
-      setStatus((s) => ({ ...s, [it.key]: { state: 'working', message: 'جارٍ الإضافة…' } }));
-      let created = false;
+    for (const { it, plan } of ready) {
+      if (plan.kind !== 'new' && plan.kind !== 'add') continue;
+      setStatus((s) => ({ ...s, [it.key]: { state: 'working', message: 'جارٍ الرفع…' } }));
+      let made = false;
       try {
-        const category = await createCategory(it.name.trim(), sectionId || null);
-        created = true;
-        let rows = it.parsed.rows;
-        if (it.parsed.mediaFiles.length > 0) {
-          rows = await uploadQuestionMedia(rows, media, category.slug, setUploading);
-          setUploading(null);
+        const category =
+          plan.kind === 'new'
+            ? await createCategory(it.name.trim(), sectionId || null)
+            : plan.category;
+        made = plan.kind === 'new';
+
+        const said: string[] = [];
+        let refused = 0;
+
+        if (plan.send.rows.length > 0) {
+          let rows = plan.send.rows;
+          if (plan.send.mediaFiles.length > 0) {
+            rows = await uploadQuestionMedia(rows, media, category.slug, setUploading);
+            setUploading(null);
+          }
+          const result = await importQuestions(category.id, rows);
+          questions += result.inserted;
+          refused += result.errors.length;
+          said.push(
+            plan.kind === 'new'
+              ? `انضافت مع ${ar(result.inserted)} سؤال`
+              : `انضاف لها ${ar(result.inserted)} سؤال`,
+          );
         }
-        const result = await importQuestions(category.id, rows);
-        questions += result.inserted;
-        const refused = result.errors.length;
+
+        if (plan.kind === 'add' && plan.pictures.length > 0) {
+          const pics = await updateQuestionPictures(plan.pictures, (done, total) =>
+            setStatus((s) => ({
+              ...s,
+              [it.key]: { state: 'working', message: `جارٍ تحديث الصور ${ar(done)}/${ar(total)}…` },
+            })),
+          );
+          pictured += pics.done;
+          refused += pics.failed.length;
+          said.push(`تحدّثت صور ${ar(pics.done)} سؤال`);
+          if (pics.failed.length > 0) console.warn('picture updates failed', pics.failed);
+        }
+
+        if (plan.kind === 'new') created += 1;
+        else updated += 1;
         setStatus((s) => ({
           ...s,
           [it.key]: {
             state: 'done',
-            message:
-              `${ar(result.inserted)} سؤال` +
-              (refused > 0 ? ` — ${ar(refused)} صف انرفض` : '') +
-              (result.sampled && result.sampled > 0 ? '، مع عيّنة مجانية' : ''),
+            message: said.join('، ') + (refused > 0 ? ` — ${ar(refused)} ما انحفظ` : ''),
           },
         }));
-        ok += 1;
+        // Its question list changed; read it again next time it is compared.
+        if (plan.kind === 'add') {
+          setHaves((h) => {
+            const next = { ...h };
+            delete next[plan.category.id];
+            return next;
+          });
+        }
       } catch (e) {
         setUploading(null);
-        const msg = e instanceof Error ? e.message : 'تعذّرت الإضافة.';
+        const msg = e instanceof Error ? e.message : 'تعذّر الرفع.';
         setStatus((s) => ({
           ...s,
           [it.key]: {
             state: 'failed',
-            message: created
+            message: made
               ? `${msg} — الفئة انضافت فاضية، ارفع أسئلتها من «حدّث الأسئلة».`
               : msg,
           },
@@ -144,10 +310,21 @@ export function BulkCategoriesPanel({
     }
 
     setBusy(false);
-    const where = chosenSection ? ` في قسم «${chosenSection.title_ar}»` : ' بدون قسم';
-    const msg = `أُضيفت ${ar(ok)} فئة${where} مع ${ar(questions)} سؤال.`;
+    const parts = [
+      created > 0 ? `${ar(created)} فئة جديدة` : '',
+      updated > 0 ? `${ar(updated)} فئة تحدّثت` : '',
+    ].filter(Boolean);
+    const msg =
+      `${parts.join('، ') || 'ما تغيّر شي'} — ` +
+      [
+        questions > 0 || pictured === 0 ? `${ar(questions)} سؤال جديد` : '',
+        pictured > 0 ? `صور ${ar(pictured)} سؤال تحدّثت` : '',
+      ]
+        .filter(Boolean)
+        .join('، و') +
+      '.';
     if (failed > 0) {
-      await onNotice(`${msg} و${ar(failed)} ما انضافت — شوف التفاصيل.`);
+      await onNotice(`${msg} و${ar(failed)} ما نجحت — شوف التفاصيل.`);
     } else {
       await onDone(msg);
     }
@@ -155,12 +332,19 @@ export function BulkCategoriesPanel({
 
   return (
     <Card className="admin__panel">
-      <h3 className="admin__paneltitle">عدة فئات مرة وحدة</h3>
+      <h3 className="admin__paneltitle">عدة فئات — إضافة وتحديث</h3>
+      <p className="admin__hint">
+        اختر ملفات الفئات كلها كل مرة، حتى اللي رفعتها قبل. نقارن كل ملف بالموقع:
+        الفئة الجديدة تنضاف، والموجودة تنضاف لها الأسئلة الجديدة بس وتتحدّث صور
+        أسئلتها إذا الملف فيه صور جديدة، واللي ما تغيّرت نتخطّاها. الخانة
+        الفاضية في الملف ما تمسح صورة موجودة. وإذا الملف فيه عمود <code>status</code> نرفع الأسئلة
+        المعتمدة (<code>approved</code>) فقط.
+      </p>
       <div className="admin__form">
         <div className="admin__grid">
           <div className="admin__cell">
             <label className="plabel" htmlFor="admin-bulk-section">
-              القسم (لكل الفئات)
+              القسم للفئات الجديدة
             </label>
             <select
               id="admin-bulk-section"
@@ -187,7 +371,6 @@ export function BulkCategoriesPanel({
           <div className="admin__filerow">
             <input
               id="admin-bulk-csv"
-              ref={fileRef}
               type="file"
               multiple
               accept=".csv,text/csv"
@@ -204,9 +387,8 @@ export function BulkCategoriesPanel({
           </div>
           <div className="admin__hint">
             <p>
-              كل ملف يصير فئة باسمه — ملف «سيارات» يصير فئة «سيارات» — وتقدر
-              تعدّل الاسم تحت. نفس أعمدة «فئة جديدة»: <code>question</code>،{' '}
-              <code>answer</code>، <code>points</code>.
+              اسم الفئة من عمود <code>section</code> إذا موجود، وإلا من اسم الملف —
+              ملف «سيارات» يصير فئة «سيارات». تقدر تعدّل الاسم تحت.
             </p>
           </div>
         </div>
@@ -223,25 +405,59 @@ export function BulkCategoriesPanel({
         {mediaCheck && <MediaReport check={mediaCheck} needed={allMedia.length} />}
 
         {items.length > 0 && (
+          <p className="admin__updatesplit" role="status">
+            {comparing ? (
+              'جارٍ مقارنة الملفات بالموقع…'
+            ) : (
+              <>
+                <b>{ar(tally.new)} جديدة</b>، <b>{ar(tally.add)} فيها تحديث</b>،{' '}
+                {ar(tally.same)} محدّثة
+                {tally.skip > 0 && `، ${ar(tally.skip)} بنتخطّاها`} —{' '}
+                {[
+                  tally.questions > 0 || tally.pictures === 0
+                    ? `${ar(tally.questions)} سؤال جديد`
+                    : '',
+                  tally.pictures > 0 ? `بنحدّث صور ${ar(tally.pictures)} سؤال` : '',
+                ]
+                  .filter(Boolean)
+                  .join('، و')}
+                .
+              </>
+            )}
+          </p>
+        )}
+
+        {items.length > 0 && (
           <div className="admin__tablewrap">
             <table className="admin__table admin__bulktable">
               <thead>
                 <tr>
-                  <th scope="col">اسم الفئة</th>
-                  <th scope="col">100</th>
-                  <th scope="col">300</th>
-                  <th scope="col">500</th>
-                  <th scope="col">ألعاب</th>
+                  <th scope="col">الفئة</th>
+                  <th scope="col">على الموقع</th>
+                  <th scope="col">في الملف</th>
+                  <th scope="col">التغيير</th>
                   <th scope="col">الحالة</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((it, i) => {
-                  const why = problem(it, i);
+                  const plan = plans[i]!;
                   const st = status[it.key];
-                  const skipped = st?.state !== 'done' && why !== '';
+                  const onSite =
+                    plan.kind === 'add' || plan.kind === 'same'
+                      ? plan.category.total
+                      : plan.kind === 'new'
+                        ? 0
+                        : null;
+                  const fresh = plan.kind === 'new' || plan.kind === 'add' ? plan.send.rows.length : 0;
+                  const pics = plan.kind === 'add' ? plan.pictures.length : 0;
                   return (
-                    <tr key={it.key} className={skipped ? 'is-skipped' : ''}>
+                    <tr
+                      key={it.key}
+                      className={
+                        !st && (plan.kind === 'skip' || plan.kind === 'same') ? 'is-skipped' : ''
+                      }
+                    >
                       <td>
                         <input
                           className="pfield admin__bulkname"
@@ -253,13 +469,19 @@ export function BulkCategoriesPanel({
                         />
                         <span className="admin__bulkfile">{it.fileName}</span>
                       </td>
-                      <td>{ar(it.parsed.counts[100])}</td>
-                      <td>{ar(it.parsed.counts[300])}</td>
-                      <td>{ar(it.parsed.counts[500])}</td>
+                      <td>{onSite === null ? '—' : ar(onSite)}</td>
                       <td>
-                        <span className={`admin__games${it.parsed.games === 0 ? ' is-zero' : ''}`}>
-                          {ar(it.parsed.games)}
-                        </span>
+                        {ar(it.parsed.rows.length)}
+                        {(it.parsed.notApproved ?? 0) > 0 && (
+                          <span className="admin__bulkfile">
+                            +{ar(it.parsed.notApproved ?? 0)} غير معتمد
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {fresh === 0 && pics === 0 && '—'}
+                        {fresh > 0 && <b>+{ar(fresh)} سؤال</b>}
+                        {pics > 0 && <span className="admin__bulkpics">{ar(pics)} صورة</span>}
                       </td>
                       <td>
                         {st ? (
@@ -267,13 +489,24 @@ export function BulkCategoriesPanel({
                             {st.state === 'done' ? '✓ ' : st.state === 'failed' ? '✗ ' : ''}
                             {st.message}
                           </span>
-                        ) : why ? (
-                          <span className="admin__bulkstate is-failed">بيتخطّاه: {why}</span>
+                        ) : plan.kind === 'skip' ? (
+                          <span className="admin__bulkstate is-failed">بنتخطّاها: {plan.why}</span>
+                        ) : plan.kind === 'wait' ? (
+                          <span className="admin__bulkstate">جارٍ المقارنة…</span>
+                        ) : plan.kind === 'same' ? (
+                          <span className="admin__bulkstate is-done">✓ محدّثة</span>
+                        ) : plan.kind === 'add' ? (
+                          <span className="admin__bulkstate is-add">
+                            {plan.send.rows.length > 0 && plan.pictures.length > 0
+                              ? 'بنضيف أسئلة ونحدّث صور'
+                              : plan.send.rows.length > 0
+                                ? 'بنضيف لها'
+                                : 'بنحدّث الصور'}{' '}
+                            — في «{sectionOf(plan.category.id) ?? 'بدون قسم'}»
+                          </span>
                         ) : (
-                          <span className="admin__bulkstate">
-                            جاهز
-                            {it.parsed.issues.length > 0 &&
-                              ` — ${ar(it.parsed.issues.length)} سطر فيه مشكلة بيتخطّاه`}
+                          <span className="admin__bulkstate is-new">
+                            جديدة — في «{chosenSection?.title_ar ?? 'بدون قسم'}»
                           </span>
                         )}
                       </td>
@@ -285,22 +518,34 @@ export function BulkCategoriesPanel({
           </div>
         )}
 
-        {chosenSection && !chosenSection.is_published && items.length > 0 && (
+        {chosenSection && !chosenSection.is_published && tally.new > 0 && (
           <p className="admin__hidden" role="status">
-            قسم «{chosenSection.title_ar}» غير منشور، فالفئات راح تنحفظ بس اللاعبين
-            ما يشوفونها لين تنشره.
+            قسم «{chosenSection.title_ar}» غير منشور، فالفئات الجديدة راح تنحفظ بس
+            اللاعبين ما يشوفونها لين تنشره.
           </p>
         )}
 
         {items.length > 0 && (
-          <Button disabled={ready.length === 0 || busy || mediaBlocked} onClick={() => void run()}>
+          <Button
+            disabled={ready.length === 0 || busy || comparing || mediaBlocked}
+            onClick={() => void run()}
+          >
             {uploading
               ? `جارٍ رفع المقاطع ${ar(uploading.done)}/${ar(uploading.total)}…`
               : busy
-                ? 'جارٍ الإضافة…'
-                : ready.length > 0
-                  ? `أضف ${ar(ready.length)} فئة`
-                  : 'ما فيه فئات جاهزة'}
+                ? 'جارٍ الرفع…'
+                : comparing
+                  ? 'جارٍ المقارنة…'
+                  : ready.length > 0
+                    ? `ارفع ${ar(ready.length)} فئة (` +
+                      [
+                        tally.questions > 0 ? `${ar(tally.questions)} سؤال` : '',
+                        tally.pictures > 0 ? `${ar(tally.pictures)} صورة` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' + ') +
+                      ')'
+                    : 'كل شي محدّث'}
           </Button>
         )}
         <MediaBlockedHint check={mediaCheck} />

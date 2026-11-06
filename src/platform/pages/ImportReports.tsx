@@ -193,6 +193,12 @@ export function ParsePreview({
         {showGames && <span className="admin__gamespill">تكفي {ar(parsed.games)} مباراة</span>}
       </div>
 
+      {(parsed.notApproved ?? 0) > 0 && (
+        <p className="admin__hint">
+          {ar(parsed.notApproved ?? 0)} سؤال حالته مو <code>approved</code> — تخطّيناه.
+        </p>
+      )}
+
       {parsed.issues.length > 0 && (
         <div className="admin__issues" role="alert">
           <p className="admin__issueshead">

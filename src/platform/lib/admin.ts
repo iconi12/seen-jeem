@@ -364,6 +364,50 @@ export function setQuestionImages(
   });
 }
 
+export interface PictureUpdateResult {
+  done: number;
+  failed: { text_ar: string; message: string }[];
+}
+
+/**
+ * New pictures for questions already on the site, a few at a time. Only the
+ * two picture links change: clips, level and play history stay as they are.
+ * One failure does not stop the rest; each is reported by its question.
+ */
+export async function updateQuestionPictures(
+  updates: ReadonlyArray<{
+    id: string;
+    text_ar: string;
+    image_url: string | null;
+    answer_image_url: string | null;
+  }>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<PictureUpdateResult> {
+  const result: PictureUpdateResult = { done: 0, failed: [] };
+  let next = 0;
+  let finished = 0;
+
+  async function worker() {
+    while (next < updates.length) {
+      const u = updates[next++]!;
+      try {
+        await setQuestionImages(u.id, u.image_url ?? '', u.answer_image_url ?? '');
+        result.done++;
+      } catch (e) {
+        result.failed.push({
+          text_ar: u.text_ar,
+          message: e instanceof Error ? e.message : 'تعذّر حفظ الصورة',
+        });
+      }
+      finished++;
+      onProgress?.(finished, updates.length);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(6, updates.length) }, worker));
+  return result;
+}
+
 /** Blank clears it. The RPC stores null, never an empty string. */
 export function setCategoryImage(categoryId: string, imageUrl: string): Promise<unknown> {
   return rpc('admin_set_category_image', {

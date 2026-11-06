@@ -1062,3 +1062,13 @@ select.pfield {
 .admin__fileclear:hover {
   background: var(--danger-soft);
 }
+.admin__bulkstate.is-new,
+.admin__bulkstate.is-add {
+  color: var(--ink);
+  font-weight: 700;
+}
+.admin__bulkpics {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
