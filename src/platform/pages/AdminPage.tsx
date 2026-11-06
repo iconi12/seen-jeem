@@ -48,9 +48,10 @@ import {
   MoveCategoryDialog,
   UpdateQuestionsPanel,
 } from './ContentActions';
+import { BulkCategoriesPanel } from './BulkCategoriesPanel';
 import './AdminPage.css';
 
-type Panel = 'none' | 'class' | 'category' | 'images';
+type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images';
 
 /**
  * The tabs: one per game, then the things that are not a game.
@@ -332,6 +333,13 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
             {panel === 'class' ? 'إلغاء' : 'قسم جديد'}
           </Button>
           <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setPanel(panel === 'bulk' ? 'none' : 'bulk')}
+          >
+            {panel === 'bulk' ? 'إلغاء' : 'عدة فئات'}
+          </Button>
+          <Button
             size="sm"
             onClick={() => setPanel(panel === 'category' ? 'none' : 'category')}
           >
@@ -344,6 +352,22 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
         <NewClassPanel
           onDone={async (msg) => {
             setPanel('none');
+            onNotice(msg);
+            await load();
+          }}
+        />
+      )}
+
+      {panel === 'bulk' && (
+        <BulkCategoriesPanel
+          sections={sections ?? []}
+          existing={groups.flatMap((g) => g.categories)}
+          onDone={async (msg) => {
+            setPanel('none');
+            onNotice(msg);
+            await load();
+          }}
+          onNotice={async (msg) => {
             onNotice(msg);
             await load();
           }}

@@ -1001,3 +1001,48 @@ select.pfield {
   font-size: 12px;
   color: var(--ink-muted);
 }
+
+/* «عدة فئات»: one row per file, the name editable in place. Auto layout,
+   unlike the section tables: the status column needs to grow with what it
+   says, and on a phone the table scrolls sideways instead. */
+.admin__table.admin__bulktable {
+  table-layout: auto;
+  min-width: 640px;
+}
+.admin__bulktable td:first-child {
+  min-width: 170px;
+}
+/* The status says why a file is skipped; on a phone it needs room to read
+   as a sentence rather than one word per line. The table scrolls sideways. */
+.admin__bulktable td:last-child {
+  min-width: 190px;
+}
+.admin__bulkname.pfield {
+  height: 40px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.admin__bulkfile {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-faint);
+  direction: ltr;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.admin__bulkstate {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.admin__bulkstate.is-done {
+  color: var(--ok-ink);
+  font-weight: 700;
+}
+.admin__bulkstate.is-failed {
+  color: var(--danger-ink);
+}
+.admin__bulktable tr.is-skipped td:not(:last-child) {
+  opacity: 0.55;
+}
