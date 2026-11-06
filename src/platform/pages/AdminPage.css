@@ -1046,3 +1046,19 @@ select.pfield {
 .admin__bulktable tr.is-skipped td:not(:last-child) {
   opacity: 0.55;
 }
+
+/* Start the clip selection over. Quiet: it is the rarer move. */
+.admin__fileclear {
+  border: none;
+  background: none;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--danger-ink);
+  cursor: pointer;
+  border-radius: var(--r-sm, 6px);
+}
+.admin__fileclear:hover {
+  background: var(--danger-soft);
+}

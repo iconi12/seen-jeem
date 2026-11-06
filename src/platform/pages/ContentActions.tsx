@@ -345,7 +345,7 @@ export function UpdateQuestionsPanel({
             <MediaPicker
               id="admin-update-media"
               needed={fresh.parsed.mediaFiles.length}
-              chosen={media.length}
+              files={media}
               inputRef={mediaRef}
               onChange={setMedia}
             />

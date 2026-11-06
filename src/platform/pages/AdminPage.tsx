@@ -979,7 +979,7 @@ function NewCategoryPanel({
           <MediaPicker
             id="admin-media"
             needed={parsed.mediaFiles.length}
-            chosen={media.length}
+            files={media}
             inputRef={mediaRef}
             onChange={setMedia}
           />

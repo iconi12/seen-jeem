@@ -12,20 +12,39 @@ import type { ParseResult } from '@games/seen-jeem/lib/questionCsv';
  * what a problem looks like.
  */
 
-/** The clips, chosen separately from the spreadsheet that names them. */
+/** The same file picked twice: same name, size and date. Not a clash. */
+function fileKey(f: File): string {
+  return `${f.name}|${f.size}|${f.lastModified}`;
+}
+
+/**
+ * The clips, chosen separately from the spreadsheet that names them.
+ *
+ * Each pick ADDS to what is already chosen, so clips spread over several
+ * folders can be gathered one folder at a time. Picking the same file again
+ * is ignored; «امسح» starts over.
+ */
 export function MediaPicker({
   id,
   needed,
-  chosen,
+  files,
   inputRef,
   onChange,
 }: {
   id: string;
   needed: number;
-  chosen: number;
+  files: File[];
   inputRef: RefObject<HTMLInputElement>;
   onChange: (files: File[]) => void;
 }) {
+  function add(picked: FileList | null) {
+    const have = new Set(files.map(fileKey));
+    const fresh = Array.from(picked ?? []).filter((f) => !have.has(fileKey(f)));
+    if (fresh.length > 0) onChange([...files, ...fresh]);
+    // Cleared so the same folder can be picked again after «امسح».
+    if (inputRef.current) inputRef.current.value = '';
+  }
+
   return (
     <div className="admin__upload">
       <label className="plabel" htmlFor={id}>
@@ -39,19 +58,28 @@ export function MediaPicker({
           multiple
           accept="video/mp4,video/webm,image/jpeg,image/png,image/webp"
           className="admin__fileinput"
-          onChange={(e) => onChange(Array.from(e.target.files ?? []))}
+          onChange={(e) => add(e.target.files)}
         />
         <label className="admin__filebtn" htmlFor={id}>
-          اختر الملفات
+          {files.length ? 'أضف ملفات' : 'اختر الملفات'}
         </label>
-        <span className={`admin__filename${chosen ? '' : ' is-empty'}`}>
-          {chosen ? `${ar(chosen)} ملف` : 'لم تُختر ملفات بعد'}
+        <span className={`admin__filename${files.length ? '' : ' is-empty'}`}>
+          {files.length ? `${ar(files.length)} ملف` : 'لم تُختر ملفات بعد'}
         </span>
+        {files.length > 0 && (
+          <button type="button" className="admin__fileclear" onClick={() => onChange([])}>
+            امسح
+          </button>
+        )}
       </div>
       <div className="admin__hint">
         <p>
           حدّد المقاطع كلها مع صور الواجهة. أسماء الملفات تنطابق مع اللي
           مكتوب في الجدول — والترتيب والمجلدات ما تفرق.
+        </p>
+        <p>
+          تقدر تختار على دفعات: كل مرة تضغط «أضف ملفات» تنضاف للي اخترته قبل
+          وما تنمسح.
         </p>
       </div>
     </div>

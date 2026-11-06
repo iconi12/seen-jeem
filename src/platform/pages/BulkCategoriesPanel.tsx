@@ -215,7 +215,7 @@ export function BulkCategoriesPanel({
           <MediaPicker
             id="admin-bulk-media"
             needed={allMedia.length}
-            chosen={media.length}
+            files={media}
             inputRef={mediaRef}
             onChange={setMedia}
           />
