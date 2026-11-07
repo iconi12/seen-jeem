@@ -236,3 +236,109 @@
   display: inline-block;
   font-size: 13px;
 }
+
+/* The cells are buttons now: a letter opens its questions. */
+.hfa-grid > li {
+  display: contents;
+}
+button.hfa-cell {
+  font: inherit;
+  width: 100%;
+  cursor: pointer;
+}
+.hfa-cell.is-selected {
+  outline: 3px solid var(--btn);
+  outline-offset: 2px;
+}
+.hfa-hint {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* One letter's questions. */
+.hfa-letter__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.hfa-letter__head .admin__paneltitle {
+  margin: 0;
+}
+.hfa-letter__search.pfield {
+  height: 42px;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.hfa-qlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 560px;
+  overflow-y: auto;
+}
+.hfa-qlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.hfa-qlist li.is-off {
+  opacity: 0.6;
+}
+.hfa-qlist__text {
+  min-width: 0;
+}
+.hfa-qlist__q {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.hfa-qlist__a {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.hfa-qlist__tag {
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hfa-qlist__confirm {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+/* Emptying the whole bank. */
+.hfa-wipe {
+  border-color: var(--danger);
+}
+.hfa-wipe__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hfa-wipe__row .admin__paneltitle {
+  margin-bottom: 4px;
+}
+.hfa-wipe .admin__hint {
+  margin: 0;
+}

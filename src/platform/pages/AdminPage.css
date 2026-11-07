@@ -1099,3 +1099,57 @@ select.pfield {
 .admin__brieflist li b {
   color: var(--ink);
 }
+
+/* ── Drag a category onto another section ─────────────────── */
+.admin__namecell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.admin__drag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 26px;
+  block-size: 30px;
+  border-radius: var(--r-sm, 6px);
+  color: var(--ink-faint);
+  cursor: grab;
+  touch-action: none;
+}
+.admin__drag:hover {
+  color: var(--ink);
+  background: var(--brand-tint);
+}
+.admin__drag:active {
+  cursor: grabbing;
+}
+.admin__table tbody tr.is-dragging {
+  opacity: 0.45;
+}
+/* Every other section, while a category is being dragged. */
+.admin__drop {
+  border-radius: var(--r-xl);
+  transition: outline-color var(--t-base), background var(--t-base);
+}
+.admin__drop.is-target > .pcard {
+  outline: 2px dashed var(--brand-border);
+  outline-offset: 3px;
+}
+.admin__drop.is-over > .pcard {
+  outline: 2px solid var(--btn);
+  background: var(--brand-tint);
+}
+.admin__loosedrop {
+  text-align: center;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+@media (hover: none) {
+  /* Touch screens cannot drag; the handle would only promise it. */
+  .admin__drag {
+    display: none;
+  }
+}

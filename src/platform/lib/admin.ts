@@ -363,6 +363,34 @@ export function huroofOverview(): Promise<HuroofLetterRow[]> {
   return rpc<HuroofLetterRow[] | null>('admin_huroof_overview').then((r) => r ?? []);
 }
 
+export interface HuroofQuestion {
+  id: string;
+  text_ar: string;
+  answer_ar: string;
+  is_active: boolean;
+  is_sample: boolean;
+}
+
+/** Every حروف question filed under one letter. */
+export function listHuroofQuestions(letter: string): Promise<HuroofQuestion[]> {
+  return rpc<HuroofQuestion[] | null>('admin_huroof_questions', { p_letter: letter }).then(
+    (r) => r ?? [],
+  );
+}
+
+/** Returns how many were deleted. Only حروف rows are ever touched. */
+export function deleteHuroofQuestions(ids: string[]): Promise<number> {
+  return rpc<number>('admin_delete_huroof', { p_ids: ids });
+}
+
+export function deleteHuroofLetter(letter: string): Promise<number> {
+  return rpc<number>('admin_delete_huroof_letter', { p_letter: letter });
+}
+
+export function deleteAllHuroof(): Promise<number> {
+  return rpc<number>('admin_delete_huroof_all');
+}
+
 /* ── One question at a time ──────────────────────────────
    The first read/write pair here that reaches an individual
    question rather than a whole CSV.                        */

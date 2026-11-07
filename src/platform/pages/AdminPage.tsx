@@ -253,6 +253,81 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
     setTimeout(() => editorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
   }
 
+  /* ── Drag a category onto another section ─────────────────
+     The ≡ on each row is the handle; every other section card is a drop
+     target while a category is being dragged. Desktop only (browsers do
+     not drag on touch screens) — «انقل لقسم آخر» still works everywhere. */
+  const [dragCat, setDragCat] = useState<AdminCategory | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+
+  // A browser does not scroll the page with the wheel while something is
+  // being dragged, so a section further down was out of reach. Holding the
+  // dragged row near the top or bottom edge scrolls the page instead —
+  // faster the closer to the edge. The wheel is honoured too where the
+  // browser does deliver it mid-drag.
+  useEffect(() => {
+    if (!dragCat) return;
+    const EDGE = 110;
+    let y = -1;
+    let frame = 0;
+    const onOver = (e: DragEvent) => {
+      y = e.clientY;
+    };
+    // Taken over rather than added to: some browsers do scroll mid-drag,
+    // and doing both would scroll twice as far.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      window.scrollBy(0, e.deltaY);
+    };
+    const tick = () => {
+      const h = window.innerHeight;
+      if (y >= 0 && y < EDGE) window.scrollBy(0, -Math.ceil(((EDGE - y) / EDGE) * 24));
+      else if (y > h - EDGE) window.scrollBy(0, Math.ceil(((y - (h - EDGE)) / EDGE) * 24));
+      frame = requestAnimationFrame(tick);
+    };
+    document.addEventListener('dragover', onOver);
+    document.addEventListener('wheel', onWheel, { passive: false });
+    frame = requestAnimationFrame(tick);
+    return () => {
+      document.removeEventListener('dragover', onOver);
+      document.removeEventListener('wheel', onWheel);
+      cancelAnimationFrame(frame);
+    };
+  }, [dragCat]);
+
+  /** The group a category is listed under: a section id, or '__loose'. */
+  function groupOf(cat: AdminCategory): string {
+    return sections?.find((s) => s.categories.some((c) => c.id === cat.id))?.id ?? '__loose';
+  }
+
+  function dropHandlers(groupId: string) {
+    const allowed = dragCat !== null && groupOf(dragCat) !== groupId;
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        if (!allowed) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (dropOn !== groupId) setDropOn(groupId);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDropOn((d) => (d === groupId ? null : d));
+        }
+      },
+      onDrop: (e: React.DragEvent) => {
+        if (!allowed || !dragCat) return;
+        e.preventDefault();
+        const cat = dragCat;
+        setDragCat(null);
+        setDropOn(null);
+        move(cat, groupId === '__loose' ? null : groupId).catch((err: unknown) =>
+          onNotice(err instanceof Error ? err.message : 'تعذّر نقل الفئة.'),
+        );
+      },
+      className: `admin__drop${allowed ? ' is-target' : ''}${dropOn === groupId ? ' is-over' : ''}`,
+    };
+  }
+
   // The real sections, then the categories with no section as a group of
   // their own. That group has no switch and no delete: it is not a row in
   // the database, just the place those categories are listed.
@@ -425,8 +500,8 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
       )}
 
       {sections && groups.map((section) => (
+        <div key={section.id} {...dropHandlers(section.id)}>
         <Card
-          key={section.id}
           pad="none"
           className={`admin__section${section.categories.length === 0 ? ' is-empty' : ''}`}
         >
@@ -519,8 +594,40 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                 </thead>
                 <tbody>
                   {section.categories.map((cat) => (
-                    <tr key={cat.id} className={openCategory === cat.id ? 'is-open' : ''}>
+                    <tr
+                      key={cat.id}
+                      className={`${openCategory === cat.id ? 'is-open' : ''}${
+                        dragCat?.id === cat.id ? ' is-dragging' : ''
+                      }`}
+                    >
                       <td>
+                        <div className="admin__namecell">
+                        <span
+                          className="admin__drag"
+                          draggable
+                          title="اسحب وأفلت على قسم ثاني"
+                          aria-hidden="true"
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', cat.name_ar);
+                            const row = e.currentTarget.closest('tr');
+                            if (row) e.dataTransfer.setDragImage(row, 24, 24);
+                            setDragCat(cat);
+                          }}
+                          onDragEnd={() => {
+                            setDragCat(null);
+                            setDropOn(null);
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" width="16" height="16">
+                            <path
+                              d="M3 4.5h10M3 8h10M3 11.5h10"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </span>
                         <button
                           type="button"
                           className="admin__catname admin__catbtn"
@@ -560,6 +667,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                           )}
                           <span className="admin__catlabel">{cat.name_ar}</span>
                         </button>
+                        </div>
                       </td>
                       <td>{ar(cat.level_1)}</td>
                       <td>{ar(cat.level_2)}</td>
@@ -678,7 +786,16 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
             </div>
           )}
         </Card>
+        </div>
       ))}
+
+      {/* While dragging out of a section, somewhere to drop it that means
+          «بدون قسم» — the group itself only exists once it has members. */}
+      {dragCat && !loose.length && (
+        <div {...dropHandlers('__loose')}>
+          <Card className="admin__loosedrop">اسحب هنا عشان تصير الفئة بدون قسم</Card>
+        </div>
+      )}
 
       <p className="admin__foot">
         «ألعاب» = عدد المباريات التي تكفيها الفئة قبل تكرار الأسئلة. كل مباراة تأخذ سؤالين

@@ -3,11 +3,14 @@ import { Button, Card, Stat, StatRow } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { ar } from '@platform/lib/arabic';
 import {
+  deleteAllHuroof,
   huroofOverview,
   importHuroofQuestions,
   type HuroofImportSummary,
   type HuroofLetterRow,
 } from '@platform/lib/admin';
+import { DeleteConfirm } from '@platform/pages/ContentActions';
+import { AdminHuroofQuestions } from './AdminHuroofQuestions';
 import { parseHuroofCsv, type HuroofParseResult } from '../lib/questionCsv';
 import { HEX_COUNT, PLAYABLE_LETTERS } from '../lib/letters';
 import './adminHuroof.css';
@@ -45,6 +48,9 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<HuroofImportSummary | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The letter whose questions are listed under the grid.
+  const [openLetter, setOpenLetter] = useState<string | null>(null);
+  const [wipeAll, setWipeAll] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -173,23 +179,30 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
             {grid.map((row) => {
               const b = bucket(row.active);
               return (
-                <li
-                  key={row.letter}
-                  className={`hfa-cell hfa-cell--${b}`}
-                  title={`${row.letter}: ${row.active} سؤالاً`}
-                >
-                  <span className="hfa-cell__letter">{row.letter}</span>
-                  <span className="hfa-cell__count">
-                    {/* No dot separator near a number anywhere: the middle dot
-                        · is the same glyph as the Arabic-Indic zero ٠. */}
-                    <bdi>{ar(row.active)}</bdi>
-                  </span>
-                  {b === 0 && (
-                    <span className="hfa-cell__flag">
-                      <span aria-hidden="true">!</span>
-                      <span className="hfa-sr">لا توجد أسئلة</span>
+                <li key={row.letter}>
+                  {/* A button: clicking a letter lists its questions below. */}
+                  <button
+                    type="button"
+                    className={`hfa-cell hfa-cell--${b}${
+                      openLetter === row.letter ? ' is-selected' : ''
+                    }`}
+                    title={`${row.letter}: ${row.active} سؤالاً — اضغط لعرض الأسئلة`}
+                    aria-pressed={openLetter === row.letter}
+                    onClick={() => setOpenLetter(openLetter === row.letter ? null : row.letter)}
+                  >
+                    <span className="hfa-cell__letter">{row.letter}</span>
+                    <span className="hfa-cell__count">
+                      {/* No dot separator near a number anywhere: the middle dot
+                          · is the same glyph as the Arabic-Indic zero ٠. */}
+                      <bdi>{ar(row.active)}</bdi>
                     </span>
-                  )}
+                    {b === 0 && (
+                      <span className="hfa-cell__flag">
+                        <span aria-hidden="true">!</span>
+                        <span className="hfa-sr">لا توجد أسئلة</span>
+                      </span>
+                    )}
+                  </button>
                 </li>
               );
             })}
@@ -214,7 +227,19 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
               </ul>
             </div>
           </div>
+          <p className="hfa-hint">اضغط على أي حرف عشان تشوف أسئلته وتحذف منها.</p>
         </Card>
+      )}
+
+      {openLetter && (
+        <AdminHuroofQuestions
+          letter={openLetter}
+          onClose={() => setOpenLetter(null)}
+          onChanged={async (msg) => {
+            onNotice?.(msg);
+            await load();
+          }}
+        />
       )}
 
       <Card className="admin__panel">
@@ -313,6 +338,46 @@ export function AdminHuroofPanel({ onNotice }: { onNotice?: (msg: string) => voi
           </Button>
         </div>
       </Card>
+
+      {/* Emptying the whole bank — e.g. before uploading a fresh file. Last
+          on the page and behind a second press, on purpose. */}
+      {grid && totals.questions > 0 && (
+        <Card className="admin__panel hfa-wipe">
+          <div className="hfa-wipe__row">
+            <div>
+              <h3 className="admin__paneltitle">حذف كل أسئلة حروف</h3>
+              <p className="admin__hint">
+                يحذف كل أسئلة حروف ({ar(totals.questions)} سؤال) من كل الحروف. مفيد قبل
+                ما ترفع ملف جديد كامل.
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="admin__delbtn"
+              aria-expanded={wipeAll}
+              onClick={() => setWipeAll(!wipeAll)}
+            >
+              احذف كل أسئلة حروف
+            </Button>
+          </div>
+          {wipeAll && (
+            <DeleteConfirm
+              warning={`بتنحذف كل أسئلة حروف (${ar(
+                totals.questions,
+              )} سؤال). ما تقدر ترجعها بعدين، واللعبة ما تشتغل لين ترفع أسئلة جديدة.`}
+              onConfirm={async () => {
+                const n = await deleteAllHuroof();
+                setWipeAll(false);
+                setOpenLetter(null);
+                onNotice?.(`انحذفت كل أسئلة حروف (${ar(n)} سؤال).`);
+                await load();
+              }}
+              onCancel={() => setWipeAll(false)}
+            />
+          )}
+        </Card>
+      )}
     </>
   );
 }
