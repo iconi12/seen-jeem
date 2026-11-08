@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
 import { MarginBadge } from '../components/MarginBadge';
+import { ReportButton } from '../components/ReportButton';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill, Toast } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -20,7 +21,7 @@ import { ROUTE } from '../route';
 const IN_QUESTION_LIFELINES: readonly LifelineKey[] = ['twoAnswers', 'extraTime'];
 
 export function QuestionPage() {
-  const { state, dispatch } = useGame();
+  const { state, dispatch, holdClock } = useGame();
   const navigate = useNavigate();
   const cell = currentCell(state);
 
@@ -123,6 +124,14 @@ export function QuestionPage() {
             رجوع للوحة
           </Button>
         </div>
+
+        <ReportButton
+          key={cell.questionId}
+          questionId={cell.questionId}
+          gameId={state.gameId}
+          hasMedia={!!(cell.imageUrl || cell.videoUrl)}
+          onOpenChange={holdClock}
+        />
       </div>
 
       {/* The red card.

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { QuestionVideo } from '../components/QuestionVideo';
 import { QuestionImage } from '../components/QuestionImage';
 import { MarginBadge } from '../components/MarginBadge';
+import { ReportButton } from '../components/ReportButton';
 import { useNavigate } from 'react-router-dom';
 import { Button, Pill } from '@platform/components';
 import { ar } from '@platform/lib/arabic';
@@ -116,6 +117,16 @@ export function RevealPage() {
         >
           رجوع للوحة
         </Button>
+
+        {/* A wrong answer is usually noticed here, once it is on screen. */}
+        <ReportButton
+          key={cell.questionId}
+          questionId={cell.questionId}
+          gameId={state.gameId}
+          hasMedia={
+            !!(cell.imageUrl || cell.videoUrl || cell.answerImageUrl || cell.answerVideoUrl)
+          }
+        />
       </div>
     </div>
   );

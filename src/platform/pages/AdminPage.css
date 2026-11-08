@@ -1153,3 +1153,17 @@ select.pfield {
     display: none;
   }
 }
+
+/* Open player reports, on the «البلاغات» tab. */
+.admin__tabcount {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}

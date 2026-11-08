@@ -14,6 +14,7 @@ import {
   importQuestions,
   listContent,
   moveCategory,
+  openReportCount,
   setSectionPublished,
   type AdminCategory,
   type AdminSection,
@@ -25,6 +26,7 @@ import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
 import { DashboardPanel } from './DashboardPanel';
 import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
+import { QuestionReportsPanel } from './QuestionReportsPanel';
 import {
   checkMedia,
   uploadQuestionMedia,
@@ -68,6 +70,7 @@ type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images' | 'briefs';
  */
 const EXTRA_TABS = [
   { id: 'dashboard', nameAr: 'لوحة المعلومات' },
+  { id: 'qreports', nameAr: 'البلاغات' },
   { id: 'reports', nameAr: 'التقارير' },
   { id: 'packages', nameAr: 'الباقات' },
   { id: 'gamespage', nameAr: 'صفحة الألعاب' },
@@ -86,6 +89,17 @@ export function AdminPage() {
   const { profile, loading } = useAuth();
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState('');
+  // Questions with open player reports, shown on the «البلاغات» tab.
+  const [reportCount, setReportCount] = useState(0);
+
+  useEffect(() => {
+    if (!profile?.is_admin) return;
+    let live = true;
+    void openReportCount().then((n) => live && setReportCount(n));
+    return () => {
+      live = false;
+    };
+  }, [profile?.is_admin]);
 
   // Anything unrecognised falls back rather than rendering a blank panel —
   // a stale bookmark to a tab that no longer exists should still work.
@@ -135,6 +149,11 @@ export function AdminPage() {
               onClick={() => selectTab(t.id)}
             >
               {t.nameAr}
+              {t.id === 'qreports' && reportCount > 0 && (
+                <span className="admin__tabcount" aria-label={`${reportCount} مفتوحة`}>
+                  {ar(reportCount)}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -154,6 +173,9 @@ export function AdminPage() {
         >
           {tab === 'huroof' && <AdminHuroofPanel onNotice={setNotice} />}
           {tab === 'dashboard' && <DashboardPanel />}
+          {tab === 'qreports' && (
+            <QuestionReportsPanel onNotice={setNotice} onCountChange={setReportCount} />
+          )}
           {tab === 'reports' && <ReportsPanel />}
           {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
           {tab === 'gamespage' && <GamesConfigPanel onNotice={setNotice} />}

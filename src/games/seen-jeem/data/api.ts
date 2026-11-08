@@ -33,6 +33,7 @@ export type ApiErrorCode =
   | 'duplicate_categories'
   | 'category_needs_two_questions_per_level'
   | 'unknown_or_inactive_category'
+  | 'too_many_reports'
   | 'unknown';
 
 export class ApiError extends Error {
@@ -51,6 +52,7 @@ const KNOWN: ApiErrorCode[] = [
   'duplicate_categories',
   'category_needs_two_questions_per_level',
   'unknown_or_inactive_category',
+  'too_many_reports',
 ];
 
 function toApiError(error: { message?: string } | null): ApiError {
@@ -70,6 +72,7 @@ export const ERROR_MESSAGES_AR: Record<ApiErrorCode, string> = {
   category_needs_two_questions_per_level:
     'إحدى الفئات لا تحتوي على أسئلة كافية. اختر فئة أخرى.',
   unknown_or_inactive_category: 'إحدى الفئات لم تعد متاحة. حدّث الصفحة وحاول مجدداً.',
+  too_many_reports: 'أرسلت بلاغات كثيرة خلال ساعة. جرّب بعد شوي.',
   unknown: 'حدث خطأ غير متوقّع. حاول مرة أخرى.',
 };
 
@@ -296,4 +299,26 @@ export async function getCategoryPreview(categoryId: string): Promise<PreviewQue
     answerVideoPosterUrl: r.answer_video_poster_url,
     answerMargin: toMargin(r.answer_margin),
   };
+}
+
+/* ── «بلّغ عن السؤال» ─────────────────────────────────────── */
+
+export type ReportKind = 'wrong' | 'category' | 'media' | 'other';
+
+/**
+ * Files a report on a question. Reporting the same kind again updates
+ * the note rather than adding a second report.
+ */
+export async function reportQuestion(
+  questionId: string,
+  kind: ReportKind,
+  note: string,
+  gameId: string | null,
+): Promise<void> {
+  await rpc<void>('report_question', {
+    p_question_id: questionId,
+    p_kind: kind,
+    p_note: note.trim() || null,
+    p_game_id: gameId,
+  });
 }

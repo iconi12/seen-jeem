@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useState,
   type Dispatch,
   type ReactNode,
 } from 'react';
@@ -14,6 +15,13 @@ import type { GameState } from '../types';
 interface GameContextValue {
   state: GameState;
   dispatch: Dispatch<Action>;
+  /**
+   * Holds the question clock still while something covers the screen —
+   * the report popup — so filing a report costs the team no time. Kept
+   * out of the game state on purpose: a reload must never come back with
+   * the clock frozen.
+   */
+  holdClock: (held: boolean) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -24,6 +32,7 @@ function init(): GameState {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(gameReducer, undefined, init);
+  const [clockHeld, holdClock] = useState(false);
 
   // Mirror to localStorage on every change so a refresh resumes the match.
   useEffect(() => {
@@ -34,10 +43,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // counts up, counts down, or is held still behind the red card is the
   // reducer's business, not this interval's.
   useEffect(() => {
-    if (state.phase !== 'question') return;
+    if (state.phase !== 'question' || clockHeld) return;
     const id = window.setInterval(() => dispatch({ type: 'tick' }), 1000);
     return () => window.clearInterval(id);
-  }, [state.phase]);
+  }, [state.phase, clockHeld]);
 
   // Take the red card down on its own, so a host who is looking at the
   // room rather than the screen does not leave the game frozen on it. The
@@ -70,7 +79,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(id);
   }, [state.floating]);
 
-  const value = useMemo(() => ({ state, dispatch }), [state]);
+  const value = useMemo(() => ({ state, dispatch, holdClock }), [state]);
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

@@ -88,3 +88,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/preview.test.sql"
 
 echo "▸ tests: deleting حروف questions"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/huroof_delete.test.sql"
+
+echo "▸ tests: question reports"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/question_reports.test.sql"

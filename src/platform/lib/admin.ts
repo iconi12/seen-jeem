@@ -916,3 +916,61 @@ export interface SalesReport {
 export function salesReport(month: string): Promise<SalesReport> {
   return rpc<SalesReport>('admin_sales_report', { p_month: month });
 }
+
+/* ── البلاغات: problems players flag on a question ───────────── */
+
+export type ReportStatus = 'open' | 'fixed' | 'dismissed';
+export type ReportKind = 'wrong' | 'category' | 'media' | 'other';
+
+export interface QuestionReport {
+  question_id: string;
+  game: string;
+  section_title: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  level: number;
+  text_ar: string;
+  answer_ar: string;
+  image_url: string | null;
+  answer_image_url: string | null;
+  video_url: string | null;
+  answer_video_url: string | null;
+  is_active: boolean;
+  n_wrong: number;
+  n_category: number;
+  n_media: number;
+  n_other: number;
+  notes: { kind: ReportKind; note: string; at: string }[];
+  first_at: string;
+  last_at: string;
+}
+
+/** One row per reported question, the most reported first. */
+export async function listQuestionReports(status: ReportStatus): Promise<QuestionReport[]> {
+  return (await rpc<QuestionReport[] | null>('admin_question_reports', { p_status: status })) ?? [];
+}
+
+/** Questions with open reports. Best effort: a database without the update reads 0. */
+export async function openReportCount(): Promise<number> {
+  try {
+    return (await rpc<number | null>('admin_open_report_count')) ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Closes every open report on a question. */
+export function closeQuestionReports(
+  questionId: string,
+  status: Exclude<ReportStatus, 'open'>,
+): Promise<number> {
+  return rpc<number>('admin_close_reports', { p_question_id: questionId, p_status: status });
+}
+
+/** Takes a question out of play, or puts it back. */
+export function setQuestionActive(questionId: string, active: boolean): Promise<void> {
+  return rpc<void>('admin_set_question_active', {
+    p_question_id: questionId,
+    p_active: active,
+  });
+}

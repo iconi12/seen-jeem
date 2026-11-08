@@ -1,0 +1,166 @@
+/* ── «بلّغ عن السؤال» ──────────────────────
+   The button is deliberately quiet: it is for the odd broken question,
+   not something to compete with «عرض الإجابة». */
+
+.sj-reportbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.sj-reportbtn:hover {
+  color: var(--danger-ink);
+  border-color: var(--danger-soft);
+  background: var(--danger-soft);
+}
+.sj-reportbtn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.sj-reportbtn.is-sent {
+  color: var(--ok-ink);
+}
+
+/* ── The popup ─────────────────────────── */
+
+.sj-report {
+  width: 500px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.sj-report__kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.sj-report__kind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.sj-report__kind:hover {
+  border-color: var(--brand);
+}
+.sj-report__kind.is-on {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface-2));
+}
+.sj-report__kind:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.sj-report__dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-faint);
+}
+.sj-report__kind.is-on .sj-report__dot {
+  border-color: var(--brand);
+  background: radial-gradient(circle, var(--brand) 0 45%, transparent 50%);
+}
+
+.sj-report__kindtext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sj-report__label {
+  font-size: 17px;
+  font-weight: 700;
+}
+.sj-report__hint {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.sj-report__notewrap {
+  margin-top: 16px;
+}
+.sj-report__notelabel {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.sj-report__note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.sj-report__note:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 0;
+}
+
+.sj-report__error {
+  margin-top: 12px;
+  color: var(--danger-ink);
+  font-size: 15px;
+}
+
+.sj-report__done {
+  text-align: center;
+  padding: 10px 0;
+}
+.sj-report__tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .sj-report {
+    padding: 22px 18px;
+  }
+  .sj-report__label {
+    font-size: 16px;
+  }
+}
