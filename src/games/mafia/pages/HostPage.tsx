@@ -178,7 +178,7 @@ function Lobby({ host, joinUrl }: { host: Host; joinUrl: string }) {
           size="lg"
           block
           disabled={n < MIN_PLAYERS}
-          onClick={() => (session ? host.deal() : signInFirst(navigate, '/mafia/setup'))}
+          onClick={() => (session ? host.deal() : signInFirst(navigate, '/mafia/play'))}
         >
           {n < MIN_PLAYERS
             ? `يحتاج ${ar(MIN_PLAYERS)} لاعبين على الأقل`

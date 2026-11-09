@@ -341,41 +341,43 @@ function RoleCard({
 }) {
   const [shown, setShown] = useState(!startHidden);
   if (!role) return null;
+  const art = shown ? image : back;
   return (
-    <button
-      type="button"
-      className={`mf-role is-${role}${shown ? ' is-shown' : ''}${
-        (shown ? image : back) ? ' has-art' : ''
-      }`}
-      onClick={() => setShown((v) => !v)}
-    >
-      {shown ? (
-        <>
-          {image ? (
-            <img className="mf-role__art" src={image} alt={ROLE_AR[role]} />
-          ) : (
+    <div className="mf-rolewrap">
+      {/* Above the card, not on it, so the picture gets the whole card. */}
+      <p className="mf-role__hint">
+        {shown
+          ? 'اضغط على البطاقة عشان تخفيها'
+          : 'اضغط على البطاقة عشان تشوف دورك — لا تخلّي أحد يشوف'}
+      </p>
+
+      {/* One colour for every role, face up or down: a red or green glow
+          on a face would tell the people beside you what you are. */}
+      <button
+        type="button"
+        className={`mf-role${shown ? ' is-shown' : ''}${art ? ' has-art' : ''}`}
+        aria-label={shown ? `دورك: ${ROLE_AR[role]}` : 'بطاقة دورك، مقلوبة'}
+        onClick={() => setShown((v) => !v)}
+      >
+        {art ? (
+          <img className="mf-role__art" src={art} alt="" key={art} />
+        ) : shown ? (
+          <>
             <span className="mf-role__label">دورك</span>
-          )}
-          <span className="mf-role__name">{ROLE_AR[role]}</span>
-          <span className="mf-role__blurb">{ROLE_BLURB[role]}</span>
-          {teammates.length > 0 && (
-            <span className="mf-role__team">
-              فريقك: {teammates.map((t, i) => <bdi key={i}>{(i ? '، ' : '') + t}</bdi>)}
-            </span>
-          )}
-          <span className="mf-role__hint">اضغط عشان تخفيه</span>
-        </>
-      ) : (
-        <>
-          {back ? (
-            <img className="mf-role__art" src={back} alt="" />
-          ) : (
-            <span className="mf-role__name">؟</span>
-          )}
-          <span className="mf-role__hint">اضغط عشان تشوف دورك — لا تخلّي أحد يشوف</span>
-        </>
+            <span className="mf-role__name">{ROLE_AR[role]}</span>
+            <span className="mf-role__blurb">{ROLE_BLURB[role]}</span>
+          </>
+        ) : (
+          <span className="mf-role__name">؟</span>
+        )}
+      </button>
+
+      {shown && teammates.length > 0 && (
+        <p className="mf-role__team">
+          فريقك: {teammates.map((t, i) => <bdi key={i}>{(i ? '، ' : '') + t}</bdi>)}
+        </p>
       )}
-    </button>
+    </div>
   );
 }
 

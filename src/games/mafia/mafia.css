@@ -508,24 +508,12 @@ section.mf-card.mf-center {
 .mf-role:active {
   transform: scale(0.98);
 }
+/* Face up, every role looks the same from the side: one blue, no
+   role colours, so the light off the screen gives nothing away. */
 .mf-role.is-shown {
   border-width: 2px;
-}
-.mf-role.is-shown.is-mafia {
-  border-color: var(--mf-mafia);
-  background: color-mix(in srgb, var(--mf-mafia) 10%, var(--surface));
-}
-.mf-role.is-shown.is-doctor {
-  border-color: var(--mf-doctor);
-  background: color-mix(in srgb, var(--mf-doctor) 10%, var(--surface));
-}
-.mf-role.is-shown.is-detective {
-  border-color: var(--mf-detective);
-  background: color-mix(in srgb, var(--mf-detective) 10%, var(--surface));
-}
-.mf-role.is-shown.is-citizen {
-  border-color: var(--mf-citizen);
-  background: color-mix(in srgb, var(--mf-citizen) 10%, var(--surface));
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
 }
 .mf-role__label {
   font-size: 15px;
@@ -542,13 +530,25 @@ section.mf-card.mf-center {
   color: var(--ink-muted);
 }
 .mf-role__team {
+  margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: var(--mf-mafia);
+  color: var(--ink-muted);
+  text-align: center;
 }
 .mf-role__hint {
-  font-size: 13px;
-  color: var(--ink-faint);
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.mf-rolewrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
 }
 .mf-peek {
   display: flex;
@@ -598,8 +598,8 @@ section.mf-card.mf-center {
   background: color-mix(in srgb, var(--brand) 22%, var(--surface));
 }
 .is-night .mf-pick.is-on {
-  border-color: var(--mf-mafia);
-  background: #2a1020;
+  border-color: #6796ee;
+  background: #142046;
 }
 .mf-pick--skip {
   font-size: 16px;
@@ -611,21 +611,20 @@ section.mf-card.mf-center {
   margin: 0;
   padding: 12px 14px;
   border-radius: var(--r-md);
-  background: #1a0d16;
-  color: #f2b8bb;
+  background: #0f1528;
+  color: var(--mf-night-ink);
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 15px;
 }
+/* The detective's answer, in the same colour either way: a red or green
+   flash in a dark room would tell the people nearby what was found. */
 .mf-verdict {
   margin: 0;
   font-size: 40px;
   font-weight: 900;
-  color: var(--mf-doctor);
-}
-.mf-verdict.is-mafia {
-  color: var(--mf-mafia);
+  color: #8fb4ff;
 }
 .mf-result.is-won {
   color: var(--ok-ink);
@@ -678,19 +677,26 @@ section.mf-card.mf-center {
   width: 100%;
 }
 
-/* Uploaded card art: the picture is the card. */
+/* Uploaded card art: the picture is the whole card — no frame, no
+   padding, no text on it. The same blue glow for every role. */
 .mf-role.has-art {
-  padding: 14px 14px 18px;
+  padding: 0;
   min-height: 0;
+  width: auto;
+  border: none;
+  background: transparent;
+  border-radius: var(--r-xl);
 }
 .mf-role__art {
   display: block;
-  width: 100%;
-  max-width: 300px;
+  width: min(100%, 360px);
+  max-height: 70dvh;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: var(--r-lg);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  border-radius: var(--r-xl);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--brand) 55%, transparent),
+    0 12px 36px rgba(0, 0, 0, 0.45);
   animation: mf-flip 0.35s ease-out;
 }
 @keyframes mf-flip {
@@ -698,9 +704,6 @@ section.mf-card.mf-center {
     transform: rotateY(80deg);
     opacity: 0.4;
   }
-}
-.mf-role.has-art .mf-role__name {
-  font-size: 34px;
 }
 .mf-reveal__card {
   width: 100%;

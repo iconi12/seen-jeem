@@ -7,6 +7,7 @@ import { ar } from '../lib/arabic';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
 import { hasSavedGame as hasSeenJeemGame } from '@games/seen-jeem/state/persistence';
 import { hasSavedGame as hasHuroofGame } from '@games/huroof/state/persistence';
+import { hasSavedMafiaGame } from '@games/mafia/state/hostStore';
 import { useGameCatalog } from '../lib/gameCatalog';
 import { CheckIcon } from '../components/icons';
 import { FreeRibbon } from '../components/FreeRibbon';
@@ -22,6 +23,7 @@ import './GamesPage.css';
 const RESUMABLE: Record<string, () => boolean> = {
   'seen-jeem': hasSeenJeemGame,
   huroof: hasHuroofGame,
+  mafia: hasSavedMafiaGame,
 };
 
 function GameCard({ game }: { game: GameEntry }) {

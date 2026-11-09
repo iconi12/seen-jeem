@@ -3,6 +3,7 @@ import { makeRoomCode } from '@games/huroof/room/channel';
 import type { RoomStatus } from '@games/huroof/room/channel';
 import { openMafiaChannel, type MafiaChannel } from '../room/channel';
 import { newKeyPair, open, seal, sharedKey, type KeyPairJwk } from '../lib/crypto';
+import { clearHost, loadHost, saveHost } from './hostStore';
 import { dealRoles } from '../lib/rules';
 import { EMPTY_ASSETS, loadMafiaAssets, type MafiaAssets } from '../lib/assets';
 import {
@@ -13,7 +14,7 @@ import {
   publicView,
   type HostAction,
 } from './hostReducer';
-import type { HostState, PlayerAction, RoomMsg, Settings } from '../types';
+import type { PlayerAction, RoomMsg, Settings } from '../types';
 
 /**
  * The main screen's side of a مافيا room.
@@ -24,32 +25,6 @@ import type { HostState, PlayerAction, RoomMsg, Settings } from '../types';
  * screen mid-game picks up where it was with the same room code.
  */
 
-const STORE_KEY = 'sj:mafia:host';
-
-interface Saved {
-  state: HostState;
-  keys: KeyPairJwk | null;
-}
-
-function load(): Saved | null {
-  try {
-    const raw = window.localStorage.getItem(STORE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw) as Saved;
-    return saved?.state?.code ? saved : null;
-  } catch {
-    return null;
-  }
-}
-
-function save(s: Saved) {
-  try {
-    window.localStorage.setItem(STORE_KEY, JSON.stringify(s));
-  } catch {
-    /* private mode: the game still runs, it just will not survive a reload */
-  }
-}
-
 const random = () => {
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
@@ -57,7 +32,7 @@ const random = () => {
 };
 
 export function useMafiaHost() {
-  const saved = useMemo(load, []);
+  const saved = useMemo(loadHost, []);
   const [state, dispatch] = useReducer(
     hostReducer,
     undefined,
@@ -98,7 +73,7 @@ export function useMafiaHost() {
   }, [keys]);
 
   useEffect(() => {
-    if (keys !== undefined) save({ state, keys });
+    if (keys !== undefined) saveHost({ state, keys });
   }, [state, keys]);
 
   const keyFor = useCallback((id: string): Promise<CryptoKey | null> => {
@@ -219,11 +194,7 @@ export function useMafiaHost() {
 
   /** A fresh room: new code, nobody in it. */
   const newRoom = useCallback(() => {
-    try {
-      window.localStorage.removeItem(STORE_KEY);
-    } catch {
-      /* ignore */
-    }
+    clearHost();
     window.location.reload();
   }, []);
 
