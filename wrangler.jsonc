@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The Worker's name on Cloudflare (and its workers.dev address).
+  "name": "ftnah",
+  "compatibility_date": "2026-11-01",
+  // A static site: no server code, just the built files in dist/.
+  "assets": {
+    "directory": "./dist/",
+    // Every path that is not a file gets index.html, so React Router can
+    // handle /qa/setup, /mafia/join/ABC123, a reload mid-game, and so on.
+    // (Vercel did this with the rewrite in vercel.json.)
+    "not_found_handling": "single-page-application"
+  }
+}

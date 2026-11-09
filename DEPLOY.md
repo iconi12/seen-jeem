@@ -1,4 +1,105 @@
-# نشر فطنة — Deploying to GitHub + Vercel
+# نشر فطنة — Deploying
+
+> **The site is moving from Vercel to Cloudflare.** The Cloudflare steps come
+> first below. The Vercel steps further down stay valid until the move is
+> finished; then `vercel.json` can be deleted.
+
+---
+
+## Cloudflare (Workers, static site)
+
+The repo already has what Cloudflare needs:
+
+- `wrangler.jsonc` — the site is a static build in `dist/`, and every path
+  that is not a file gets `index.html` (`not_found_handling:
+  "single-page-application"`), so links like `/qa/setup` and
+  `/mafia/join/ABC123` and a reload mid-game all work. Vercel did this with
+  the rewrite in `vercel.json`.
+- `public/_headers` — the year-long cache for the hashed files in
+  `/assets/`. Vite copies it into `dist/`; it is read by Cloudflare, never
+  served.
+- `npm run deploy:check` builds and packages without uploading.
+  `npm run deploy` builds and uploads from your machine (after
+  `npx wrangler login`), if you ever need to deploy by hand.
+
+Do these in order. Vercel keeps serving the site until step 5, so there is
+no downtime.
+
+### 1. Connect the GitHub repo
+
+Cloudflare dashboard → **Workers & Pages** → **Create** → import a
+repository → pick `seen-jeem`.
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy` (the default)
+
+### 2. Build variables — before the first build
+
+Worker → **Settings** → **Build** → build variables. Same values as your
+local `.env` / Vercel:
+
+| Name | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | from `.env` |
+| `VITE_SUPABASE_ANON_KEY` | from `.env` |
+| `VITE_MOYASAR_PUBLISHABLE_KEY` | the `pk_` key only — never `sk_` |
+| `VITE_SAMSUNG_PAY_SERVICE_ID` / `VITE_SAMSUNG_PAY_ENV` | only if you use them |
+
+These are put into the JavaScript when the site is BUILT, so they go under
+**Build**, not under "Variables & Secrets" (that is for server code, which
+this site has none of). Added after a build? Retry the build.
+
+### 3. Test on the workers.dev address
+
+Cloudflare gives the Worker an address like
+`https://ftnah.<your-account>.workers.dev`. Before it can sign anyone in:
+
+Supabase → **Authentication** → **URL Configuration** → **Redirect URLs**
+→ add `https://ftnah.<your-account>.workers.dev/**`.
+
+Then check: the home page loads, sign in, reload `/qa/setup`, open a
+Mafia room and join from a phone.
+
+### 4. The new domain in Supabase and payments
+
+- Supabase → **Authentication** → **URL Configuration**:
+  - **Site URL** → `https://<your-domain>`
+  - **Redirect URLs** → add `https://<your-domain>/**` (keep the
+    workers.dev one and `http://localhost:5173/**`)
+- Where Moyasar sends the customer back after paying:
+  ```
+  supabase secrets set SITE_ORIGIN=https://<your-domain>
+  ```
+  (No need to redeploy the functions; they read it on every request.)
+- Apple Pay, if you registered the old address with Moyasar: register the
+  new domain too, and put Moyasar's verification file at
+  `public/.well-known/apple-developer-merchantid-domain-association`.
+- The Moyasar webhook points at Supabase, not at the site, so it does not
+  change.
+
+### 5. Attach the domain
+
+Worker → **Settings** → **Domains & Routes** → add a custom domain →
+your domain (and `www.` if you want it too). The domain was bought on
+Cloudflare, so it is already on your account and this takes a minute.
+
+From here the domain serves the Cloudflare site.
+
+### 6. Retire Vercel — after a few days of normal traffic
+
+Remove the old project on Vercel, then delete `vercel.json` from the repo.
+People with the old `*.vercel.app` link lose it at that point; share the
+new domain before.
+
+### Rolling back
+
+`npx wrangler rollback` returns to the previous deploy. While Vercel still
+exists, you can also point people back at the old address.
+
+---
+
+# Vercel (the old setup)
+
 
 Everything here is run from **your** machine, in PowerShell, from `C:\Users\Admin\QA`.
 Steps 1–2 put the code on GitHub. Steps 3–5 put it on the internet.

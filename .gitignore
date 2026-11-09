@@ -35,3 +35,7 @@ _to_delete/
 
 # Vercel CLI, if you ever run it locally.
 .vercel
+
+# Cloudflare (wrangler) local files.
+.wrangler/
+.dev.vars*

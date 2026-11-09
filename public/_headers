@@ -1,0 +1,8 @@
+# Response headers for the Cloudflare deployment (copied into dist/ by Vite).
+#
+# Vite puts a content hash in every file name under /assets, so a changed
+# file is a new name — those can be cached for a year. index.html is NOT
+# here: Cloudflare's default for it (max-age=0, must-revalidate) means a
+# new deploy is picked up on the next visit.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
