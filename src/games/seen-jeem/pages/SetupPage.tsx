@@ -8,12 +8,11 @@ import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
 import { useAuth } from '@platform/auth/AuthProvider';
 import { signInFirst, stashDraft, takeDraft } from '@platform/auth/signInFirst';
+import { getPickerData, peekPickerData } from '../data/categoryCache';
 import {
   ApiError,
   ERROR_MESSAGES_AR,
   createGame,
-  listCategories,
-  listCategoryBriefs,
   type CategoryBrief,
   type CategoryOption,
 } from '../data/api';
@@ -53,7 +52,8 @@ function NoPicture() {
 export function SetupPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
-  const { refreshEntitlement, session } = useAuth();
+  const { refreshEntitlement, session, loading: authLoading } = useAuth();
+  const who = session?.user.id ?? 'anon';
 
   // Back from signing in: put the categories and teams they had chosen back.
   useEffect(() => {
@@ -63,13 +63,19 @@ export function SetupPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [categories, setCategories] = useState<CategoryOption[] | null>(null);
+  // Usually already fetched in the background (SiteWarmup), so the picker
+  // draws straight away instead of showing a spinner.
+  const [categories, setCategories] = useState<CategoryOption[] | null>(
+    () => peekPickerData(who)?.categories ?? null,
+  );
   const [loadError, setLoadError] = useState('');
   const [startError, setStartError] = useState('');
   const [starting, setStarting] = useState(false);
   const [search, setSearch] = useState('');
   // The «i» on each card: its brief, and whether «تجربة الفئة» has a question.
-  const [briefs, setBriefs] = useState<Map<string, CategoryBrief>>(new Map());
+  const [briefs, setBriefs] = useState<Map<string, CategoryBrief>>(
+    () => peekPickerData(who)?.briefs ?? new Map(),
+  );
   const [infoOpen, setInfoOpen] = useState<string | null>(null);
   const [trying, setTrying] = useState<{ id: string; name: string } | null>(null);
   const closeTry = useCallback(() => setTrying(null), []);
@@ -85,21 +91,32 @@ export function SetupPage() {
 
   const load = useCallback(async () => {
     setLoadError('');
-    setCategories(null);
+    // With a copy in hand it stays on screen while a fresh one is fetched
+    // (the «unseen» counts move after every game); without one, the spinner.
+    const have = peekPickerData(who);
+    if (have) {
+      setCategories(have.categories);
+      setBriefs(have.briefs);
+    } else {
+      setCategories(null);
+    }
     try {
-      const [cats, info] = await Promise.all([listCategories(), listCategoryBriefs()]);
-      setBriefs(info);
-      setCategories(cats);
+      const data = await getPickerData(who, !!have);
+      setBriefs(data.briefs);
+      setCategories(data.categories);
     } catch (err) {
+      if (have) return; // keep showing the copy we have
       setLoadError(
         err instanceof ApiError ? ERROR_MESSAGES_AR[err.code] : ERROR_MESSAGES_AR.unknown,
       );
     }
-  }, []);
+  }, [who]);
 
   useEffect(() => {
+    // Wait to know who is asking: the counts are per account.
+    if (authLoading) return;
     void load();
-  }, [load]);
+  }, [load, authLoading]);
 
   const selected = state.selectedCategoryIds;
 

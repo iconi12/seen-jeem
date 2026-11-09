@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { gameReducer, initialState, type Action } from './gameReducer';
 import { loadGame, saveGame } from './persistence';
+import { preloadImages } from '@platform/lib/preload';
 import type { GameState } from '../types';
 
 interface GameContextValue {
@@ -56,6 +57,33 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const id = window.setTimeout(() => dispatch({ type: 'startSteal' }), 2800);
     return () => window.clearTimeout(id);
   }, [state.timerStage]);
+
+  // Every picture in this game, fetched the moment the board exists — a
+  // new game or one resumed after a reload — so a question never opens
+  // with its picture still arriving. Cheapest questions first, as those
+  // tend to be opened first; the answer's picture right after its
+  // question's. Videos are not fetched ahead (too heavy); their poster
+  // frames are.
+  const pictures = useMemo(
+    () =>
+      [...state.cells]
+        .sort((a, b) => a.value - b.value)
+        .flatMap((c) => [
+          c.categoryImageUrl,
+          c.imageUrl,
+          c.answerImageUrl,
+          c.videoPosterUrl,
+          c.answerVideoPosterUrl,
+        ])
+        .filter((u): u is string => !!u),
+    [state.cells],
+  );
+  // Joined into one string so the effect runs when the set of pictures
+  // changes, not on every tick that rebuilds the cells array.
+  const picturesKey = [...new Set(pictures)].join('\n');
+  useEffect(() => {
+    if (picturesKey) preloadImages(picturesKey.split('\n'), 'high');
+  }, [picturesKey]);
 
   // Score count-up animation.
   useEffect(() => {

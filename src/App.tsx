@@ -11,6 +11,7 @@ import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
 import { LegalPage } from '@platform/pages/LegalPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
+import { SiteWarmup } from '@platform/components/SiteWarmup';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
 import { mafiaRoutes } from '@games/mafia/routes';
@@ -27,6 +28,8 @@ export function App() {
           screen, and a basket that reset on navigation would be useless. */}
       <CartProvider>
       <ScrollToTop />
+      {/* Loads the category picker and its pictures in the background. */}
+      <SiteWarmup />
       <Routes>
         <Route path="/" element={<HubPage />} />
         {/* Public. Somebody has to be able to fill a basket and SEE the
