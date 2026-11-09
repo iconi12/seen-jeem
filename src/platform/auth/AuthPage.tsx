@@ -132,7 +132,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
             <button
               type="button"
               className="auth__link"
-              onClick={() => navigate(isSignUp ? '/signin' : '/signup')}
+              // Keeps where they came from, so a player sent here by
+              // «ابدأ» lands back on their game after making an account.
+              onClick={() =>
+                navigate(isSignUp ? '/signin' : '/signup', { state: location.state })
+              }
             >
               {isSignUp ? 'سجّل الدخول' : 'أنشئ حساباً'}
             </button>

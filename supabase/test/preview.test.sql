@@ -124,9 +124,14 @@ end $$;
 select test_assert(
   not has_function_privilege('authenticated', 'public.pick_category_preview(uuid, boolean)', 'execute'),
   'the internal picker is not callable from the browser');
+-- Since 20261109004400: the setup screen can be browsed signed out, sample
+-- included. Starting a game is what needs an account.
 select test_assert(
-  not has_function_privilege('anon', 'public.category_preview(uuid)', 'execute'),
-  'signed-out visitors cannot open a sample');
+  has_function_privilege('anon', 'public.category_preview(uuid)', 'execute'),
+  'signed-out visitors can open a sample while browsing');
+select test_assert(
+  not has_function_privilege('anon', 'public.create_game(uuid[], text, text, jsonb, boolean)', 'execute'),
+  'but cannot start a game');
 
 \echo
 \echo 'PREVIEW CHECKS PASSED'

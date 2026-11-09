@@ -27,6 +27,7 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
   const [order, setOrder] = useState(String(game.sort_order));
   const [published, setPublished] = useState(game.is_published);
   const [soon, setSoon] = useState(game.coming_soon);
+  const [free, setFree] = useState(game.is_free ?? false);
   const [facts, setFacts] = useState<string[]>(() =>
     Array.from({ length: FACT_SLOTS }, (_, i) => game.facts_ar[i] ?? ''),
   );
@@ -49,6 +50,7 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
         sortOrder: Number(order) || 0,
         isPublished: published,
         comingSoon: soon,
+        isFree: free,
       });
       onSaved(`حُفظت «${name.trim()}».`);
     } catch (e) {
@@ -72,6 +74,7 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
           </span>
           {!published && <span className="achip achip--warn">مخفية</span>}
           {published && soon && <span className="achip">قريباً</span>}
+          {free && <span className="achip achip--free">مجانًا</span>}
         </div>
         <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
           {open ? 'إغلاق' : 'عدّل'}
@@ -159,6 +162,25 @@ function GameRow({ game, onSaved }: { game: AdminGame; onSaved: (m: string) => v
               onLabel="قريباً"
               offLabel="مفتوحة"
               onChange={setSoon}
+            />
+          </div>
+
+          {/* Enforced in the database: a free game starts with no balance
+              and takes nothing off it. */}
+          <div className="gcfg__row">
+            <div>
+              <span className="gcfg__rowlabel">مجانًا</span>
+              <p className="gcfg__hint">
+                أي أحد مسجّل يقدر يلعبها بدون ما يدفع، وما تنقص من رصيده. على
+                بطاقتها يطلع شريط أخضر «مجانًا».
+              </p>
+            </div>
+            <Toggle
+              ariaLabel="مجانًا"
+              on={free}
+              onLabel="مجانًا"
+              offLabel="مدفوعة"
+              onChange={setFree}
             />
           </div>
 

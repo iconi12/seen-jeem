@@ -1,0 +1,711 @@
+/* ── مافيا ──────────────────────────────────
+   One stylesheet for the main screen (.mf-screen) and the phones
+   (.mf-phone). At night both go dark whatever the theme: the room is
+   meant to be quiet, and a bright screen in a dark room is a tell. */
+
+.mf-screen,
+.mf-phone {
+  --mf-mafia: #e5484d;
+  --mf-doctor: #30a46c;
+  --mf-detective: #f0b429;
+  --mf-citizen: #6796ee;
+  --mf-night: #070a14;
+  --mf-night-ink: #cfd6ea;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  transition: background 0.8s ease;
+}
+.mf-screen.is-night,
+.mf-phone.is-night {
+  background: radial-gradient(ellipse at 50% 0%, #121a33 0%, var(--mf-night) 70%);
+  color: var(--mf-night-ink);
+}
+
+/* ── Header ───────────────────────────────── */
+.mf-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 28px;
+}
+.mf-top__back {
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-weight: 700;
+}
+.is-night .mf-top__back {
+  color: #7c86a3;
+}
+.mf-top__title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.mf-top__end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mf-top__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  padding: 4px 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+}
+.is-night .mf-top__code,
+.is-night .mf-tts {
+  background: #11172a;
+  color: #7c86a3;
+}
+.mf-tts {
+  border: none;
+  border-radius: var(--r-md);
+  padding: 5px 10px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mf-main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 12px 28px 40px;
+}
+
+/* ── Type ─────────────────────────────────── */
+.mf-h1 {
+  font-size: 34px;
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.3;
+}
+.mf-h2 {
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.35;
+}
+.mf-h3 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+.mf-sub {
+  font-size: 18px;
+  color: var(--ink-muted);
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.is-night .mf-sub {
+  color: #8a94b2;
+}
+.mf-muted {
+  color: var(--ink-faint);
+  font-size: 15px;
+  margin: 0;
+}
+.mf-center {
+  text-align: center;
+}
+.mf-count {
+  display: inline-block;
+  min-width: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 18px;
+  text-align: center;
+}
+
+/* ── Cards ────────────────────────────────── */
+.mf-card {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Lobby ────────────────────────────────── */
+.mf-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  width: 100%;
+  max-width: 1100px;
+  align-items: start;
+}
+.mf-join {
+  text-align: center;
+}
+.mf-qr {
+  display: inline-flex;
+  margin: 22px 0 12px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: #fff;
+}
+.mf-qr .hf-qr__box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mf-link {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.mf-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.mf-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mf-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 17px;
+  font-weight: 700;
+  animation: sj-in 0.25s ease-out;
+}
+.mf-name.is-ready {
+  background: color-mix(in srgb, var(--mf-doctor) 18%, var(--surface-2));
+  color: var(--ok-ink);
+}
+.mf-name.is-dead {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.mf-name__x {
+  border: none;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.mf-name__x:hover {
+  color: var(--danger-ink);
+}
+
+.mf-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+.mf-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.mf-input {
+  inline-size: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: center;
+}
+.mf-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 0;
+}
+.mf-mix {
+  margin-top: 2px;
+}
+
+/* ── Roles (main screen) ──────────────────── */
+.mf-center.mf-card,
+section.mf-card.mf-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 760px;
+  width: 100%;
+  align-self: flex-start;
+}
+.mf-names--ready {
+  justify-content: center;
+}
+.mf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* ── The stage ────────────────────────────── */
+.mf-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  max-width: 1000px;
+  padding-top: 4vh;
+  text-align: center;
+}
+.mf-round {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+}
+.is-night .mf-round {
+  color: #5d6787;
+}
+.mf-moon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  box-shadow: inset -28px -10px 0 0 #e8e3c8;
+  filter: drop-shadow(0 0 30px rgba(232, 227, 200, 0.25));
+  animation: mf-float 6s ease-in-out infinite;
+}
+@keyframes mf-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.mf-line {
+  margin: 0;
+  font-size: clamp(34px, 5.2vw, 64px);
+  font-weight: 800;
+  line-height: 1.35;
+  animation: mf-line-in 0.7s ease-out;
+}
+@keyframes mf-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+}
+.mf-skip {
+  position: fixed;
+  inset-block-end: 22px;
+  inset-inline-end: 26px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.is-night .mf-skip {
+  background: #0d1222;
+  border-color: #1b2340;
+  color: #5d6787;
+}
+
+.mf-clock {
+  position: relative;
+  min-width: 260px;
+  padding: 10px 30px 18px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  font-size: 84px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.mf-clock.is-low {
+  color: var(--danger-ink);
+}
+.mf-clock__bar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  height: 6px;
+  background: var(--brand);
+  transition: inline-size 1s linear;
+}
+.mf-clock.is-low .mf-clock__bar {
+  background: var(--danger);
+}
+.mf-names--day {
+  justify-content: center;
+}
+
+.mf-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 620px;
+}
+.mf-tally__row {
+  display: grid;
+  grid-template-columns: 140px 1fr 40px;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: start;
+}
+.mf-tally__bar {
+  display: block;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--mf-mafia);
+  min-inline-size: 6px;
+  animation: mf-grow 0.8s ease-out;
+}
+.mf-tally__row.is-skip .mf-tally__bar {
+  background: var(--ink-faint);
+}
+@keyframes mf-grow {
+  from {
+    inline-size: 0;
+  }
+}
+
+.mf-reveal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.mf-reveal__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-inline-start: 5px solid var(--mf-citizen);
+  text-align: start;
+}
+.mf-reveal__item.is-mafia {
+  border-inline-start-color: var(--mf-mafia);
+}
+.mf-reveal__item.is-doctor {
+  border-inline-start-color: var(--mf-doctor);
+}
+.mf-reveal__item.is-detective {
+  border-inline-start-color: var(--mf-detective);
+}
+.mf-reveal__item.is-dead {
+  opacity: 0.6;
+}
+.mf-reveal__name {
+  font-size: 18px;
+  font-weight: 800;
+}
+.mf-reveal__role {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* ── Phones ───────────────────────────────── */
+.mf-phone__body {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px 16px 40px;
+}
+.mf-pcard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+}
+.mf-pcard--center {
+  align-items: center;
+  text-align: center;
+  padding-top: 8vh;
+}
+.mf-big {
+  font-size: 64px;
+  line-height: 1;
+}
+.mf-sleep .mf-big {
+  color: #e8e3c8;
+}
+.mf-spin {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--brand-border);
+  border-top-color: var(--brand);
+  animation: mf-spin 0.9s linear infinite;
+}
+@keyframes mf-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.mf-pclock {
+  margin: 0;
+  font-size: 64px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 300px;
+  justify-content: center;
+  padding: 28px 22px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.mf-role:active {
+  transform: scale(0.98);
+}
+.mf-role.is-shown {
+  border-width: 2px;
+}
+.mf-role.is-shown.is-mafia {
+  border-color: var(--mf-mafia);
+  background: color-mix(in srgb, var(--mf-mafia) 10%, var(--surface));
+}
+.mf-role.is-shown.is-doctor {
+  border-color: var(--mf-doctor);
+  background: color-mix(in srgb, var(--mf-doctor) 10%, var(--surface));
+}
+.mf-role.is-shown.is-detective {
+  border-color: var(--mf-detective);
+  background: color-mix(in srgb, var(--mf-detective) 10%, var(--surface));
+}
+.mf-role.is-shown.is-citizen {
+  border-color: var(--mf-citizen);
+  background: color-mix(in srgb, var(--mf-citizen) 10%, var(--surface));
+}
+.mf-role__label {
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+.mf-role__name {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.mf-role__blurb {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.mf-role__team {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--mf-mafia);
+}
+.mf-role__hint {
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+.mf-peek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.mf-linkbtn {
+  border: none;
+  background: transparent;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The choices. At night they sit on the dark ground. */
+.mf-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mf-pick {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.is-night .mf-pick {
+  background: #0f1528;
+  border-color: #1d2647;
+  color: var(--mf-night-ink);
+}
+.mf-pick.is-on {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 22%, var(--surface));
+}
+.is-night .mf-pick.is-on {
+  border-color: var(--mf-mafia);
+  background: #2a1020;
+}
+.mf-pick--skip {
+  font-size: 16px;
+  color: var(--ink-muted);
+  border-style: dashed;
+}
+.mf-team {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: #1a0d16;
+  color: #f2b8bb;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+}
+.mf-verdict {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--mf-doctor);
+}
+.mf-verdict.is-mafia {
+  color: var(--mf-mafia);
+}
+.mf-result.is-won {
+  color: var(--ok-ink);
+  font-weight: 800;
+}
+.mf-reveal--phone {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ── Phone-sized main screen ──────────────── */
+@media (max-width: 820px) {
+  .mf-lobby {
+    grid-template-columns: 1fr;
+  }
+  .mf-top {
+    padding: 12px 16px;
+  }
+  .mf-main {
+    padding: 8px 16px 32px;
+  }
+  .mf-card {
+    padding: 20px;
+  }
+  .mf-h1 {
+    font-size: 26px;
+  }
+  .mf-clock {
+    font-size: 56px;
+    min-width: 0;
+  }
+  .mf-tally__row {
+    grid-template-columns: 96px 1fr 32px;
+    font-size: 17px;
+  }
+}
+
+/* The winner's line. */
+.mf-line.is-win.is-town {
+  color: var(--mf-citizen);
+}
+.mf-line.is-win.is-mafia {
+  color: var(--mf-mafia);
+}
+
+.mf-skipbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Uploaded card art: the picture is the card. */
+.mf-role.has-art {
+  padding: 14px 14px 18px;
+  min-height: 0;
+}
+.mf-role__art {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--r-lg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: mf-flip 0.35s ease-out;
+}
+@keyframes mf-flip {
+  from {
+    transform: rotateY(80deg);
+    opacity: 0.4;
+  }
+}
+.mf-role.has-art .mf-role__name {
+  font-size: 34px;
+}
+.mf-reveal__card {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  margin-bottom: 8px;
+}

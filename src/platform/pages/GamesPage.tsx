@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
@@ -8,8 +7,9 @@ import { ar } from '../lib/arabic';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
 import { hasSavedGame as hasSeenJeemGame } from '@games/seen-jeem/state/persistence';
 import { hasSavedGame as hasHuroofGame } from '@games/huroof/state/persistence';
-import { listGameCatalog } from '../lib/gameCatalog';
+import { useGameCatalog } from '../lib/gameCatalog';
 import { CheckIcon } from '../components/icons';
+import { FreeRibbon } from '../components/FreeRibbon';
 import { GameVisual } from './GameVisual';
 import './GamesPage.css';
 
@@ -33,6 +33,7 @@ function GameCard({ game }: { game: GameEntry }) {
 
   return (
     <article className={`gcard gcard--${game.id}${soon ? ' gcard--soon' : ''}`}>
+      {game.isFree && !soon && <FreeRibbon />}
       {/* The word sits ON the card, not beside the name: the card behind it
           is greyed and blurred, so a small inline badge would be blurred
           along with everything else and unreadable. This layer is the only
@@ -87,26 +88,14 @@ function GameCard({ game }: { game: GameEntry }) {
 }
 
 export function GamesPage() {
-  const { entitlement } = useAuth();
+  const { entitlement, session } = useAuth();
   const games = entitlement?.games_remaining ?? 0;
 
   // `catalog`, not `games` — that name is already the player's remaining
-  // credit on this screen. Starts from the registry so the grid never
-  // flashes empty, and a failed fetch simply leaves the built-in copy.
-  const [catalog, setCatalog] = useState<readonly GameEntry[]>(LIVE_GAMES);
-  useEffect(() => {
-    let live = true;
-    void listGameCatalog()
-      .then((rows) => {
-        if (live) setCatalog(rows);
-      })
-      .catch((err: unknown) => {
-        console.warn('list_game_catalog failed; showing built-in copy', err);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // credit on this screen. Null only on a first-ever visit while it loads:
+  // the grid holds its space with blank cards rather than drawing the
+  // built-in order and then jumping to the real one.
+  const catalog = useGameCatalog();
 
   return (
     <div className="games">
@@ -117,13 +106,15 @@ export function GamesPage() {
       <main className="games__main">
         <h1 className="games__title">الألعاب</h1>
         <p className="games__sub">
-          اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن {ar(games)}.
+          {session
+            ? `اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن ${ar(games)}.`
+            : 'اختاروا اللعبة وجهّزوها — تسجيل الدخول يكون لما تبدأون.'}
         </p>
 
         <div className="games__grid">
-          {catalog.map((g) => (
-            <GameCard game={g} key={g.id} />
-          ))}
+          {catalog
+            ? catalog.map((g) => <GameCard game={g} key={g.id} />)
+            : LIVE_GAMES.map((g) => <div className="gcard gcard--ghost" key={g.id} />)}
         </div>
       </main>
 

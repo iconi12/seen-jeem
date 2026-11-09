@@ -1,0 +1,27 @@
+/* A corner sash, top right — physical right on purpose, even in RTL. */
+.fribbon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 128px;
+  height: 128px;
+  overflow: hidden;
+  border-top-right-radius: var(--r-xl);
+  pointer-events: none;
+  z-index: 3;
+}
+.fribbon__band {
+  position: absolute;
+  top: 26px;
+  right: -40px;
+  width: 170px;
+  padding: 7px 0;
+  transform: rotate(45deg);
+  background: linear-gradient(180deg, #34c27a 0%, #1f9d5c 100%);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.3px;
+  box-shadow: 0 4px 12px rgba(31, 157, 92, 0.35);
+}

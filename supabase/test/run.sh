@@ -91,3 +91,9 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/huroof_delete.test.s
 
 echo "▸ tests: question reports"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/question_reports.test.sql"
+
+echo "▸ tests: free games"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/free_games.test.sql"
+
+echo "▸ tests: mafia lines and cards"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/mafia_assets.test.sql"

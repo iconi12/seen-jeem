@@ -23,6 +23,7 @@ import {
 import { LIVE_GAMES } from '../games/registry';
 import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questionCsv';
 import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
+import { AdminMafiaPanel } from '@games/mafia/components/AdminMafiaPanel';
 import { DashboardPanel } from './DashboardPanel';
 import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
@@ -57,17 +58,22 @@ import './AdminPage.css';
 type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images' | 'briefs';
 
 /**
- * The tabs: one per game, then the things that are not a game.
+ * The tabs: «الألعاب» first, then the things that are not a game.
  *
- * The two games have genuinely different content shapes — سين جيم nests
- * questions under categories under sections, حروف has a single bank indexed
- * by a derived letter — so they get their own tabs rather than being forced
- * into one list. Packages and the dashboard are platform-wide and sit after
- * them, separated by a rule so the list does not read as "four games".
+ * «الألعاب» holds every game, picked from a small row of chips under it —
+ * straight from the registry, so a new game shows up there by itself. Each
+ * game keeps its own panel, because their content has different shapes:
+ * سؤال و جواب nests questions under categories under sections, حروف has a
+ * single bank indexed by a derived letter, and مافيا has no bank at all.
  *
- * The tab lives in the URL, which means a reload keeps you where you were
- * and a link can point at any one of them.
+ * The tab (and the game) live in the URL, which means a reload keeps you
+ * where you were and a link can point at any one of them.
  */
+const GAMES_TAB = { id: 'games', nameAr: 'الألعاب' } as const;
+
+/** The games that have something to manage in this panel. */
+const GAME_PANELS: Record<string, true> = { 'seen-jeem': true, huroof: true, mafia: true };
+
 const EXTRA_TABS = [
   { id: 'dashboard', nameAr: 'لوحة المعلومات' },
   { id: 'qreports', nameAr: 'البلاغات' },
@@ -77,10 +83,9 @@ const EXTRA_TABS = [
   { id: 'coupons', nameAr: 'الأكواد' },
 ] as const;
 
-const TAB_IDS = new Set<string>([
-  ...LIVE_GAMES.map((g) => g.id),
-  ...EXTRA_TABS.map((t) => t.id),
-]);
+const TAB_IDS = new Set<string>([GAMES_TAB.id, ...EXTRA_TABS.map((t) => t.id)]);
+const GAME_IDS = new Set<string>(LIVE_GAMES.map((g) => g.id));
+const DEFAULT_GAME = LIVE_GAMES[0]?.id ?? 'seen-jeem';
 
 /**
  * The admin screen.
@@ -103,12 +108,21 @@ export function AdminPage() {
 
   // Anything unrecognised falls back rather than rendering a blank panel —
   // a stale bookmark to a tab that no longer exists should still work.
+  // An old ?tab=huroof link (from when each game was its own tab) opens
+  // that game under «الألعاب».
   const asked = params.get('tab') ?? '';
-  const tab = TAB_IDS.has(asked) ? asked : 'seen-jeem';
+  const tab = TAB_IDS.has(asked) ? asked : GAMES_TAB.id;
+  const askedGame = GAME_IDS.has(asked) ? asked : (params.get('game') ?? '');
+  const game = GAME_IDS.has(askedGame) ? askedGame : DEFAULT_GAME;
 
   function selectTab(id: string) {
     setNotice('');
-    setParams(id === 'seen-jeem' ? {} : { tab: id }, { replace: true });
+    setParams(id === GAMES_TAB.id ? {} : { tab: id }, { replace: true });
+  }
+
+  function selectGame(id: string) {
+    setNotice('');
+    setParams(id === DEFAULT_GAME ? {} : { game: id }, { replace: true });
   }
 
   if (loading) return <Spinner label="جارٍ التحقّق…" />;
@@ -130,11 +144,9 @@ export function AdminPage() {
           </p>
         </header>
 
-        {/* The games come straight from the registry, so a third game is
-            one entry there and nothing here. */}
         <div className="admin__tabbar">
         <div className="admin__tabs" role="tablist" aria-label="أقسام لوحة التحكّم">
-          {[...LIVE_GAMES, ...EXTRA_TABS].map((t, i) => (
+          {[GAMES_TAB, ...EXTRA_TABS].map((t, i) => (
             <button
               key={t.id}
               type="button"
@@ -144,7 +156,7 @@ export function AdminPage() {
               aria-controls={`adminpanel-${t.id}`}
               className={
                 `admin__tab${tab === t.id ? ' is-on' : ''}` +
-                (i === LIVE_GAMES.length ? ' admin__tab--first-extra' : '')
+                (i === 1 ? ' admin__tab--first-extra' : '')
               }
               onClick={() => selectTab(t.id)}
             >
@@ -171,7 +183,34 @@ export function AdminPage() {
           aria-labelledby={`admintab-${tab}`}
           className="admin__panelwrap"
         >
-          {tab === 'huroof' && <AdminHuroofPanel onNotice={setNotice} />}
+          {tab === GAMES_TAB.id && (
+            <>
+              {/* The games come straight from the registry, so a new game
+                  is one entry there and appears here by itself. */}
+              <div className="admin__games" role="group" aria-label="اختر اللعبة">
+                {LIVE_GAMES.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`admin__game${game === g.id ? ' is-on' : ''}`}
+                    aria-pressed={game === g.id}
+                    onClick={() => selectGame(g.id)}
+                  >
+                    {g.nameAr}
+                  </button>
+                ))}
+              </div>
+              {game === 'seen-jeem' && <SeenJeemAdmin onNotice={setNotice} />}
+              {game === 'huroof' && <AdminHuroofPanel onNotice={setNotice} />}
+              {game === 'mafia' && <AdminMafiaPanel onNotice={setNotice} />}
+              {!GAME_PANELS[game] && (
+                <p className="admin__nocontent">
+                  هذي اللعبة ما لها أسئلة أو محتوى تديره من هنا. اسمها ووصفها في
+                  «صفحة الألعاب».
+                </p>
+              )}
+            </>
+          )}
           {tab === 'dashboard' && <DashboardPanel />}
           {tab === 'qreports' && (
             <QuestionReportsPanel onNotice={setNotice} onCountChange={setReportCount} />
@@ -180,7 +219,6 @@ export function AdminPage() {
           {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
           {tab === 'gamespage' && <GamesConfigPanel onNotice={setNotice} />}
           {tab === 'coupons' && <CouponsPanel onNotice={setNotice} />}
-          {tab === 'seen-jeem' && <SeenJeemAdmin onNotice={setNotice} />}
         </div>
       </main>
 

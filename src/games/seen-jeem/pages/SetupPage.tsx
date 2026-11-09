@@ -7,6 +7,7 @@ import { Footer, TopBar } from '@platform/components/Shell';
 import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
 import { useAuth } from '@platform/auth/AuthProvider';
+import { signInFirst, stashDraft, takeDraft } from '@platform/auth/signInFirst';
 import {
   ApiError,
   ERROR_MESSAGES_AR,
@@ -52,7 +53,15 @@ function NoPicture() {
 export function SetupPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
-  const { refreshEntitlement } = useAuth();
+  const { refreshEntitlement, session } = useAuth();
+
+  // Back from signing in: put the categories and teams they had chosen back.
+  useEffect(() => {
+    const draft = takeDraft<typeof state>('qa');
+    if (draft && draft.phase === 'setup') dispatch({ type: 'hydrate', state: draft });
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [categories, setCategories] = useState<CategoryOption[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -149,6 +158,11 @@ export function SetupPage() {
 
   async function start() {
     if (!ready || starting) return;
+    if (!session) {
+      stashDraft('qa', state);
+      signInFirst(navigate, `${ROUTE}/setup`);
+      return;
+    }
     setStarting(true);
     setStartError('');
     try {
@@ -420,7 +434,7 @@ export function SetupPage() {
 
         <div className="sj-setup__actions">
           <Button size="lg" disabled={!ready || starting} onClick={() => void start()}>
-            {starting ? 'جارٍ التحضير…' : 'ابدأ اللعب'}
+            {starting ? 'جارٍ التحضير…' : session ? 'ابدأ اللعب' : 'سجّل دخولك وابدأ'}
           </Button>
           {!ready && <span className="sj-setup__hint">اختر 6 فئات للبدء</span>}
           <span className="sj-setup__spacer" />

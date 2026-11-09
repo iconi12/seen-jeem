@@ -4,13 +4,13 @@ import { AccountNav } from '../components/AccountNav';
 import { Price, SaleTag } from '../components/Price';
 import { Footer, TopBar } from '../components/Shell';
 import { CheckIcon, ClockIcon, CopyIcon, DoubleIcon } from '../components/icons';
+import { FreeRibbon } from '../components/FreeRibbon';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
 import { BRAND_BLURB, PACKAGES, type Package } from '../brand';
 import { listPackages } from '../lib/packages';
-import { listGameCatalog } from '../lib/gameCatalog';
+import { useGameCatalog } from '../lib/gameCatalog';
 import { useCart } from '../cart/CartContext';
-import type { GameEntry } from '../games/registry';
 import { LIVE_GAMES } from '../games/registry';
 import { hasSavedGame } from '@games/seen-jeem/state/persistence';
 import { ROUTE as SEEN_JEEM_ROUTE } from '@games/seen-jeem/route';
@@ -54,22 +54,9 @@ export function HubPage() {
   const resumable = hasSavedGame();
 
   // Copy and prices come from the database so an admin can change them
-  // without a deploy. Both start from the built-in lists so the page never
-  // flashes empty, and a failed fetch simply leaves those in place.
-  const [games, setGames] = useState<readonly GameEntry[]>(LIVE_GAMES);
-  useEffect(() => {
-    let live = true;
-    void listGameCatalog()
-      .then((rows) => {
-        if (live) setGames(rows);
-      })
-      .catch((err: unknown) => {
-        console.warn('list_game_catalog failed; showing built-in copy', err);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // without a deploy. The games are null only on a first-ever visit while
+  // they load — see useGameCatalog — so a reordered game never jumps.
+  const catalog = useGameCatalog();
 
   const [packages, setPackages] = useState<readonly Package[]>(PACKAGES);
   useEffect(() => {
@@ -86,12 +73,9 @@ export function HubPage() {
     };
   }, []);
 
-  // Playing needs an account and a balance: a signed-in player goes to the
-  // picker, a visitor goes to the packages first.
-  const startPlaying = () => {
-    if (session) navigate('/games');
-    else document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
-  };
+  // Anyone can browse the games and set one up; signing in is asked for
+  // when they press start.
+  const startPlaying = () => navigate('/games');
 
   return (
     <div className="hub" id="top">
@@ -157,17 +141,20 @@ export function HubPage() {
           <SectionTitle
             id="games"
             title="الألعاب"
-            sub="لعبتان، كل وحدة بطريقتها — ورصيدكم يشتغل على الثنتين."
+            sub="ألعاب جماعية، كل وحدة بطريقتها."
           />
           {/* Straight from the registry and the catalog, so a third game is
               one entry there and nothing at all on this page. */}
           <div className="lgames">
-            {games.map((g) => {
+            {!catalog &&
+              LIVE_GAMES.map((g) => <div className="lgame lgame--ghost" key={g.id} />)}
+            {(catalog ?? []).map((g) => {
               // A game that is not open yet has to say so here too —
               // otherwise somebody signs up for one they cannot play.
               const soon = g.comingSoon === true;
               return (
                 <article className={`lgame${soon ? ' lgame--soon' : ''}`} key={g.id}>
+                  {g.isFree && !soon && <FreeRibbon />}
                   {/* A sibling of the dimmed wrapper, so the word stays sharp. */}
                   {soon && (
                     <div className="lgame__veil">
@@ -189,7 +176,7 @@ export function HubPage() {
                     {soon ? (
                       <span className="lgame__cta is-off">قريباً</span>
                     ) : (
-                      <Link className="lgame__cta" to={session ? `${g.route}/setup` : '/signup'}>
+                      <Link className="lgame__cta" to={`${g.route}/setup`}>
                         العبوا {g.nameAr}
                         <span className="lgame__arrow" aria-hidden="true">
                           ←
@@ -200,6 +187,11 @@ export function HubPage() {
                 </article>
               );
             })}
+          </div>
+          <div className="lgames__all">
+            <Link className="lbtn lbtn--outline" to="/games">
+              جميع ألعابنا
+            </Link>
           </div>
         </section>
 

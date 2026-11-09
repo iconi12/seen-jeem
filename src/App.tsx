@@ -13,6 +13,7 @@ import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
+import { mafiaRoutes } from '@games/mafia/routes';
 
 /**
  * Playing requires an account, so every route except the hub and the auth
@@ -48,14 +49,9 @@ export function App() {
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route
-          path="/games"
-          element={
-            <RequireAuth>
-              <GamesPage />
-            </RequireAuth>
-          }
-        />
+        {/* Public: anyone can look through the games and set one up.
+            Signing in is asked for when they press start. */}
+        <Route path="/games" element={<GamesPage />} />
         <Route
           path="/account"
           element={
@@ -74,6 +70,7 @@ export function App() {
         />
         {seenJeemRoutes}
         {huroofRoutes}
+        {mafiaRoutes}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </CartProvider>

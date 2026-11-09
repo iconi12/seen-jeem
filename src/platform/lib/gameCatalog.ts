@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { getSupabase } from './supabase';
 import { ar } from './arabic';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
@@ -24,20 +25,12 @@ interface Row {
   facts_ar: string[] | null;
   sort_order: number;
   coming_soon: boolean | null;
+  /** Missing on a database that has not had free-games-apply.sql yet. */
+  is_free?: boolean | null;
 }
 
-export async function listGameCatalog(): Promise<GameEntry[]> {
-  const client = getSupabase() as unknown as {
-    rpc: (
-      name: string,
-    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-  };
-  const { data, error } = await client.rpc('list_game_catalog');
-  if (error) throw new Error(error.message);
-
-  const rows = (data ?? []) as Row[];
+function toEntries(rows: readonly Row[]): GameEntry[] {
   if (rows.length === 0) return [...LIVE_GAMES];
-
   const byId = new Map(LIVE_GAMES.map((g) => [g.id, g]));
   return rows
     .map((r): GameEntry | null => {
@@ -49,7 +42,67 @@ export async function listGameCatalog(): Promise<GameEntry[]> {
         descriptionAr: ar(r.description_ar || base.descriptionAr),
         factsAr: (r.facts_ar?.length ? r.facts_ar : base.factsAr).map(ar),
         comingSoon: r.coming_soon ?? false,
+        isFree: r.is_free ?? false,
       };
     })
     .filter((g): g is GameEntry => g !== null);
+}
+
+async function fetchRows(): Promise<Row[]> {
+  const client = getSupabase() as unknown as {
+    rpc: (
+      name: string,
+    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+  const { data, error } = await client.rpc('list_game_catalog');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Row[];
+}
+
+export async function listGameCatalog(): Promise<GameEntry[]> {
+  return toEntries(await fetchRows());
+}
+
+/* ── Showing it without the cards jumping ───────────────────
+   The pages used to draw the registry's order first and swap to the
+   database's order a moment later, so a reordered game visibly jumped
+   places. Now the last catalog seen is remembered, and drawn straight
+   away; on a first visit nothing is drawn until the real order arrives. */
+
+const CACHE_KEY = 'sj:catalog';
+
+function cached(): GameEntry[] | null {
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    return raw ? toEntries(JSON.parse(raw) as Row[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The catalog, or null while a first-ever visit is still loading it. */
+export function useGameCatalog(): readonly GameEntry[] | null {
+  const [games, setGames] = useState<readonly GameEntry[] | null>(cached);
+
+  useEffect(() => {
+    let live = true;
+    void fetchRows()
+      .then((rows) => {
+        try {
+          window.localStorage.setItem(CACHE_KEY, JSON.stringify(rows));
+        } catch {
+          /* private mode: no cache, still correct */
+        }
+        if (live) setGames(toEntries(rows));
+      })
+      .catch((err: unknown) => {
+        console.warn('list_game_catalog failed; showing built-in copy', err);
+        if (live) setGames((g) => g ?? LIVE_GAMES);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return games;
 }

@@ -16,10 +16,17 @@ import { JoinPage } from './pages/JoinPage';
  */
 function GameLayout() {
   return (
+    <GameProvider>
+      <Outlet />
+    </GameProvider>
+  );
+}
+
+/** Everything after «ابدأوا» needs an account; the setup screen does not. */
+function Authed() {
+  return (
     <RequireAuth>
-      <GameProvider>
-        <Outlet />
-      </GameProvider>
+      <Outlet />
     </RequireAuth>
   );
 }
@@ -31,8 +38,10 @@ export const huroofRoutes = (
     <Route path="/huroof" element={<GameLayout />}>
       <Route index element={<Navigate to="setup" replace />} />
       <Route path="setup" element={<SetupPage />} />
-      <Route path="play" element={<BoardPage />} />
-      <Route path="result" element={<ResultPage />} />
+      <Route element={<Authed />}>
+        <Route path="play" element={<BoardPage />} />
+        <Route path="result" element={<ResultPage />} />
+      </Route>
     </Route>
   </>
 );

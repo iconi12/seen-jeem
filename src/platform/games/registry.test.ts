@@ -28,8 +28,8 @@ describe('the registry', () => {
     }
   });
 
-  it('has both games live', () => {
-    expect(LIVE_GAMES.map((g) => g.id)).toEqual(['seen-jeem', 'huroof']);
+  it('has all three games live', () => {
+    expect(LIVE_GAMES.map((g) => g.id)).toEqual(['seen-jeem', 'huroof', 'mafia']);
   });
 
   it('gives every game text for the picker card', () => {

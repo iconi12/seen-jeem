@@ -661,6 +661,8 @@ export interface AdminGame {
   is_published: boolean;
   /** Announced but not open. The database refuses entry, not the button. */
   coming_soon: boolean;
+  /** Free for everyone signed in. Missing before free-games-apply.sql. */
+  is_free?: boolean;
 }
 
 interface RawGame extends Omit<AdminGame, 'facts_ar'> {
@@ -681,6 +683,7 @@ export function saveGameConfig(input: {
   sortOrder: number;
   isPublished: boolean;
   comingSoon: boolean;
+  isFree: boolean;
 }): Promise<{ id: string }> {
   return rpc('admin_save_game', {
     p_id: input.id,
@@ -690,6 +693,7 @@ export function saveGameConfig(input: {
     p_order: input.sortOrder,
     p_published: input.isPublished,
     p_coming_soon: input.comingSoon,
+    p_is_free: input.isFree,
   });
 }
 

@@ -26,10 +26,17 @@ function LegacyRedirect() {
 
 function GameLayout() {
   return (
+    <GameProvider>
+      <Outlet />
+    </GameProvider>
+  );
+}
+
+/** Everything after «ابدأ اللعب» needs an account; the setup screen does not. */
+function Authed() {
+  return (
     <RequireAuth>
-      <GameProvider>
-        <Outlet />
-      </GameProvider>
+      <Outlet />
     </RequireAuth>
   );
 }
@@ -39,11 +46,13 @@ export const seenJeemRoutes = (
     <Route path={ROUTE} element={<GameLayout />}>
       <Route index element={<Navigate to="setup" replace />} />
       <Route path="setup" element={<SetupPage />} />
-      <Route path="play" element={<BoardPage />} />
-      <Route path="question" element={<QuestionPage />} />
-      <Route path="reveal" element={<RevealPage />} />
-      <Route path="result" element={<ResultPage />} />
-      <Route path="replay/:gameId" element={<ReplayPage />} />
+      <Route element={<Authed />}>
+        <Route path="play" element={<BoardPage />} />
+        <Route path="question" element={<QuestionPage />} />
+        <Route path="reveal" element={<RevealPage />} />
+        <Route path="result" element={<ResultPage />} />
+        <Route path="replay/:gameId" element={<ReplayPage />} />
+      </Route>
     </Route>
 
     {/* The old namespace, forwarded rather than deleted. Somebody has a

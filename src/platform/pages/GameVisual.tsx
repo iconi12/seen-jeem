@@ -42,10 +42,36 @@ function LettersVisual() {
   );
 }
 
+/** مافيا: a night sky with the four role cards, one turned over. */
+const MAFIA_ROLES = ['مواطن', 'محقق', 'مافيا', 'طبيب'] as const;
+
+function MafiaVisual() {
+  return (
+    <div className="gv-mafia">
+      <i className="gv-mafia__moon" />
+      <div className="gv-mafia__cards">
+        {MAFIA_ROLES.map((r) => (
+          <i key={r} className={`gv-mafia__card${r === 'مافيا' ? ' is-on' : ''}`}>
+            {r === 'مافيا' ? r : '؟'}
+          </i>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function GameVisual({ gameId }: { gameId: string }) {
   return (
     <div className="gv" aria-hidden="true">
-      <div className="gv__stage">{gameId === 'huroof' ? <LettersVisual /> : <QuizVisual />}</div>
+      <div className="gv__stage">
+        {gameId === 'huroof' ? (
+          <LettersVisual />
+        ) : gameId === 'mafia' ? (
+          <MafiaVisual />
+        ) : (
+          <QuizVisual />
+        )}
+      </div>
     </div>
   );
 }

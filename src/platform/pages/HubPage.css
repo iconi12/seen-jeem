@@ -229,8 +229,20 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+@media (min-width: 1100px) {
+  .lgames {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.lgames__all {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(20px, 3vw, 36px);
+}
 .lgame {
   position: relative;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--r-xl);
   border: 1px solid var(--brand-border);
   background: var(--surface);
@@ -248,7 +260,7 @@
 .lgame__inner {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
 }
 .lgame__name {
   margin: 32px 0 0;
@@ -261,7 +273,10 @@
   line-height: 1.7;
 }
 .lgame__cta {
-  margin-top: 32px;
+  /* Pushed to the bottom of the card, so the three «العبوا …» links sit on
+     one line however long each card's text runs. */
+  margin-top: auto;
+  padding-top: 32px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -458,4 +473,10 @@
   .lhero__grid {
     padding-block: 48px 64px;
   }
+}
+
+/* Holds the grid's space on a first visit while the real order loads. */
+.lgame--ghost {
+  min-height: 560px;
+  opacity: 0.35;
 }

@@ -1167,3 +1167,50 @@ select.pfield {
   line-height: 20px;
   text-align: center;
 }
+
+/* The game picker under «الألعاب»: small chips, one per game. */
+.admin__games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.admin__game {
+  padding: 6px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.admin__game:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.admin__game.is-on {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.admin__game:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.admin__nocontent {
+  padding: 28px;
+  border: 1px dashed var(--brand-border);
+  border-radius: var(--r-lg);
+  color: var(--ink-muted);
+  text-align: center;
+}
+.achip--free {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}

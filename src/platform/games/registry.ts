@@ -28,6 +28,12 @@ export interface GameEntry {
    * the database enforces it, so this only decides what is drawn.
    */
   comingSoon?: boolean;
+  /**
+   * Free for everyone signed in — no balance needed, nothing spent. Set per
+   * game in the admin panel («مجانًا»); the database enforces it, this only
+   * decides whether the card wears the green ribbon.
+   */
+  isFree?: boolean;
 }
 
 export const GAMES: readonly GameEntry[] = [
@@ -54,6 +60,18 @@ export const GAMES: readonly GameEntry[] = [
     ],
     status: 'live',
     route: '/huroof',
+  },
+  {
+    id: 'mafia',
+    nameAr: 'مافيا',
+    descriptionAr: 'كل واحد يعرف دوره من جواله، والشاشة هي الراوي. اكشفوا المافيا قبل لا تخلص المدينة.',
+    factsAr: [
+      'مافيا، طبيب، محقق، ومواطنين',
+      'الاختيار والتصويت كله من الجوال',
+      'من 4 إلى 20 لاعب',
+    ],
+    status: 'live',
+    route: '/mafia',
   },
 ];
 

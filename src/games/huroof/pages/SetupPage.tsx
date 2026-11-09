@@ -15,6 +15,7 @@ import { nameTaken, teamCounts, withPlayer, type Player } from '../lib/players';
 import { withTransport } from '../room/transport';
 import { isSupabaseConfigured } from '@platform/lib/supabase';
 import { useAuth } from '@platform/auth/AuthProvider';
+import { signInFirst, stashDraft, takeDraft } from '@platform/auth/signInFirst';
 import { HEX_COUNT } from '../lib/letters';
 import { DEFAULT_TEAM_NAMES, type Cell, type Team } from '../types';
 import '../components/game.css';
@@ -31,8 +32,15 @@ import '../components/game.css';
 export function SetupPage() {
   const { dispatch, setRoom } = useGame();
   const navigate = useNavigate();
-  const { refreshEntitlement } = useAuth();
-  const [names, setNames] = useState({ A: '', B: '' });
+  const { refreshEntitlement, session } = useAuth();
+  // Back from signing in: the same room (so phones that already scanned
+  // stay in it — they rejoin by themselves) and the same team names.
+  const [draft] = useState(() =>
+    takeDraft<{ codes: { code: string; host: string }; names: { A: string; B: string } }>(
+      'huroof',
+    ),
+  );
+  const [names, setNames] = useState(draft?.names ?? { A: '', B: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -47,7 +55,9 @@ export function SetupPage() {
   // Minted once rather than per render so the QR images stay still while
   // people are pointing cameras at them; `mint` bumps them again only if the
   // database says the code is already taken.
-  const [codes, setCodes] = useState<{ code: string; host: string } | null>(null);
+  const [codes, setCodes] = useState<{ code: string; host: string } | null>(
+    draft?.codes ?? null,
+  );
   const mint = useCallback(
     () => setCodes({ code: makeRoomCode(), host: makeHostToken() }),
     [],
@@ -118,6 +128,11 @@ export function SetupPage() {
 
   async function start() {
     if (!codes || busy) return;
+    if (!session && useDatabase) {
+      stashDraft('huroof', { codes, names });
+      signInFirst(navigate, '/huroof/setup');
+      return;
+    }
     setBusy(true);
     setError(null);
 
@@ -258,7 +273,7 @@ export function SetupPage() {
           )}
 
           <Button size="lg" block disabled={!codes || busy} onClick={start}>
-            {busy ? 'جاري التجهيز…' : 'ابدأوا'}
+            {busy ? 'جاري التجهيز…' : session || !useDatabase ? 'ابدأوا' : 'سجّل دخولك وابدأوا'}
           </Button>
 
           <p className="hf-setup__sub">
