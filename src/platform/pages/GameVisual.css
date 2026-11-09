@@ -86,7 +86,8 @@
   }
 }
 
-/* ── Mafia: a moon over four face-down role cards, one turned ── */
+/* ── Mafia: a moon (dark theme) or a sun (light theme) over four
+   face-down role cards, one turned ─────────────────────────────── */
 .gv-mafia {
   position: relative;
   width: 100%;
@@ -101,14 +102,55 @@
   padding-bottom: 7cqi;
   overflow: hidden;
 }
-.gv-mafia__moon {
+/* The day sky fades in over the night one, so switching the theme turns
+   night into day rather than snapping. */
+.gv-mafia::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #7dbcff 0%, #cfe6ff 62%, #fff1d6 100%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+/* The moon: a crescent cut by its own shadow. */
+.gv-mafia__orb {
+  position: relative;
   width: 16cqi;
   height: 16cqi;
   border-radius: 50%;
   box-shadow: inset -4cqi -1.5cqi 0 0 #e8e3c8;
   filter: drop-shadow(0 0 4cqi rgba(232, 227, 200, 0.3));
+  transition:
+    background 0.6s ease,
+    box-shadow 0.6s ease,
+    filter 0.6s ease;
 }
+/* The sun's rays, hidden at night. */
+.gv-mafia__orb::before {
+  content: '';
+  position: absolute;
+  inset: -5cqi;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 196, 64, 0.55) 0deg 8deg,
+    transparent 8deg 30deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%, #000 70%, transparent 72%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%, #000 70%, transparent 72%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  animation: gv-sun-spin 24s linear infinite;
+}
+@keyframes gv-sun-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .gv-mafia__cards {
+  position: relative;
   display: flex;
   gap: 3cqi;
 }
@@ -125,10 +167,43 @@
   font-style: normal;
   font-weight: 800;
   font-size: 5cqi;
+  transition:
+    background 0.6s ease,
+    border-color 0.6s ease,
+    color 0.6s ease;
 }
 .gv-mafia__card.is-on {
   border-color: #e5484d;
   background: #2a1020;
   color: #ff9196;
   transform: translateY(-2cqi);
+}
+
+/* ── Day: the light theme ── */
+html[data-theme='light'] .gv-mafia::before {
+  opacity: 1;
+}
+html[data-theme='light'] .gv-mafia__orb {
+  background: radial-gradient(circle at 40% 38%, #fff3b0 0%, #ffd23f 45%, #f7a21b 100%);
+  box-shadow: 0 0 0 1.2cqi rgba(255, 214, 90, 0.35);
+  filter: drop-shadow(0 0 5cqi rgba(255, 176, 40, 0.65));
+}
+html[data-theme='light'] .gv-mafia__orb::before {
+  opacity: 1;
+}
+html[data-theme='light'] .gv-mafia__card {
+  border-color: #c9d6ea;
+  background: #ffffff;
+  color: #8a96ad;
+}
+html[data-theme='light'] .gv-mafia__card.is-on {
+  border-color: #e5484d;
+  background: #fff0f1;
+  color: #d4363c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-mafia__orb::before {
+    animation: none;
+  }
 }

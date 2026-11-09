@@ -42,13 +42,18 @@ function LettersVisual() {
   );
 }
 
-/** مافيا: a night sky with the four role cards, one turned over. */
+/**
+ * مافيا: the four role cards, one turned over, under the sky. The sky
+ * follows the site's theme — night with a moon in dark, day with a sun in
+ * light (GameVisual.css). Only this picture changes; the game itself keeps
+ * its night dark whatever the theme.
+ */
 const MAFIA_ROLES = ['مواطن', 'محقق', 'مافيا', 'طبيب'] as const;
 
 function MafiaVisual() {
   return (
     <div className="gv-mafia">
-      <i className="gv-mafia__moon" />
+      <i className="gv-mafia__orb" />
       <div className="gv-mafia__cards">
         {MAFIA_ROLES.map((r) => (
           <i key={r} className={`gv-mafia__card${r === 'مافيا' ? ' is-on' : ''}`}>
