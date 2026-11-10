@@ -178,8 +178,13 @@ export function HostPage() {
     return wrap(
       <div className="hf-host">
         <p className="hf-host__idle">
-          دور {state.names[state.turn]}.
-          <br />
+          {/* Nobody has a turn until the first letter is won. */}
+          {state.claimed > 0 && (
+            <>
+              دور {state.names[state.turn]}.
+              <br />
+            </>
+          )}
           اضغطوا خلية على الشاشة الرئيسية وسيظهر السؤال هنا.
         </p>
       </div>
@@ -196,7 +201,8 @@ export function HostPage() {
       {/* «ابدأ الوقت» — once per letter, until pressed. Picking a letter no
           longer starts anybody's clock: the bell stays closed while the
           host reads through the questions, and opens when this is pressed
-          (for the team that took the last letter, or both on the first). */}
+          for the team that took the last letter. Never on the first letter
+          of the game, which opens to both by itself. */}
       {state.bellOpen === false && (
         <button
           type="button"
@@ -205,7 +211,7 @@ export function HostPage() {
         >
           <span className="hf-startbell__main">ابدأ الوقت</span>
           <span className="hf-startbell__sub">
-            {state.claimed === 0 || state.timers.head <= 0
+            {state.timers.head <= 0
               ? 'الجرس يفتح للفريقين'
               : <>الجرس يفتح لـ«<bdi>{state.names[state.turn]}</bdi>»</>}
           </span>

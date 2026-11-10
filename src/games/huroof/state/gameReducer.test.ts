@@ -158,10 +158,13 @@ describe('the bell', () => {
     expect(gameReducer(s, { type: 'startBell' })).toBe(s);
   });
 
-  it('is open to both teams on the first hexagon of the game', () => {
-    // Nobody has earned a head start yet.
-    const s = run(fresh(), { type: 'pick', index: 3 }, { type: 'startBell' });
+  it('is open to both teams on the first hexagon of the game — no «ابدأ الوقت» needed', () => {
+    // Nobody has earned a head start yet, so there is nothing to wait for.
+    const s = gameReducer(fresh(), { type: 'pick', index: 3 });
+    expect(s.bellOpen).toBe(true);
     expect(s.bellFor).toBeNull();
+    // And a «ابدأ الوقت» sent anyway changes nothing.
+    expect(gameReducer(s, { type: 'startBell' })).toBe(s);
   });
 
   it('belongs to whoever chose the letter after that', () => {

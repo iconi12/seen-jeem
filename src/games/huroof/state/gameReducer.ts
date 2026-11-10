@@ -94,12 +94,17 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
       // Claimed hexagons are history; they cannot be reopened or stolen.
       if (!cell || cell.owner) return state;
       // The bell stays CLOSED until the host has a question ready and
-      // presses «ابدأ الوقت» — see `startBell`.
+      // presses «ابدأ الوقت» — see `startBell`. Except on the first letter
+      // of the game: nobody has earned a head start yet, so there is nothing
+      // to wait for — it opens to both at once. `claimed` is the honest test
+      // for "first": a hexagon is never left unclaimed, so zero claimed
+      // means nothing has been played.
+      const first = state.claimed === 0;
       return {
         ...state,
         phase: 'open',
         active: action.index,
-        bellOpen: false,
+        bellOpen: first,
         bellStage: 'start',
         bellFor: null,
       };
@@ -107,11 +112,8 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
 
     case 'startBell': {
       if (state.phase !== 'open' || state.bellOpen) return state;
-      // The first hexagon of the game is nobody's: no team has earned a
-      // head start yet, so the bell is open to both. `claimed` is the honest
-      // test for "first" — a hexagon is never left unclaimed, so zero
-      // claimed means nothing has been played. A head start of 0 seconds
-      // means the same: open to both at once.
+      // A head start of 0 seconds means: open to both at once. (The first
+      // letter of the game never gets here — it opens on `pick`.)
       const both = state.claimed === 0 || state.timers.head <= 0;
       return { ...state, bellOpen: true, bellStage: 'start', bellFor: both ? null : state.turn };
     }
