@@ -67,27 +67,71 @@ export interface HuroofState {
   /**
    * Who may ring the bell for the OPEN hexagon. `null` means everybody.
    *
-   * Choosing a letter buys the team that chose it a head start: for
-   * BELL_EXCLUSIVE_MS the bell is theirs alone. It opens to the room when
-   * that time runs out, or the moment they ring and do not take the
-   * hexagon — a chance spent is a chance spent, so the rest of the
-   * fifteen seconds goes with it.
-   *
-   * The very first hexagon of a game has no owner to favour, so it starts
-   * open to both.
+   * After «ابدأ الوقت» the team that took the last letter has the bell
+   * alone for `timers.head`. If they miss — a wrong answer, no ring in
+   * time, or a ring not answered in time — it goes to the other team alone
+   * for `timers.other`, and if they miss too it opens to both (see
+   * `bellStage`). The very first hexagon of a game has no owner to favour,
+   * so it starts open to both; a team that rings and misses there hands the
+   * other team its `timers.other`.
    */
   bellFor: Team | null;
+
+  /**
+   * Whether the bell is live at all.
+   *
+   * Picking a letter used to start the head start at once — while the host
+   * was still reading through the candidate questions, so the team's
+   * seconds ran out before anything had been asked. Now a picked letter
+   * opens with the bell CLOSED, and the host's «ابدأ الوقت» opens it.
+   */
+  bellOpen: boolean;
+
+  /**
+   * Where this letter is in its run of chances:
+   *   'start' — the first window after «ابدأ الوقت» (the head start, or open
+   *             to both on the first letter of the game);
+   *   'other' — the first team missed, the other team has it alone;
+   *   'free'  — both have had their go: open to both, no clock.
+   */
+  bellStage: BellStage;
+
+  /** The room's chosen times for this game (setup), in seconds. */
+  timers: Timers;
 }
 
-/** The head start a team gets on the letter it chose. */
-export const BELL_EXCLUSIVE_MS = 15_000;
+export type BellStage = 'start' | 'other' | 'free';
 
 /**
- * How long a ring stands before the bell clears itself.
- *
- * Without it a room that forgets to award — somebody walks off with the
- * host's phone, an argument runs long — is stuck: the bell reads as taken
- * and nobody else can ring. Ten seconds is about as long as an answer
- * takes out loud.
+ * The three times the room sets before a game, in whole seconds. 0 means
+ * «off»:
+ *   head   — how long the bell is the team's alone after «ابدأ الوقت».
+ *            0: it opens to both at once.
+ *   answer — how long a ring stands before it counts as a miss.
+ *            0: no limit, the host decides.
+ *   other  — after the first team misses, how long the bell is the other
+ *            team's alone. 0: it opens to both at once.
  */
-export const BELL_ANSWER_MS = 10_000;
+export interface Timers {
+  head: number;
+  answer: number;
+  other: number;
+}
+
+export const DEFAULT_TIMERS: Timers = { head: 15, answer: 10, other: 10 };
+
+export const TIMER_MAX_SECONDS = 120;
+
+/** Whole seconds, 0 … TIMER_MAX_SECONDS; anything unreadable becomes the default. */
+export function cleanTimers(t: Partial<Record<keyof Timers, unknown>> | null | undefined): Timers {
+  const one = (v: unknown, fallback: number): number => {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(TIMER_MAX_SECONDS, Math.max(0, Math.round(n)));
+  };
+  return {
+    head: one(t?.head, DEFAULT_TIMERS.head),
+    answer: one(t?.answer, DEFAULT_TIMERS.answer),
+    other: one(t?.other, DEFAULT_TIMERS.other),
+  };
+}

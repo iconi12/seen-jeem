@@ -193,6 +193,25 @@ export function HostPage() {
         <span className="hf-host__turn">الإجابة تبدأ بحرف {cell.letter}</span>
       </div>
 
+      {/* «ابدأ الوقت» — once per letter, until pressed. Picking a letter no
+          longer starts anybody's clock: the bell stays closed while the
+          host reads through the questions, and opens when this is pressed
+          (for the team that took the last letter, or both on the first). */}
+      {state.bellOpen === false && (
+        <button
+          type="button"
+          className="hf-startbell"
+          onClick={() => send({ kind: 'startBell', token })}
+        >
+          <span className="hf-startbell__main">ابدأ الوقت</span>
+          <span className="hf-startbell__sub">
+            {state.claimed === 0 || state.timers.head <= 0
+              ? 'الجرس يفتح للفريقين'
+              : <>الجرس يفتح لـ«<bdi>{state.names[state.turn]}</bdi>»</>}
+          </span>
+        </button>
+      )}
+
       {/* Its own line, not a suffix on the letter line. Who pressed first
           decides who answers, and it was reading as a footnote. */}
       {buzzed && (

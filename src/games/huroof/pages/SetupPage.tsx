@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
@@ -18,7 +18,8 @@ import { isSupabaseConfigured } from '@platform/lib/supabase';
 import { useAuth } from '@platform/auth/AuthProvider';
 import { signInFirst, stashDraft, takeDraft } from '@platform/auth/signInFirst';
 import { HEX_COUNT } from '../lib/letters';
-import { DEFAULT_TEAM_NAMES, type Cell, type Team } from '../types';
+import { DEFAULT_TEAM_NAMES, TIMER_MAX_SECONDS, cleanTimers, type Cell, type Team, type Timers } from '../types';
+import { loadTimers, saveTimers } from '../state/persistence';
 import '../components/game.css';
 
 /**
@@ -37,11 +38,26 @@ export function SetupPage() {
   // Back from signing in: the same room (so phones that already scanned
   // stay in it — they rejoin by themselves) and the same team names.
   const [draft] = useState(() =>
-    takeDraft<{ codes: { code: string; host: string }; names: { A: string; B: string } }>(
-      'huroof',
-    ),
+    takeDraft<{
+      codes: { code: string; host: string };
+      names: { A: string; B: string };
+      timers?: Timers;
+    }>('huroof'),
   );
   const [names, setNames] = useState(draft?.names ?? { A: '', B: '' });
+  // As typed — a box being edited can be empty for a moment. Cleaned
+  // (whole seconds, 0–120) when it loses focus and when the game starts.
+  // Starts from the room's last choice, so it does not have to be re-typed.
+  const [timerInput, setTimerInput] = useState<Record<keyof Timers, string>>(() => {
+    const t = draft?.timers ? cleanTimers(draft.timers) : loadTimers();
+    return { head: String(t.head), answer: String(t.answer), other: String(t.other) };
+  });
+  const setTimer = (key: keyof Timers, value: string) =>
+    setTimerInput((t) => ({ ...t, [key]: value }));
+  const tidyTimers = () => {
+    const t = cleanTimers(timerInput);
+    setTimerInput({ head: String(t.head), answer: String(t.answer), other: String(t.other) });
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -130,7 +146,7 @@ export function SetupPage() {
   async function start() {
     if (!codes || busy) return;
     if (!session && useDatabase) {
-      stashDraft('huroof', { codes, names });
+      stashDraft('huroof', { codes, names, timers: cleanTimers(timerInput) });
       signInFirst(navigate, '/huroof/setup');
       return;
     }
@@ -180,8 +196,10 @@ export function SetupPage() {
       // The coin flip lives here, not in the reducer, so the reducer stays
       // deterministic and testable.
       const first: Team = Math.random() < 0.5 ? 'A' : 'B';
+      const timers = cleanTimers(timerInput);
+      saveTimers(timers);
       setRoom({ code: ids.code, hostToken: ids.host, gameId });
-      dispatch({ type: 'start', cells, names: { A: teamA, B: teamB }, first });
+      dispatch({ type: 'start', cells, names: { A: teamA, B: teamB }, first, timers });
       navigate('/huroof/play');
     } catch (e) {
       setError(
@@ -234,6 +252,35 @@ export function SetupPage() {
                 />
               </div>
             </div>
+          </Card>
+
+          {/* The room's own times. 0 switches that clock off. */}
+          <Card pad="lg">
+            <h2 className="hf-timers__title">إعدادات الوقت</h2>
+            <div className="hf-timers">
+              <TimerField
+                label="وقت الفريق صاحب الدور"
+                hint="بعد «ابدأ الوقت»، كم ثانية يكون الجرس للفريق اللي أخذ آخر خلية لحاله."
+                value={timerInput.head}
+                onChange={(v) => setTimer('head', v)}
+                onBlur={tidyTimers}
+              />
+              <TimerField
+                label="وقت الإجابة"
+                hint="بعد ما أحد يضغط الجرس، كم ثانية عنده يجاوب."
+                value={timerInput.answer}
+                onChange={(v) => setTimer('answer', v)}
+                onBlur={tidyTimers}
+              />
+              <TimerField
+                label="وقت الفريق الثاني"
+                hint="إذا غلط الفريق الأول أو خلص وقته، كم ثانية يصير الجرس للفريق الثاني لحاله. بعدها يفتح للفريقين."
+                value={timerInput.other}
+                onChange={(v) => setTimer('other', v)}
+                onBlur={tidyTimers}
+              />
+            </div>
+            <p className="hf-timers__note">بالثواني، من 0 إلى {TIMER_MAX_SECONDS}. صفر يعني بدون وقت.</p>
           </Card>
 
           {codes && (
@@ -292,13 +339,56 @@ export function SetupPage() {
           ]}
           steps={[
             `اللوحة فيها ${ar(HEX_COUNT)} حرفاً، لكل حرف خلية.`,
-            'تنختار خلية، ومقدّم الأسئلة يقرأ سؤال جوابه يبدأ بحرفها.',
-            'اللي يضغط الجرس أول يجاوب. إذا جاوب صح صارت الخلية لفريقه، وفريقه يختار الخلية الجاية ويسبق على جرسها.',
-            'إذا غلط، ينفتح الجرس للكل، والحرف يبقى لين أحد ياخذه.',
+            'تنختار خلية، ومقدّم الأسئلة يختار سؤال جوابه يبدأ بحرفها ويضغط «ابدأ الوقت».',
+            'الجرس يكون أول شي للفريق اللي أخذ آخر خلية. اللي يضغط يجاوب، وإذا جاوب صح صارت الخلية لفريقه، وفريقه يختار الخلية الجاية.',
+            'إذا غلط أو خلص وقته، يصير الجرس للفريق الثاني لحاله، وبعدها ينفتح للفريقين. والحرف يبقى لين أحد ياخذه.',
             'فريق يحاول يوصل أعلى اللوحة بأسفلها، والثاني يمينها بيسارها. أول فريق يوصل يفوز، وما فيه تعادل.',
           ]}
         />
       </main>
+    </div>
+  );
+}
+
+/** One of the three times: what it is, and a box for the seconds. */
+function TimerField({
+  label,
+  hint,
+  value,
+  onChange,
+  onBlur,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+}) {
+  const id = useId();
+  return (
+    <div className="hf-timer">
+      <div className="hf-timer__text">
+        <label className="hf-timer__label" htmlFor={id}>
+          {label}
+        </label>
+        <p className="hf-timer__hint">{hint}</p>
+      </div>
+      <div className="hf-timer__box">
+        <input
+          id={id}
+          className="pfield hf-timer__input"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={TIMER_MAX_SECONDS}
+          step={1}
+          dir="ltr"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+        />
+        <span className="hf-timer__unit">ثانية</span>
+      </div>
     </div>
   );
 }

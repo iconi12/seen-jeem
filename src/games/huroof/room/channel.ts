@@ -70,6 +70,8 @@ export type RoomMessage =
   /** Host phone → main screen. The token is checked before these are obeyed. */
   | { kind: 'award'; token: string; team: Team | null }
   | { kind: 'clearBuzz'; token: string }
+  /** «ابدأ الوقت»: the host has a question ready — open the bell. */
+  | { kind: 'startBell'; token: string }
   /**
    * Player phone → main screen. "This is me, is this name free?"
    *
@@ -86,7 +88,7 @@ export type RoomMessage =
    * broken: pressing a bell that belongs to the other team has to feel
    * like a locked door, not a dead button.
    */
-  | { kind: 'buzzRejected'; id: string; reason: 'notYourTeam' | 'taken' }
+  | { kind: 'buzzRejected'; id: string; reason: 'notYourTeam' | 'taken' | 'closed' }
   /** Player phone → main screen. `at` is the phone's own corrected clock. */
   | { kind: 'buzz'; id: string; name: string; at: number };
 

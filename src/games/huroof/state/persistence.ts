@@ -1,5 +1,5 @@
 import { clear, load, save } from '@platform/lib/storage';
-import { BOARD_SIZE, type HuroofState } from '../types';
+import { BOARD_SIZE, cleanTimers, type HuroofState, type Timers } from '../types';
 
 const GAME_ID = 'huroof';
 const KEY = 'state';
@@ -39,8 +39,19 @@ export function loadGame(): HuroofState | null {
   // room would be wedged on the hexagon it was in the middle of. An open
   // bell is the safe reading: the worst it costs is one letter where a team
   // did not get its head start.
-  const state = envelope.state;
-  return { ...state, bellFor: state.bellFor ?? null };
+  type Saved = Omit<HuroofState, 'bellOpen' | 'bellStage' | 'timers'> &
+    Partial<Pick<HuroofState, 'bellOpen' | 'bellStage' | 'timers'>>;
+  const state = envelope.state as Saved;
+  // Same reasoning for the fields that came with «ابدأ الوقت» and the room's
+  // own times: a game saved before them carries on as it was — bell open,
+  // the default times.
+  return {
+    ...state,
+    bellFor: state.bellFor ?? null,
+    bellOpen: state.bellOpen ?? true,
+    bellStage: state.bellStage ?? (state.bellFor ? 'start' : 'free'),
+    timers: cleanTimers(state.timers),
+  };
 }
 
 export function clearGame(): void {
@@ -82,4 +93,18 @@ export function loadRoom(): StoredRoom | null {
 export function hasSavedGame(): boolean {
   const state = loadGame();
   return !!state && !state.winner;
+}
+
+/* ── The room's times ────────────────────────────────────
+   The last times a room chose on the setup screen, offered
+   again next game so nobody has to re-type them.           */
+
+const TIMERS_KEY = 'timers';
+
+export function loadTimers(): Timers {
+  return cleanTimers(load<Partial<Timers>>(GAME_ID, TIMERS_KEY));
+}
+
+export function saveTimers(timers: Timers): void {
+  save<Timers>(GAME_ID, TIMERS_KEY, timers);
 }

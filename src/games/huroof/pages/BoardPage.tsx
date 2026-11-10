@@ -9,10 +9,10 @@ import { useGame } from '../state/GameContext';
 import { useRoomHost } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
 import type { RoomMessage } from '../room/channel';
-import { mayRing, nameTaken, withPlayer, type Player } from '../lib/players';
+import { mayRing, nameTaken, teamOf, withPlayer, type Player } from '../lib/players';
 import { useBell, useBellOn, useTickOn } from '../lib/useBell';
 import { withTransport } from '../room/transport';
-import { BELL_ANSWER_MS, BELL_EXCLUSIVE_MS, BOARD_SIZE } from '../types';
+import { BOARD_SIZE } from '../types';
 import '../components/game.css';
 
 /**
@@ -83,25 +83,37 @@ export function BoardPage() {
   }, [state.active]);
 
   /* ── The two countdowns ───────────────────────────────────
-     They never run at once. A ring cancels the head start — the team used
-     it — so the answer clock simply replaces it. */
+     They never run at once. A ring cancels the team's window — they used
+     it — so the answer clock simply replaces it. The lengths are the
+     room's own, chosen on the setup screen (state.timers, 0 = off). */
 
-  // The head start, for the team that chose this letter.
+  // A team's window: the head start after «ابدأ الوقت», or the other
+  // team's turn after a miss. Nothing counts while the bell is closed.
   useEffect(() => {
-    if (state.phase !== 'open' || state.bellFor === null) return;
-    setDeadline({ kind: 'exclusive', at: Date.now() + BELL_EXCLUSIVE_MS });
+    if (state.phase !== 'open' || !state.bellOpen || state.bellFor === null) return;
+    const seconds = state.bellStage === 'other' ? state.timers.other : state.timers.head;
+    if (seconds <= 0) return;
+    setDeadline({ kind: 'exclusive', at: Date.now() + seconds * 1000 });
     setNow(Date.now());
     // `state.active` is in here so a NEW hexagon restarts it; `bellFor` so
-    // it stops the moment the bell opens. It cannot restart itself after a
-    // ring, because every way a ring ends also opens the bell.
-  }, [state.phase, state.active, state.bellFor]);
+    // the other team's turn starts its own clock, and so it stops the
+    // moment the bell opens to both.
+  }, [state.phase, state.active, state.bellOpen, state.bellFor, state.bellStage, state.timers]);
 
   // The answer clock. Without it a room that forgets to award is stuck with
-  // a bell that reads as taken and nobody able to ring.
+  // a bell that reads as taken and nobody able to ring. At 0 the room chose
+  // no limit: the ring stands until the host decides, and the team's
+  // window stops (they rang).
   useEffect(() => {
     if (!buzzed) return;
-    setDeadline({ kind: 'answer', at: Date.now() + BELL_ANSWER_MS });
+    if (state.timers.answer <= 0) {
+      setDeadline(null);
+      return;
+    }
+    setDeadline({ kind: 'answer', at: Date.now() + state.timers.answer * 1000 });
     setNow(Date.now());
+    // Only a new ring starts it; the times do not change mid-game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buzzed]);
 
   // Nothing is counting while no hexagon is open.
@@ -125,10 +137,10 @@ export function BoardPage() {
     setDeadline((d) => {
       if (!d) return d;
       if (d.kind === 'answer' && !buzzed) return null;
-      if (d.kind === 'exclusive' && state.bellFor === null) return null;
+      if (d.kind === 'exclusive' && (state.bellFor === null || !state.bellOpen)) return null;
       return d;
     });
-  }, [buzzed, state.bellFor]);
+  }, [buzzed, state.bellFor, state.bellOpen]);
 
   // Four ticks a second: the number on screen is whole seconds, and at one
   // tick a second it visibly lags the moment it should change.
@@ -141,13 +153,19 @@ export function BoardPage() {
   const secondsLeft =
     deadline === null ? null : Math.max(0, Math.ceil((deadline.at - now) / 1000));
 
-  // Expiry. Both endings open the bell to the room: fifteen seconds of
-  // silence and a ring that went nowhere cost the same thing.
+  // Expiry. Both endings are a miss: a window that ran out with no ring and
+  // a ring that went unanswered cost the same thing. The reducer decides
+  // where the bell goes next (the other team, or both).
   useEffect(() => {
     if (deadline === null || now < deadline.at) return;
     setDeadline(null);
-    if (deadline.kind === 'answer') setBuzzed(null);
-    dispatch({ type: 'openBell' });
+    if (deadline.kind === 'answer') {
+      const ringer = buzzedRef.current;
+      setBuzzed(null);
+      dispatch({ type: 'miss', team: ringer ? teamOf(playersRef.current, ringer.id) : null });
+    } else {
+      dispatch({ type: 'miss', team: stateRef.current.bellFor });
+    }
   }, [deadline, now, dispatch]);
 
   const onCommand = useCallback(
@@ -161,14 +179,21 @@ export function BoardPage() {
           setBuzzed(null);
           dispatch({ type: 'award', team: m.team });
           return;
-        case 'clearBuzz':
+        case 'clearBuzz': {
           if (m.token !== room?.hostToken) return;
           // «إعادة الجرس» is how a host says "wrong answer" — that is how
-          // the room actually uses it — so it spends the head start too.
-          // Clearing the ring and leaving the bell locked to the team that
-          // just got it wrong would hand them a second private go.
+          // the room actually uses it — so it is a miss for the ringer's
+          // team: the bell moves on (to the other team, or to both).
+          // Leaving it with the team that just got it wrong would hand them
+          // a second private go.
+          const ringer = buzzedRef.current;
           setBuzzed(null);
-          dispatch({ type: 'openBell' });
+          dispatch({ type: 'miss', team: ringer ? teamOf(playersRef.current, ringer.id) : null });
+          return;
+        }
+        case 'startBell':
+          if (m.token !== room?.hostToken) return;
+          dispatch({ type: 'startBell' });
           return;
         case 'join': {
           // A phone that reloads sends `join` again with the id it kept, so
@@ -200,6 +225,11 @@ export function BoardPage() {
           // must not ring over a bare board.
           if (stateRef.current.phase !== 'open') {
             reply({ kind: 'buzzRejected', id: m.id, reason: 'taken' });
+            return;
+          }
+          // Letter picked, but the host has not pressed «ابدأ الوقت» yet.
+          if (!stateRef.current.bellOpen) {
+            reply({ kind: 'buzzRejected', id: m.id, reason: 'closed' });
             return;
           }
           // First one in wins. Only the winner is ever shown — a ranked list
@@ -301,7 +331,10 @@ export function BoardPage() {
 
       {/* Whose bell it is, once the head start is over. Without this the
           room cannot tell "open to everybody" from "nobody has rung yet". */}
-      {state.phase === 'open' && state.bellFor === null && !buzzed && (
+      {state.phase === 'open' && !state.bellOpen && (
+        <p className="hf-openbell hf-openbell--wait">بانتظار المقدّم يبدأ الوقت</p>
+      )}
+      {state.phase === 'open' && state.bellOpen && state.bellFor === null && !buzzed && (
         <p className="hf-openbell">الجرس مفتوح للفريقين</p>
       )}
 

@@ -12,22 +12,34 @@
  * to show them.
  */
 
-import type { Cell, HuroofState, Team } from '../types';
-import { DEFAULT_TEAM_NAMES } from '../types';
+import type { Cell, HuroofState, Team, Timers } from '../types';
+import { DEFAULT_TEAM_NAMES, DEFAULT_TIMERS, cleanTimers } from '../types';
 import { findWinner } from '../lib/connect';
 
 export type Action =
-  | { type: 'start'; cells: Cell[]; names?: Partial<Record<Team, string>>; first: Team }
+  | {
+      type: 'start';
+      cells: Cell[];
+      names?: Partial<Record<Team, string>>;
+      first: Team;
+      timers?: Partial<Timers>;
+    }
   | { type: 'pick'; index: number }
   | { type: 'award'; team: Team | null }
+  /** The host's «ابدأ الوقت»: the bell opens for this letter's first window. */
+  | { type: 'startBell' }
   /**
-   * The head start is over: the bell belongs to the room now.
+   * A chance spent: a wrong answer («إعادة الجرس»), a window that ran out
+   * with no ring, or a ring not answered in time. `team` is who missed —
+   * the ringer's team, or the team whose window ran out; null if unknown.
    *
-   * Dispatched by the main screen when the fifteen seconds run out. It is
-   * an action rather than a clock reading inside the reducer because the
-   * reducer is pure — no Date.now, no timers — which is what makes every
-   * one of these transitions testable without waiting for real seconds.
+   * Dispatched by the main screen, which owns the clocks. It is an action
+   * rather than a clock reading inside the reducer because the reducer is
+   * pure — no Date.now, no timers — which is what makes every one of these
+   * transitions testable without waiting for real seconds.
    */
+  | { type: 'miss'; team: Team | null }
+  /** Open to both, no clock. */
   | { type: 'openBell' }
   | { type: 'close' };
 
@@ -40,6 +52,9 @@ export const EMPTY: HuroofState = {
   winner: null,
   claimed: 0,
   bellFor: null,
+  bellOpen: false,
+  bellStage: 'free',
+  timers: { ...DEFAULT_TIMERS },
 };
 
 export function other(team: Team): Team {
@@ -50,9 +65,11 @@ export function startFrom(
   cells: Cell[],
   first: Team,
   names?: Partial<Record<Team, string>>,
+  timers?: Partial<Timers>,
 ): HuroofState {
   return {
     ...EMPTY,
+    timers: cleanTimers(timers),
     cells,
     names: {
       A: names?.A?.trim() || DEFAULT_TEAM_NAMES.A,
@@ -69,28 +86,53 @@ export function activeCell(state: HuroofState): Cell | null {
 export function gameReducer(state: HuroofState, action: Action): HuroofState {
   switch (action.type) {
     case 'start':
-      return startFrom(action.cells, action.first, action.names);
+      return startFrom(action.cells, action.first, action.names, action.timers);
 
     case 'pick': {
       if (state.phase !== 'board' || state.winner) return state;
       const cell = state.cells[action.index];
       // Claimed hexagons are history; they cannot be reopened or stolen.
       if (!cell || cell.owner) return state;
+      // The bell stays CLOSED until the host has a question ready and
+      // presses «ابدأ الوقت» — see `startBell`.
       return {
         ...state,
         phase: 'open',
         active: action.index,
-        // The first hexagon of the game is nobody's: no team has earned a
-        // head start yet, so the bell is open to the room from the off.
-        // `claimed` is the honest test for "first" — a hexagon is never
-        // left unclaimed, so zero claimed means nothing has been played.
-        bellFor: state.claimed === 0 ? null : state.turn,
+        bellOpen: false,
+        bellStage: 'start',
+        bellFor: null,
       };
     }
 
+    case 'startBell': {
+      if (state.phase !== 'open' || state.bellOpen) return state;
+      // The first hexagon of the game is nobody's: no team has earned a
+      // head start yet, so the bell is open to both. `claimed` is the honest
+      // test for "first" — a hexagon is never left unclaimed, so zero
+      // claimed means nothing has been played. A head start of 0 seconds
+      // means the same: open to both at once.
+      const both = state.claimed === 0 || state.timers.head <= 0;
+      return { ...state, bellOpen: true, bellStage: 'start', bellFor: both ? null : state.turn };
+    }
+
+    case 'miss': {
+      if (state.phase !== 'open' || !state.bellOpen) return state;
+      // First window missed: the other team gets it alone — unless the room
+      // set that time to 0, or we cannot tell who missed.
+      if (state.bellStage === 'start') {
+        const missed = action.team ?? state.bellFor;
+        if (missed !== null && state.timers.other > 0) {
+          return { ...state, bellStage: 'other', bellFor: other(missed) };
+        }
+      }
+      // Both have had their go: open to both, no clock.
+      return { ...state, bellStage: 'free', bellFor: null };
+    }
+
     case 'openBell':
-      if (state.phase !== 'open' || state.bellFor === null) return state;
-      return { ...state, bellFor: null };
+      if (state.phase !== 'open') return state;
+      return { ...state, bellOpen: true, bellStage: 'free', bellFor: null };
 
     case 'award': {
       if (state.phase !== 'open' || state.active === null) return state;
@@ -104,7 +146,7 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
       // open, the bell opens to the room, and the race simply re-runs
       // with both teams in it.
       if (action.team === null) {
-        return { ...state, bellFor: null };
+        return { ...state, bellOpen: true, bellStage: 'free', bellFor: null };
       }
 
       const cells = state.cells.map((c, i) =>
@@ -122,13 +164,15 @@ export function gameReducer(state: HuroofState, action: Action): HuroofState {
         phase: winner ? 'done' : 'board',
         active: null,
         bellFor: null,
+        bellOpen: false,
+        bellStage: 'free',
         claimed: state.claimed + 1,
       };
     }
 
     case 'close':
       if (state.phase !== 'open') return state;
-      return { ...state, phase: 'board', active: null, bellFor: null };
+      return { ...state, phase: 'board', active: null, bellFor: null, bellOpen: false, bellStage: 'free' };
 
     default:
       return state;

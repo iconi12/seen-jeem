@@ -153,7 +153,9 @@ export function JoinPage() {
         setRefused(
           m.reason === 'notYourTeam'
             ? 'الجرس مو لفريقكم الحين — انتظروا.'
-            : 'أحد سبقك.',
+            : m.reason === 'closed'
+              ? 'الجرس مقفل — انتظروا المقدّم يبدأ الوقت.'
+              : 'أحد سبقك.',
         );
         window.clearTimeout(refusedTimer.current);
         refusedTimer.current = window.setTimeout(() => setRefused(null), 2500);
@@ -261,8 +263,11 @@ export function JoinPage() {
   const teamName = (t: Team) => state?.names[t] ?? DEFAULT_TEAM_NAMES[t];
 
   const open = state?.phase === 'open';
+  // Closed between picking a letter and the host's «ابدأ الوقت». A save
+  // from before that button has no field, which means open.
+  const live = open && state?.bellOpen !== false;
   const mine = bellFor === null || bellFor === team;
-  const armed = open && mine && !winner;
+  const armed = live && mine && !winner;
 
   function join() {
     const trimmed = name.trim();
@@ -376,7 +381,9 @@ export function JoinPage() {
           ? 'جاري الاتصال…'
           : !open
             ? 'انتظروا فتح الخلية'
-            : winner
+            : !live
+              ? 'انتظروا المقدّم يبدأ الوقت'
+              : winner
               ? iWon
                 ? 'أنت الأسرع!'
                 : `سبقك ${winner}`
@@ -387,7 +394,7 @@ export function JoinPage() {
 
       <button
         type="button"
-        className={`hf-buzzer${!mine && open && !winner ? ' hf-buzzer--locked' : ''}`}
+        className={`hf-buzzer${open && !winner && (!live || !mine) ? ' hf-buzzer--locked' : ''}`}
         disabled={!armed}
         onClick={() => send({ kind: 'buzz', id, name: name.trim(), at: performance.now() })}
       >

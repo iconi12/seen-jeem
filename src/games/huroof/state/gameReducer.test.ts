@@ -120,10 +120,11 @@ describe('awarding a hexagon', () => {
 
   it('and the bell opens to the room', () => {
     let s = claim(fresh(), 0, 'A');           // A takes one, so A picks next
-    s = gameReducer(s, { type: 'pick', index: 3 });
+    s = run(s, { type: 'pick', index: 3 }, { type: 'startBell' });
     expect(s.bellFor).toBe('A');
     s = gameReducer(s, { type: 'award', team: null });
     expect(s.bellFor).toBeNull();
+    expect(s.bellOpen).toBe(true);
   });
 
   it('so the other team can then take the same hexagon', () => {
@@ -137,17 +138,45 @@ describe('awarding a hexagon', () => {
 });
 
 describe('the bell', () => {
+  it('stays closed after a letter is picked, until «ابدأ الوقت»', () => {
+    let s = claim(fresh(), 0, 'B');
+    s = gameReducer(s, { type: 'pick', index: 3 });
+    expect(s.phase).toBe('open');
+    expect(s.bellOpen).toBe(false);
+    s = gameReducer(s, { type: 'startBell' });
+    expect(s.bellOpen).toBe(true);
+  });
+
+  it('opens only once per letter — a second «ابدأ الوقت» changes nothing', () => {
+    let s = claim(fresh(), 0, 'B');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'startBell' }, { type: 'miss', team: 'B' });
+    expect(gameReducer(s, { type: 'startBell' })).toBe(s);
+  });
+
+  it('cannot be started with no letter open', () => {
+    const s = fresh();
+    expect(gameReducer(s, { type: 'startBell' })).toBe(s);
+  });
+
   it('is open to both teams on the first hexagon of the game', () => {
     // Nobody has earned a head start yet.
-    const s = gameReducer(fresh(), { type: 'pick', index: 3 });
+    const s = run(fresh(), { type: 'pick', index: 3 }, { type: 'startBell' });
     expect(s.bellFor).toBeNull();
   });
 
   it('belongs to whoever chose the letter after that', () => {
     let s = claim(fresh(), 0, 'B');
     expect(s.turn).toBe('B');
-    s = gameReducer(s, { type: 'pick', index: 3 });
+    s = run(s, { type: 'pick', index: 3 }, { type: 'startBell' });
     expect(s.bellFor).toBe('B');
+    expect(s.bellStage).toBe('start');
+  });
+
+  it('opens to both at once when the head start is set to 0', () => {
+    let s = startFrom(cells(), 'A', {}, { head: 0 });
+    s = claim(s, 0, 'B');
+    s = run(s, { type: 'pick', index: 3 }, { type: 'startBell' });
+    expect(s.bellFor).toBeNull();
   });
 
   it('opens to the room when the head start runs out', () => {
@@ -181,8 +210,71 @@ describe('the bell', () => {
     s = run(s, { type: 'pick', index: 3 }, { type: 'openBell' },
                { type: 'award', team: 'B' });
     // B took it, so B picks next and the head start is B's.
-    s = gameReducer(s, { type: 'pick', index: 7 });
+    s = run(s, { type: 'pick', index: 7 });
+    expect(s.bellOpen).toBe(false);
+    s = gameReducer(s, { type: 'startBell' });
     expect(s.bellFor).toBe('B');
+  });
+});
+
+describe('a miss', () => {
+  // B took the first letter, so B has the head start on the next.
+  const started = () => run(claim(fresh(), 0, 'B'), { type: 'pick', index: 3 }, { type: 'startBell' });
+
+  it('hands the bell to the other team alone', () => {
+    const s = gameReducer(started(), { type: 'miss', team: 'B' });
+    expect(s.bellFor).toBe('A');
+    expect(s.bellStage).toBe('other');
+  });
+
+  it('a head start that runs out with no ring counts the same', () => {
+    // The main screen sends the team whose window ran out.
+    const s = gameReducer(started(), { type: 'miss', team: null });
+    expect(s.bellFor).toBe('A');
+  });
+
+  it('then opens to both if the other team misses too', () => {
+    const s = run(started(), { type: 'miss', team: 'B' }, { type: 'miss', team: 'A' });
+    expect(s.bellFor).toBeNull();
+    expect(s.bellStage).toBe('free');
+    // And stays open to both, however many misses follow.
+    expect(gameReducer(s, { type: 'miss', team: 'B' }).bellFor).toBeNull();
+  });
+
+  it('skips the other team when their time is set to 0', () => {
+    let s = startFrom(cells(), 'A', {}, { other: 0 });
+    s = run(claim(s, 0, 'B'), { type: 'pick', index: 3 }, { type: 'startBell' },
+            { type: 'miss', team: 'B' });
+    expect(s.bellFor).toBeNull();
+  });
+
+  it('on the first letter (open to both), gives the other team its turn', () => {
+    const s = run(fresh(), { type: 'pick', index: 3 }, { type: 'startBell' },
+                  { type: 'miss', team: 'A' });
+    expect(s.bellFor).toBe('B');
+    expect(s.bellStage).toBe('other');
+  });
+
+  it('is ignored while the bell is still closed', () => {
+    const s = run(claim(fresh(), 0, 'B'), { type: 'pick', index: 3 });
+    expect(gameReducer(s, { type: 'miss', team: 'B' })).toBe(s);
+  });
+
+  it('keeps the letter in play', () => {
+    const s = gameReducer(started(), { type: 'miss', team: 'B' });
+    expect(s.phase).toBe('open');
+    expect(s.active).toBe(3);
+  });
+});
+
+describe('the room’s times', () => {
+  it('default to 15, 10 and 10 seconds', () => {
+    expect(fresh().timers).toEqual({ head: 15, answer: 10, other: 10 });
+  });
+
+  it('are whole seconds from 0 to 120', () => {
+    const s = startFrom(cells(), 'A', {}, { head: 500, answer: -3, other: 7.6 });
+    expect(s.timers).toEqual({ head: 120, answer: 0, other: 8 });
   });
 });
 

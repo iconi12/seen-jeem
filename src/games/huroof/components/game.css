@@ -829,6 +829,43 @@
   text-align: center;
   width: fit-content;
 }
+/* Letter picked, bell still closed until the host's «ابدأ الوقت». */
+.hf-openbell--wait {
+  background: var(--surface);
+  border-color: var(--brand-border);
+  color: var(--ink-muted);
+}
+
+/* ── «ابدأ الوقت», on the host's phone ──
+   Big and first under the letter: it is the one thing the host must do
+   before anyone can ring, and a small button would be missed mid-round. */
+.hf-startbell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--btn);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter var(--t-fast);
+}
+.hf-startbell:hover {
+  filter: brightness(1.07);
+}
+.hf-startbell__main {
+  font-size: 22px;
+  font-weight: 800;
+}
+.hf-startbell__sub {
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.9;
+}
 
 /* ── Choosing a side, on the player's phone ──
    Two big targets rather than a dropdown: it is chosen once, on a phone, by
@@ -986,4 +1023,58 @@
   font-weight: 700;
   color: var(--ink-faint);
   text-align: center;
+}
+
+/* ── «إعدادات الوقت», on the setup screen ── */
+.hf-timers__title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hf-timers {
+  display: grid;
+  gap: 16px;
+}
+.hf-timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.hf-timer__text {
+  flex: 1;
+  min-width: 0;
+}
+.hf-timer__label {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hf-timer__hint {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.hf-timer__box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hf-timer__input {
+  width: 76px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+.hf-timer__unit {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.hf-timers__note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
 }
