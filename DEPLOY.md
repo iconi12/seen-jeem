@@ -233,6 +233,16 @@ in this order means a mistake costs nothing:
    supabase functions deploy moyasar-webhook --no-verify-jwt
    ```
 
+   ⚠ In PowerShell `$(openssl rand -hex 24)` saves an EMPTY token (that
+   is what happened here until 10 Nov 2026), and an empty token makes the
+   webhook answer 500 to everything. Make the token first, then paste it:
+
+       python -c "import secrets; print(secrets.token_hex(24))"
+       supabase secrets set MOYASAR_WEBHOOK_TOKEN=<the value it printed>
+
+   `supabase secrets list` shows a fingerprint per secret; an empty one is
+   always `e3b0c442…b855`.
+
 2. **The site's own key** — in Vercel's environment variables, the
    **publishable** key only:
 

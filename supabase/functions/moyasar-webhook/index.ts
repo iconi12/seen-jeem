@@ -42,10 +42,27 @@ Deno.serve(async (req) => {
     return new Response('bad_request', { status: 400 });
   }
 
-  // The id is the ONLY thing taken from the body.
-  const paymentId = String(
-    (body?.id as string) ?? ((body?.data as Record<string, unknown>)?.id as string) ?? '',
-  );
+  const eventData = (body?.data ?? null) as Record<string, unknown> | null;
+
+  // ── Moyasar's check that this endpoint is ours ──
+  // When the webhook is added, Moyasar sends a `webhook_verification` event
+  // with a 6-digit code in data.verification_code, to be typed back into
+  // its dashboard. It is written to this function's logs (Supabase →
+  // Edge Functions → moyasar-webhook → Logs) — the token in the URL has
+  // already been checked, so only Moyasar can have sent it — and answered
+  // with 200. It expires after 30 minutes.
+  if (body?.type === 'webhook_verification') {
+    console.log(`Moyasar webhook verification code: ${String(eventData?.verification_code ?? '')}`);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // The id is the ONLY thing taken from the body. A webhook event carries
+  // the PAYMENT in `data` and its own event id at the top level, so data.id
+  // comes first; the top-level id is only for a bare payment object.
+  const paymentId = String((eventData?.id as string) ?? (body?.id as string) ?? '');
   if (!paymentId) return new Response('no_payment_id', { status: 400 });
 
   // ── 2. ask Moyasar what this payment actually is ──

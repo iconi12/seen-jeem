@@ -62,6 +62,16 @@ checkout screen (`supabase/test/checkout.test.sql`).
     supabase functions deploy moyasar-create
     supabase functions deploy moyasar-verify
     supabase functions deploy moyasar-webhook --no-verify-jwt
+⚠ In PowerShell `$(openssl rand -hex 24)` saves an EMPTY token (that
+is what happened here until 10 Nov 2026), and an empty token makes the
+webhook answer 500 to everything. Make the token first, then paste it:
+
+    python -c "import secrets; print(secrets.token_hex(24))"
+    supabase secrets set MOYASAR_WEBHOOK_TOKEN=<the value it printed>
+
+`supabase secrets list` shows a fingerprint per secret; an empty one is
+always `e3b0c442…b855`.
+
 
 `SITE_ORIGIN` matters: it is what the customer's browser is sent back to
 after paying, and it is the allowed origin on the CORS headers. Wrong or
