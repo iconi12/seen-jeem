@@ -1,0 +1,66 @@
+/* ↑ / ↓ in the bottom corner — the far side from where the page starts
+   (left, in Arabic). Above the page, below every popup (those start at 100). */
+.sjump {
+  position: fixed;
+  inset-inline-end: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sjump__btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--brand-border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: sjump-in 160ms ease-out;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast),
+    border-color var(--t-fast);
+}
+/* Mouse only: on a phone :hover sticks after a tap and left it blue. */
+@media (hover: hover) {
+  .sjump__btn:hover {
+    background: var(--btn);
+    border-color: var(--btn);
+    color: #fff;
+  }
+}
+.sjump__btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes sjump-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sjump__btn {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .sjump {
+    inset-inline-end: 14px;
+  }
+  .sjump__btn {
+    width: 44px;
+    height: 44px;
+  }
+}

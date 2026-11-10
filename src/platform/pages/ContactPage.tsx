@@ -156,9 +156,10 @@ export function ContactPage() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
-            <span className="contact__count">
+            {/* Left to right, or the page's right-to-left flow draws it backwards. */}
+            <bdi className="contact__count" dir="ltr">
               {ar(message.length)} / {ar(MESSAGE_MAX)}
-            </span>
+            </bdi>
 
             {/* Who the reply goes to — from the account, not typed here. */}
             {!loading && (

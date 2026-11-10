@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CategoryImage } from '../components/QuestionImage';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, SegmentedControl, TextField, Toggle } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { Footer, TopBar } from '@platform/components/Shell';
 import { GameAbout } from '@platform/components/GameAbout';
+import { ScrollJump } from '@platform/components/ScrollJump';
 import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
 import { useAuth } from '@platform/auth/AuthProvider';
@@ -55,6 +56,8 @@ export function SetupPage() {
   const navigate = useNavigate();
   const { refreshEntitlement, session, loading: authLoading } = useAuth();
   const who = session?.user.id ?? 'anon';
+  /** The start button's row — where the ↓ arrow takes you. */
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   // Back from signing in: put the categories and teams they had chosen back.
   useEffect(() => {
@@ -220,9 +223,11 @@ export function SetupPage() {
         <aside className="sj-chosen" aria-label="الفئات المختارة">
           <div className="sj-chosen__head">
             <h2 className="sj-chosen__title">المختارة</h2>
-            <span className="sj-chosen__count">
+            {/* Left to right, like a fraction: in the page's right-to-left
+                flow «0 / 6» was drawn as «6 / 0». */}
+            <bdi className="sj-chosen__count" dir="ltr">
               {ar(selected.length)} / {ar(CATEGORIES_PER_GAME)}
-            </span>
+            </bdi>
           </div>
           <ul className="sj-chosen__list">
             {slots.map((cat, i) =>
@@ -450,7 +455,7 @@ export function SetupPage() {
           </p>
         )}
 
-        <div className="sj-setup__actions">
+        <div className="sj-setup__actions" ref={actionsRef}>
           <Button size="lg" disabled={!ready || starting} onClick={() => void start()}>
             {starting ? 'جارٍ التحضير…' : session ? 'ابدأ اللعب' : 'سجّل دخولك وابدأ'}
           </Button>
@@ -479,6 +484,9 @@ export function SetupPage() {
       />
 
       <Footer />
+
+      {/* ↑ to the top, ↓ to the start button: the category list is long. */}
+      <ScrollJump target={actionsRef} />
 
       {trying && (
         <TryCategory categoryId={trying.id} categoryName={trying.name} onClose={closeTry} />

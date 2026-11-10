@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components';
 import { AccountNav } from '../components/AccountNav';
 import { Footer, TopBar } from '../components/Shell';
@@ -73,9 +73,12 @@ function GameCard({ game }: { game: GameEntry }) {
             </Button>
           ) : (
             <>
-              <Button block onClick={() => navigate(`${game.route}/setup`)}>
+              {/* A link that looks like the button, not a button that
+                  navigates: same look and the same place, but search
+                  engines can follow a link to the game's page. */}
+              <Link className="pbtn pbtn--primary pbtn--md pbtn--block" to={`${game.route}/setup`}>
                 {resumable ? 'لعبة جديدة' : 'ابدأوا'}
-              </Button>
+              </Link>
               {resumable && (
                 <Button variant="ghost" block onClick={() => navigate(`${game.route}/play`)}>
                   استكمال اللعبة السابقة

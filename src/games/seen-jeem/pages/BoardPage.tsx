@@ -101,9 +101,10 @@ export function BoardPage() {
 
       <div className="sj-boardwrap">
         <div className="sj-progress">
-          <span className="sj-progress__count">
+          {/* Left to right, or the page's right-to-left flow draws it backwards. */}
+          <bdi className="sj-progress__count" dir="ltr">
             {ar(done)} / {ar(CELLS_PER_GAME)}
-          </span>
+          </bdi>
           <div
             className="sj-progress__track"
             role="progressbar"

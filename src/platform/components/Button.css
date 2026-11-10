@@ -52,6 +52,12 @@
   background: var(--btn-hover);
   transform: translateY(-1px);
 }
+/* A link dressed as this button (GamesPage, AccountPage…). The global
+   `a:hover` colour outranks `.pbtn--primary`, which turned the text the
+   same blue as the background on hover. */
+a.pbtn--primary:hover {
+  color: #fff;
+}
 .pbtn--primary:disabled {
   background: var(--btn-soft);
   color: var(--btn-disabled-ink);

@@ -6,6 +6,10 @@
     <!-- Dark by default, light on request. Declaring both stops browsers
          force-inverting form controls and scrollbars against the page. -->
     <meta name="color-scheme" content="dark light" />
+    <!-- The site has its own dark and light themes. This asks the Dark
+         Reader extension to leave it alone: its re-colouring of an already
+         dark page made it look broken. -->
+    <meta name="darkreader-lock" />
     <meta name="theme-color" content="#050607" />
     <!-- Applies the saved theme before anything is drawn, so a light-theme
          visitor never sees a dark flash. Mirrors src/platform/lib/theme.ts. -->
