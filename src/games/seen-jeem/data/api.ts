@@ -1,5 +1,6 @@
 import { getSupabase } from '@platform/lib/supabase';
 import { ar } from '@platform/lib/arabic';
+import { smallImage } from '@platform/lib/images';
 import type { BuildBoardRow, ListCategoriesRow } from '@platform/types/database';
 import type { Cell, Level, PointValue, Settings } from '../types';
 
@@ -105,7 +106,9 @@ export async function listCategories(free = false): Promise<CategoryOption[]> {
     slug: r.slug,
     name: ar(r.name_ar),
     letter: r.letter_ar,
-    imageUrl: r.image_url,
+    // Resized for the card (lib/images.ts) — the picker and the warm-up
+    // download use this same address, so what was fetched is what shows.
+    imageUrl: smallImage(r.image_url),
     sectionId: r.section_id,
     sectionTitle: r.section_title,
     totalCount: r.total_count,
@@ -143,7 +146,7 @@ function toCells(rows: BuildBoardRow[]): Cell[] {
       key: r.question_id,
       categoryId: r.category_id,
       categoryName: ar(r.category_name_ar),
-      categoryImageUrl: r.category_image_url,
+      categoryImageUrl: smallImage(r.category_image_url),
       questionId: r.question_id,
       level: r.level as Level,
       value: r.points as PointValue,

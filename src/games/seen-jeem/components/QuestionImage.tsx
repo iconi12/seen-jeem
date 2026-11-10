@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { originalImage } from '@platform/lib/images';
 
 /**
  * A picture on the question or the answer screen.
@@ -79,20 +80,28 @@ export function CategoryImage({
   fallback?: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
+  // A resized picture (lib/images.ts) that fails gets one more try at the
+  // original link before the fallback.
+  const [original, setOriginal] = useState(false);
 
   useEffect(() => {
     setFailed(false);
+    setOriginal(false);
   }, [src]);
 
   if (!src || failed) return <>{fallback ?? null}</>;
+  const shown = original ? originalImage(src) : src;
 
   return (
     <img
       className={`sj-catimg ${className}`.trim()}
-      src={src}
+      src={shown}
       alt={alt}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (!original && shown !== originalImage(src)) setOriginal(true);
+        else setFailed(true);
+      }}
     />
   );
 }

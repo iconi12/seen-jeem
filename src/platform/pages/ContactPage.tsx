@@ -83,6 +83,14 @@ export function ContactPage() {
           <p className="contact__sub">
             سؤال، مشكلة في الدفع، أو فكرة للعبة جديدة — اكتب لنا وبنرد عليك على بريدك.
           </p>
+          {/* For somebody without an account: the form below needs one, the
+              address does not. */}
+          <p className="contact__sub">
+            أو راسلنا مباشرة على{' '}
+            <a className="contact__mail" href="mailto:contact@ftnah.com">
+              <bdi dir="ltr">contact@ftnah.com</bdi>
+            </a>
+          </p>
         </header>
 
         {sent ? (

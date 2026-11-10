@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '@platform/components';
 import { Logo } from '@platform/components/Shell';
+import { GameAbout } from '@platform/components/GameAbout';
 import { ar } from '@platform/lib/arabic';
 import { QrPanel } from '../components/QrPanel';
 import { useGame } from '../state/GameContext';
@@ -281,6 +282,22 @@ export function SetupPage() {
             مقدّم الأسئلة وحده.
           </p>
         </div>
+
+        <GameAbout
+          need={[
+            'شاشة وحدة تعرض لوحة الحروف، تلفزيون أو لابتوب.',
+            'جوال لمقدّم الأسئلة: يمسح الرمز الأول، وتوصله الأسئلة والأجوبة وحده.',
+            'جوال لكل لاعب يصير جرسه: يمسح الرمز الثاني وينضم لفريقه. بدون تحميل تطبيق.',
+            'حساب في فطنة للي يبدأ اللعبة.',
+          ]}
+          steps={[
+            `اللوحة فيها ${ar(HEX_COUNT)} حرفاً، لكل حرف خلية.`,
+            'تنختار خلية، ومقدّم الأسئلة يقرأ سؤال جوابه يبدأ بحرفها.',
+            'اللي يضغط الجرس أول يجاوب. إذا جاوب صح صارت الخلية لفريقه، وفريقه يختار الخلية الجاية ويسبق على جرسها.',
+            'إذا غلط، ينفتح الجرس للكل، والحرف يبقى لين أحد ياخذه.',
+            'فريق يحاول يوصل أعلى اللوحة بأسفلها، والثاني يمينها بيسارها. أول فريق يوصل يفوز، وما فيه تعادل.',
+          ]}
+        />
       </main>
     </div>
   );

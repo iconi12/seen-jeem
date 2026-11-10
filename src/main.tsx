@@ -9,7 +9,10 @@ if (!container) throw new Error('#root not found');
 
 createRoot(container).render(
   <StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    {/* v7_startTransition: when the next page is still downloading (see
+        platform/lib/lazyPage.ts), keep the current one on screen instead of
+        flashing an empty one. */}
+    <BrowserRouter basename={import.meta.env.BASE_URL} future={{ v7_startTransition: true }}>
       <App />
     </BrowserRouter>
   </StrictMode>,

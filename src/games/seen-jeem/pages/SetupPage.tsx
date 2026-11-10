@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Card, SegmentedControl, TextField, Toggle } from '@platform/components';
 import { ErrorState, Spinner } from '@platform/components/Feedback';
 import { Footer, TopBar } from '@platform/components/Shell';
+import { GameAbout } from '@platform/components/GameAbout';
 import { AccountNav } from '@platform/components/AccountNav';
 import { ar } from '@platform/lib/arabic';
 import { useAuth } from '@platform/auth/AuthProvider';
@@ -460,6 +461,22 @@ export function SetupPage() {
           </Button>
         </div>
       </main>
+
+      <GameAbout
+        need={[
+          'شاشة وحدة يشوفها الكل، تلفزيون أو لابتوب. ما تحتاجون جوالات ولا تطبيق.',
+          'فريقين، وواحد منكم يدير اللعبة من الشاشة: يكشف الجواب ويعطي النقاط للفريق اللي جاوب صح.',
+          'حساب في فطنة لما تبدأون.',
+        ]}
+        steps={[
+          'اختاروا ست فئات من القائمة، وسمّوا الفريقين.',
+          'تطلع لوحة فيها 36 سؤالاً، لكل فئة ستة أسئلة بنقاط 100 و300 و500.',
+          'الفريقين يتناوبون: كل فريق يختار سؤال من اللوحة ويجاوب عليه.',
+          'إذا خلص وقت السؤال، ينتقل للفريق الثاني ياخذ فرصته.',
+          'لكل فريق ثلاث وسائل مساعدة، كل وحدة مرة وحدة: «دبل» يضاعف نقاط السؤال، و«جاوب جوابين» يعطيكم محاولتين، و«وقت إضافي» يزيد الوقت.',
+          'لما تخلص الأسئلة كلها، الفريق اللي نقاطه أعلى يفوز.',
+        ]}
+      />
 
       <Footer />
 

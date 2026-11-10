@@ -1,13 +1,18 @@
 import { Navigate, Outlet, Route, useLocation } from 'react-router-dom';
 import { RequireAuth } from '@platform/auth/RequireAuth';
 import { GameProvider } from './state/GameContext';
+import { lazyPage } from '@platform/lib/lazyPage';
 import { SetupPage } from './pages/SetupPage';
-import { BoardPage } from './pages/BoardPage';
-import { QuestionPage } from './pages/QuestionPage';
-import { RevealPage } from './pages/RevealPage';
-import { ResultPage } from './pages/ResultPage';
-import { ReplayPage } from './pages/ReplayPage';
 import { LEGACY_ROUTE, ROUTE } from './route';
+
+// The setup screen is a public page and comes with the site; the screens
+// after «ابدأ اللعب» are their own download, fetched in the background
+// before anyone gets there (see platform/lib/lazyPage.ts).
+const BoardPage = lazyPage(() => import('./pages/BoardPage').then((m) => m.BoardPage));
+const QuestionPage = lazyPage(() => import('./pages/QuestionPage').then((m) => m.QuestionPage));
+const RevealPage = lazyPage(() => import('./pages/RevealPage').then((m) => m.RevealPage));
+const ResultPage = lazyPage(() => import('./pages/ResultPage').then((m) => m.ResultPage));
+const ReplayPage = lazyPage(() => import('./pages/ReplayPage').then((m) => m.ReplayPage));
 
 /**
  * سين جيم owns the ROUTE/* namespace — /qa today. Nothing in this module is

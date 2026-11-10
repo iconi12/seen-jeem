@@ -168,3 +168,13 @@
     padding: 20px;
   }
 }
+
+/* The plain address under the heading, for anyone without an account. */
+.contact__mail {
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: none;
+}
+.contact__mail:hover {
+  text-decoration: underline;
+}

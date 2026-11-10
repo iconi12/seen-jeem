@@ -1,11 +1,15 @@
 import { Navigate, Outlet, Route } from 'react-router-dom';
 import { RequireAuth } from '@platform/auth/RequireAuth';
 import { GameProvider } from './state/GameContext';
+import { lazyPage } from '@platform/lib/lazyPage';
 import { SetupPage } from './pages/SetupPage';
-import { BoardPage } from './pages/BoardPage';
-import { ResultPage } from './pages/ResultPage';
-import { HostPage } from './pages/HostPage';
-import { JoinPage } from './pages/JoinPage';
+
+// The setup screen is a public page and comes with the site; the board and
+// the phone screens are their own download (see platform/lib/lazyPage.ts).
+const BoardPage = lazyPage(() => import('./pages/BoardPage').then((m) => m.BoardPage));
+const ResultPage = lazyPage(() => import('./pages/ResultPage').then((m) => m.ResultPage));
+const HostPage = lazyPage(() => import('./pages/HostPage').then((m) => m.HostPage));
+const JoinPage = lazyPage(() => import('./pages/JoinPage').then((m) => m.JoinPage));
 
 /**
  * حروف owns the /huroof/* namespace.

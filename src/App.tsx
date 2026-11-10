@@ -1,14 +1,12 @@
+import { Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@platform/auth/AuthProvider';
 import { AuthPage } from '@platform/auth/AuthPage';
 import { RequireAuth } from '@platform/auth/RequireAuth';
 import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
-import { AccountPage } from '@platform/pages/AccountPage';
-import { AdminPage } from '@platform/pages/AdminPage';
-import { CheckoutPage } from '@platform/pages/CheckoutPage';
-import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
 import { LegalPage } from '@platform/pages/LegalPage';
+import { lazyPage, warmPages } from '@platform/lib/lazyPage';
 import { ContactPage } from '@platform/pages/ContactPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
@@ -17,6 +15,31 @@ import { SiteWarmup } from '@platform/components/SiteWarmup';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
 import { mafiaRoutes } from '@games/mafia/routes';
+
+// Not part of the first download (see lib/lazyPage.ts). The public pages
+// above stay in it: they are what a first visit and a search engine see.
+const AccountPage = lazyPage(() => import('@platform/pages/AccountPage').then((m) => m.AccountPage));
+const CheckoutPage = lazyPage(() => import('@platform/pages/CheckoutPage').then((m) => m.CheckoutPage));
+const CheckoutReturnPage = lazyPage(() =>
+  import('@platform/pages/CheckoutReturnPage').then((m) => m.CheckoutReturnPage),
+);
+// Only the admin opens this, so nobody else downloads it at all.
+const AdminPage = lazyPage(() => import('@platform/pages/AdminPage').then((m) => m.AdminPage), {
+  warm: false,
+});
+
+/** Fetches the game screens and checkout once the page has settled. */
+function PageWarmup() {
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 2000));
+    const handle = idle(() => warmPages());
+    return () => {
+      if (window.cancelIdleCallback) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
+  }, []);
+  return null;
+}
 
 /**
  * Playing requires an account, so every route except the hub and the auth
@@ -34,6 +57,12 @@ export function App() {
       <RouteMeta />
       {/* Loads the category picker and its pictures in the background. */}
       <SiteWarmup />
+      <PageWarmup />
+      {/* Shown only on a first visit straight to a page that is not in the
+          first download (a game room link, the basket): nothing, on the
+          page colour, for the moment it takes. Moving between pages keeps
+          the current one up instead (v7_startTransition in main.tsx). */}
+      <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<HubPage />} />
         {/* Public. Somebody has to be able to fill a basket and SEE the
@@ -82,6 +111,7 @@ export function App() {
         {mafiaRoutes}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       </CartProvider>
     </AuthProvider>
   );

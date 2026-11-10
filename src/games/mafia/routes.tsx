@@ -1,7 +1,11 @@
 import { Route } from 'react-router-dom';
-import { HostPage } from './pages/HostPage';
+import { lazyPage } from '@platform/lib/lazyPage';
 import { IntroPage } from './pages/IntroPage';
-import { JoinPage } from './pages/JoinPage';
+
+// The game's page comes with the site; the room screens are their own
+// download (see platform/lib/lazyPage.ts).
+const HostPage = lazyPage(() => import('./pages/HostPage').then((m) => m.HostPage));
+const JoinPage = lazyPage(() => import('./pages/JoinPage').then((m) => m.JoinPage));
 
 /**
  * مافيا owns /mafia/*.

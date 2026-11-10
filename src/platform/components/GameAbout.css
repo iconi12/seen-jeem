@@ -1,0 +1,87 @@
+/* «عن اللعبة» under a setup screen: as wide as the setup above it, quieter. */
+
+.gabout {
+  align-self: stretch;
+  width: min(100%, var(--page-max));
+  margin: 8px auto 0;
+  padding: 36px var(--gutter) 56px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--brand-border);
+  color: var(--ink-muted);
+}
+.gabout__title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--ink);
+}
+/* What you need on one side, the steps (wider) on the other. */
+.gabout__cols {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr);
+  gap: 20px;
+  align-items: start;
+}
+.gabout__card {
+  padding: 22px 24px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.gabout__h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.gabout__list {
+  margin: 0;
+  padding-inline-start: 40px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* Each step a small tile with its number; as many to a row as fit. */
+.gabout__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: gabout-step;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.gabout__step {
+  counter-increment: gabout-step;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.gabout__step::before {
+  content: counter(gabout-step);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 860px) {
+  .gabout__cols {
+    grid-template-columns: 1fr;
+  }
+}
