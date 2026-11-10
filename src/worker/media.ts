@@ -14,7 +14,13 @@
  * this must not become a way to read them.
  */
 
-const REPO = 'https://raw.githubusercontent.com/iconi12/quest-media/';
+const RAW = 'https://raw.githubusercontent.com/iconi12/quest-media/';
+/**
+ * GitHub's file API: the documented way to read a private repository with a
+ * fine-grained, read-only token. (The raw.githubusercontent.com address above
+ * only answers without a token, i.e. while the repository is public.)
+ */
+const API = 'https://api.github.com/repos/iconi12/quest-media/contents/';
 
 const TYPES: Record<string, string> = {
   png: 'image/png',
@@ -26,8 +32,10 @@ const TYPES: Record<string, string> = {
 };
 
 export interface MediaSource {
-  /** The file on GitHub. */
+  /** The file's public address on GitHub (works only while the repo is public). */
   upstream: string;
+  /** The same file through GitHub's file API (works with the token). */
+  api: string;
   contentType: string;
   /**
    * A commit hash never changes what it points at, so its copy can be kept
@@ -52,7 +60,13 @@ export function mediaSource(pathname: string): MediaSource | null {
   const ext = decoded.slice(decoded.lastIndexOf('.') + 1).toLowerCase();
   const contentType = TYPES[ext];
   if (!contentType) return null;
-  return { upstream: REPO + rest, contentType, immutable: /^[0-9a-f]{40}$/.test(m[1]!) };
+  const ref = m[1]!;
+  return {
+    upstream: RAW + rest,
+    api: `${API}${m[2]}?ref=${encodeURIComponent(ref)}`,
+    contentType,
+    immutable: /^[0-9a-f]{40}$/.test(ref),
+  };
 }
 
 interface MediaEnv {
@@ -79,13 +93,31 @@ export async function handleMedia(request: Request, env: MediaEnv, ctx: Ctx): Pr
   const hit = await cache.match(key);
   if (hit) return hit;
 
-  const upstream = await fetch(source.upstream, {
-    headers: env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {},
-  });
+  // With the token: GitHub's file API (needs a User-Agent, or GitHub
+  // refuses). Without it: the public address, for as long as the repo is
+  // public.
+  const token = env.GITHUB_TOKEN?.trim();
+  const upstream = token
+    ? await fetch(source.api, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github.raw+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'ftnah-media',
+        },
+      })
+    : await fetch(source.upstream);
   if (!upstream.ok) {
+    // What went wrong, for whoever is looking — never the token itself:
+    // whether one is set, and what GitHub answered.
+    const why = {
+      'Cache-Control': 'no-store',
+      'X-Media-Token': token ? 'set' : 'missing',
+      'X-Media-Upstream': String(upstream.status),
+    };
     return upstream.status === 404
-      ? notFound()
-      : new Response('Upstream error', { status: 502, headers: { 'Cache-Control': 'no-store' } });
+      ? new Response('Not found', { status: 404, headers: why })
+      : new Response('Upstream error', { status: 502, headers: why });
   }
 
   const res = new Response(upstream.body, {

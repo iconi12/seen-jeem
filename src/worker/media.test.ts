@@ -9,6 +9,9 @@ describe('the /media route', () => {
   it('maps a picture to the same file in the repository', () => {
     const s = mediaSource(`/media/${SHA}/sectionpic/01%20-%20x.png`);
     expect(s?.upstream).toBe(`${GH}${SHA}/sectionpic/01%20-%20x.png`);
+    expect(s?.api).toBe(
+      `https://api.github.com/repos/iconi12/quest-media/contents/sectionpic/01%20-%20x.png?ref=${SHA}`,
+    );
     expect(s?.contentType).toBe('image/png');
   });
 
