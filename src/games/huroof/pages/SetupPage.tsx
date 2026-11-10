@@ -75,10 +75,25 @@ export function SetupPage() {
   const [codes, setCodes] = useState<{ code: string; host: string } | null>(
     draft?.codes ?? null,
   );
-  const mint = useCallback(
-    () => setCodes({ code: makeRoomCode(), host: makeHostToken() }),
-    [],
-  );
+  /**
+   * The phone holding the host link, if one has opened it already. Handed
+   * to the main screen with the room on ابدأوا, so the host who scanned
+   * early stays the host. A fresh code is a fresh link: nobody holds it.
+   */
+  const [hostId, setHostId] = useState<string | null>(null);
+  const hostIdRef = useRef<string | null>(null);
+  const holdHost = (id: string | null) => {
+    hostIdRef.current = id;
+    setHostId(id);
+  };
+  const codesRef = useRef(codes);
+  codesRef.current = codes;
+
+  const mint = useCallback(() => {
+    hostIdRef.current = null;
+    setHostId(null);
+    setCodes({ code: makeRoomCode(), host: makeHostToken() });
+  }, []);
   useEffect(() => {
     setCodes((c) => c ?? { code: makeRoomCode(), host: makeHostToken() });
   }, []);
@@ -120,11 +135,17 @@ export function SetupPage() {
       players: lobby,
       bellFor: null,
       countdown: null,
+      hostId,
     }),
-    [lobby, teamA, teamB],
+    [lobby, teamA, teamB, hostId],
   );
 
   const onCommand = useCallback((m: RoomMessage, reply: (out: RoomMessage) => void) => {
+    if (m.kind === 'claimHost') {
+      // First phone wins; the others see from the snapshot that it is taken.
+      if (m.token === codesRef.current?.host && hostIdRef.current === null) holdHost(m.id);
+      return;
+    }
     if (m.kind !== 'join') return;
     if (nameTaken(lobbyRef.current, m.name, m.id)) {
       reply({ kind: 'joinResult', id: m.id, ok: false, reason: 'taken' });
@@ -198,7 +219,14 @@ export function SetupPage() {
       const first: Team = Math.random() < 0.5 ? 'A' : 'B';
       const timers = cleanTimers(timerInput);
       saveTimers(timers);
-      setRoom({ code: ids.code, hostToken: ids.host, gameId });
+      // A retried code (taken on the server) is a new host link, so the phone
+      // that held the old one has to open the new one.
+      setRoom({
+        code: ids.code,
+        hostToken: ids.host,
+        gameId,
+        hostId: ids === codes ? hostIdRef.current : null,
+      });
       dispatch({ type: 'start', cells, names: { A: teamA, B: teamB }, first, timers });
       navigate('/huroof/play');
     } catch (e) {
@@ -298,6 +326,17 @@ export function SetupPage() {
                 value={withTransport(`${origin}/huroof/join/${codes.code}`)}
               />
             </div>
+          )}
+
+          {/* The host link works on one phone. Shown once a phone holds it,
+              with the way to hand it to another. */}
+          {codes && hostId && (
+            <p className="hf-lobby">
+              جوال المقدّم متّصل ✓{' '}
+              <Button variant="ghost" size="sm" onClick={() => holdHost(null)}>
+                تغيير جوال المقدّم
+              </Button>
+            </p>
           )}
 
           {codes && lobby.length > 0 && (

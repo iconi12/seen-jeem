@@ -60,6 +60,13 @@ export interface RoomSnapshot {
    * is displaying, so every screen says the same thing or says nothing.
    */
   countdown: { kind: 'exclusive' | 'answer'; left: number } | null;
+  /**
+   * Which phone holds the host link (its device id), or null if none yet.
+   * The host link works on one phone at a time: the first to claim it, until
+   * «تغيير جوال المقدّم» on the main screen frees it. Every other phone that
+   * opens the link sees this is not them and says so.
+   */
+  hostId: string | null;
 }
 
 export type RoomMessage =
@@ -68,10 +75,12 @@ export type RoomMessage =
   /** Anyone → main screen. "I just joined, send me the state." */
   | { kind: 'hello' }
   /** Host phone → main screen. The token is checked before these are obeyed. */
-  | { kind: 'award'; token: string; team: Team | null }
-  | { kind: 'clearBuzz'; token: string }
+  | { kind: 'award'; token: string; team: Team | null; id?: string }
+  | { kind: 'clearBuzz'; token: string; id?: string }
   /** «ابدأ الوقت»: the host has a question ready — open the bell. */
-  | { kind: 'startBell'; token: string }
+  | { kind: 'startBell'; token: string; id?: string }
+  /** Host phone → main screen: "this phone is the host" (first one wins). */
+  | { kind: 'claimHost'; token: string; id: string }
   /**
    * Player phone → main screen. "This is me, is this name free?"
    *

@@ -74,6 +74,12 @@ export interface StoredRoom {
    * moment between the QR codes appearing and ابدأوا being pressed.
    */
   gameId: string | null;
+  /**
+   * The one phone holding the host link (its `hostDeviceId`), or null while
+   * nobody has opened it. Kept with the room so a reload of the main screen
+   * does not hand the seat to whoever asks next. Freed by «تغيير جوال المقدّم».
+   */
+  hostId?: string | null;
 }
 
 export function saveRoom(room: StoredRoom): void {
@@ -87,7 +93,11 @@ export function loadRoom(): StoredRoom | null {
   }
   // gameId was added after the first saves existed; an older one is a room
   // with no database game, which is exactly what null means.
-  return { ...room, gameId: typeof room.gameId === 'string' ? room.gameId : null };
+  return {
+    ...room,
+    gameId: typeof room.gameId === 'string' ? room.gameId : null,
+    hostId: typeof room.hostId === 'string' ? room.hostId : null,
+  };
 }
 
 export function hasSavedGame(): boolean {
@@ -107,4 +117,25 @@ export function loadTimers(): Timers {
 
 export function saveTimers(timers: Timers): void {
   save<Timers>(GAME_ID, TIMERS_KEY, timers);
+}
+
+/* ── This phone, as the host ─────────────────────────────
+   The host link works on one phone at a time. Each phone
+   that opens it is known by this id — kept in localStorage,
+   not sessionStorage, so the host closing the tab and
+   opening the link again is still the same host.          */
+
+const HOST_DEVICE_KEY = 'hostDevice';
+
+export function hostDeviceId(): string {
+  const kept = load<string>(GAME_ID, HOST_DEVICE_KEY);
+  if (typeof kept === 'string' && kept.length >= 8) return kept;
+  let minted: string;
+  try {
+    minted = crypto.randomUUID();
+  } catch {
+    minted = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  }
+  save<string>(GAME_ID, HOST_DEVICE_KEY, minted);
+  return minted;
 }

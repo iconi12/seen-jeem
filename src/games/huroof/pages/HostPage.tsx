@@ -4,6 +4,7 @@ import { useRoomGuest } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
 import { useHostQuestions } from '../room/useHostQuestions';
 import { useBell, useBellOn } from '../lib/useBell';
+import { hostDeviceId } from '../state/persistence';
 import { ar } from '@platform/lib/arabic';
 import '../components/game.css';
 
@@ -23,7 +24,39 @@ export function HostPage() {
   const [revealed, setRevealed] = useState(false);
 
   const state = snapshot?.state ?? null;
-  const hex = state && state.phase === 'open' ? state.active : null;
+
+  /* ── One phone per host link ──────────────────────────────
+     The main screen keeps the seat for the first phone that claims it.
+     This phone claims it while it is free, works normally while it holds
+     it, and otherwise says someone else is the host. A main screen from
+     before this has no `hostId` at all, which reads as free: this phone
+     keeps claiming, the old screen ignores it, and everything works. */
+  const [myId] = useState(() => hostDeviceId());
+  const seatHolder = snapshot?.hostId ?? null;
+  const seatTaken = seatHolder !== null && seatHolder !== myId;
+
+  /* Taken automatically only on a link nobody has held yet — the first
+     phone to open it. A seat that was held and is now empty was freed on
+     purpose («تغيير جوال المقدّم» on the main screen): then no phone grabs
+     it by itself, not even the one that just had it, and every phone with
+     the link offers a button instead. */
+  const [sawHolder, setSawHolder] = useState(false);
+  useEffect(() => {
+    if (seatHolder !== null) setSawHolder(true);
+  }, [seatHolder]);
+  const seatFreed = seatHolder === null && sawHolder;
+  const claim = () => send({ kind: 'claimHost', token, id: myId });
+
+  const connected = snapshot !== null;
+  useEffect(() => {
+    if (!connected || seatHolder !== null || sawHolder) return;
+    send({ kind: 'claimHost', token, id: myId });
+    // Again every few seconds until it lands — the first one can be lost.
+    const t = window.setInterval(() => send({ kind: 'claimHost', token, id: myId }), 3000);
+    return () => window.clearInterval(t);
+  }, [connected, seatHolder, sawHolder, send, token, myId]);
+
+  const hex = state && state.phase === 'open' && !seatTaken && !seatFreed ? state.active : null;
   const cell = hex === null ? null : (state?.cells[hex] ?? null);
 
   const {
@@ -103,6 +136,31 @@ export function HostPage() {
         </button>
       )}
 
+      {/* «ابدأ الوقت» — once per letter, until pressed, as a bubble that
+          stays put while the host scrolls through the questions. Picking a
+          letter no longer starts anybody's clock: the bell stays closed
+          while the host reads, and opens when this is pressed, for the team
+          that took the last letter. Never on the first letter of the game,
+          which opens to both by itself. Bottom left, where «إعادة الجرس»
+          sits — the two never show together (no ring while closed), and
+          «التالي» keeps the right-hand corner. */}
+      {hex !== null && state?.bellOpen === false && (
+        <button
+          type="button"
+          className="hf-startbell"
+          onClick={() => send({ kind: 'startBell', token, id: myId })}
+        >
+          <span className="hf-startbell__main">ابدأ الوقت</span>
+          <span className="hf-startbell__sub">
+            {state.timers.head <= 0 ? (
+              'للفريقين'
+            ) : (
+              <bdi>{state.names[state.turn]}</bdi>
+            )}
+          </span>
+        </button>
+      )}
+
       {/* Fixed and round, so it is in the same place whatever the phone is
           scrolled to. It is the one control the host reaches for under
           pressure — while a player is arguing that they pressed first — and
@@ -115,7 +173,7 @@ export function HostPage() {
         <button
           type="button"
           className="hf-rebell"
-          onClick={() => send({ kind: 'clearBuzz', token })}
+          onClick={() => send({ kind: 'clearBuzz', token, id: myId })}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                strokeLinecap="round" aria-hidden="true">
@@ -144,6 +202,44 @@ export function HostPage() {
   function reveal() {
     setRevealed(true);
     if (current) markSeen(current.id);
+  }
+
+  // The seat was freed from the main screen: whoever presses first takes it.
+  if (seatFreed) {
+    return (
+      <>
+        <RoomStatusBar status={roomStatus} />
+        <div className="hf-host">
+          <p className="hf-host__idle">
+            جوال المقدّم تغيّر.
+            <br />
+            <span className="hf-host__idlesub">إذا هذا الجوال هو المقدّم الحين، اضغط تحت.</span>
+          </p>
+          <button type="button" className="hf-award hf-award--a" onClick={claim}>
+            خلّ هذا الجوال هو المقدّم
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  // Someone else's phone holds the host link.
+  if (seatTaken) {
+    return (
+      <>
+        <RoomStatusBar status={roomStatus} />
+        <div className="hf-host">
+          <p className="hf-host__idle">
+            فيه مقدّم داخل من جوال ثاني.
+            <br />
+            <span className="hf-host__idlesub">
+              إذا تبي تصير المقدّم من هذا الجوال، اضغطوا «تغيير جوال المقدّم» على الشاشة
+              الرئيسية.
+            </span>
+          </p>
+        </div>
+      </>
+    );
   }
 
   if (!state) {
@@ -197,26 +293,6 @@ export function HostPage() {
         <span className="hf-host__letter">{cell.letter}</span>
         <span className="hf-host__turn">الإجابة تبدأ بحرف {cell.letter}</span>
       </div>
-
-      {/* «ابدأ الوقت» — once per letter, until pressed. Picking a letter no
-          longer starts anybody's clock: the bell stays closed while the
-          host reads through the questions, and opens when this is pressed
-          for the team that took the last letter. Never on the first letter
-          of the game, which opens to both by itself. */}
-      {state.bellOpen === false && (
-        <button
-          type="button"
-          className="hf-startbell"
-          onClick={() => send({ kind: 'startBell', token })}
-        >
-          <span className="hf-startbell__main">ابدأ الوقت</span>
-          <span className="hf-startbell__sub">
-            {state.timers.head <= 0
-              ? 'الجرس يفتح للفريقين'
-              : <>الجرس يفتح لـ«<bdi>{state.names[state.turn]}</bdi>»</>}
-          </span>
-        </button>
-      )}
 
       {/* Its own line, not a suffix on the letter line. Who pressed first
           decides who answers, and it was reading as a footnote. */}
@@ -285,21 +361,21 @@ export function HostPage() {
         <button
           type="button"
           className="hf-award hf-award--a"
-          onClick={() => send({ kind: 'award', token, team: 'A' })}
+          onClick={() => send({ kind: 'award', token, team: 'A', id: myId })}
         >
           {state.names.A}
         </button>
         <button
           type="button"
           className="hf-award hf-award--b"
-          onClick={() => send({ kind: 'award', token, team: 'B' })}
+          onClick={() => send({ kind: 'award', token, team: 'B', id: myId })}
         >
           {state.names.B}
         </button>
         <button
           type="button"
           className="hf-host__pick"
-          onClick={() => send({ kind: 'award', token, team: null })}
+          onClick={() => send({ kind: 'award', token, team: null, id: myId })}
         >
           لا أحد
         </button>

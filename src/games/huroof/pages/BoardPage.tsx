@@ -24,7 +24,7 @@ import '../components/game.css';
  * in a living room, so it is worth stating plainly here.
  */
 export function BoardPage() {
-  const { state, dispatch, room } = useGame();
+  const { state, dispatch, room, setRoom } = useGame();
   const navigate = useNavigate();
   /**
    * Who buzzed first — id AND name. The name is what goes on screen; the id
@@ -53,6 +53,27 @@ export function BoardPage() {
   // the roster as it was before the first of them — so both would be told
   // the name was free.
   const playersRef = useRef<Player[]>([]);
+
+  /**
+   * The one phone holding the host link. The first phone to claim it gets
+   * it; every command is then accepted only from that phone, so a second
+   * person who scans the host code can neither run the round nor see that
+   * they could. Kept with the room (reload-proof) and freed only by
+   * «تغيير جوال المقدّم» below.
+   */
+  const [hostId, setHostIdState] = useState<string | null>(room?.hostId ?? null);
+  const hostIdRef = useRef(hostId);
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const setHostId = useCallback(
+    (next: string | null) => {
+      hostIdRef.current = next;
+      setHostIdState(next);
+      const r = roomRef.current;
+      if (r) setRoom({ ...r, hostId: next });
+    },
+    [setRoom],
+  );
 
   // Same reason, for the game state: `onCommand` is handed to the channel
   // once and a ring has to be judged against the bell as it is NOW, not as
@@ -168,11 +189,30 @@ export function BoardPage() {
     }
   }, [deadline, now, dispatch]);
 
+  /**
+   * Whether a command really comes from the host phone: the secret token
+   * AND the phone holding the seat. A command from the token holder while
+   * the seat is empty claims it — the same as `claimHost`.
+   */
+  const fromHost = useCallback(
+    (m: { token: string; id?: string }): boolean => {
+      if (m.token !== room?.hostToken || !m.id) return false;
+      if (hostIdRef.current === null) setHostId(m.id);
+      return hostIdRef.current === m.id;
+    },
+    [room?.hostToken, setHostId],
+  );
+
   const onCommand = useCallback(
     (m: RoomMessage, reply: (out: RoomMessage) => void) => {
       switch (m.kind) {
+        case 'claimHost':
+          // First phone wins. Anyone else learns from the snapshot that the
+          // seat is not theirs — no reply needed.
+          if (m.token === room?.hostToken && hostIdRef.current === null) setHostId(m.id);
+          return;
         case 'award':
-          if (m.token !== room?.hostToken) return;
+          if (!fromHost(m)) return;
           // «لا أحد» no longer closes the hexagon — the reducer keeps it in
           // play and opens the bell — but the ring that was standing has to
           // go either way, or the next team cannot press.
@@ -180,7 +220,7 @@ export function BoardPage() {
           dispatch({ type: 'award', team: m.team });
           return;
         case 'clearBuzz': {
-          if (m.token !== room?.hostToken) return;
+          if (!fromHost(m)) return;
           // «إعادة الجرس» is how a host says "wrong answer" — that is how
           // the room actually uses it — so it is a miss for the ringer's
           // team: the bell moves on (to the other team, or to both).
@@ -192,7 +232,7 @@ export function BoardPage() {
           return;
         }
         case 'startBell':
-          if (m.token !== room?.hostToken) return;
+          if (!fromHost(m)) return;
           dispatch({ type: 'startBell' });
           return;
         case 'join': {
@@ -245,7 +285,7 @@ export function BoardPage() {
         default:
       }
     },
-    [dispatch, room?.hostToken],
+    [dispatch, room?.hostToken, fromHost, setHostId],
   );
 
   /* ── The bell ─────────────────────────────────────────────
@@ -270,8 +310,9 @@ export function BoardPage() {
       bellFor: state.bellFor,
       countdown:
         deadline && secondsLeft !== null ? { kind: deadline.kind, left: secondsLeft } : null,
+      hostId,
     }),
-    [state, buzzed, players, deadline, secondsLeft],
+    [state, buzzed, players, deadline, secondsLeft, hostId],
   );
   const roomStatus = useRoomHost(room?.code ?? null, snapshot, onCommand);
 
@@ -290,6 +331,13 @@ export function BoardPage() {
         <Logo to="/" />
         <span className="hf__spacer" />
         <span className="hf-q__hint">بقي {ar(remaining)} خلية</span>
+        {/* Frees the host link for another phone — the host's died, or
+            they want to switch. The next phone to open the link takes it. */}
+        {hostId && (
+          <Button variant="ghost" size="sm" onClick={() => setHostId(null)}>
+            تغيير جوال المقدّم
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={() => navigate('/games')}>
           خروج
         </Button>
