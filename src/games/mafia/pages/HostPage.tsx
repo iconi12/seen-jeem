@@ -88,9 +88,6 @@ function Lobby({ host, joinUrl }: { host: Host; joinUrl: string }) {
         <div className="mf-qr">
           <Qr value={joinUrl} size={230} />
         </div>
-        <a className="mf-link" href={joinUrl} target="_blank" rel="noreferrer" dir="ltr">
-          {joinUrl}
-        </a>
       </section>
 
       <section className="mf-card mf-roster">
