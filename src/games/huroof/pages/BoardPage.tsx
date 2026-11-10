@@ -410,6 +410,22 @@ export function BoardPage() {
           />
         )}
       </main>
+
+      {/* The host code, back on screen whenever nobody holds the host link:
+          after «تغيير جوال المقدّم», or a game started before any host phone
+          scanned. The address is no longer printed anywhere, so this is how
+          the new phone gets in — it takes the seat the moment it opens the
+          link, and this goes away. */}
+      {room && hostId === null && state.phase !== 'done' && (
+        <div className="hf-hostqr" role="dialog" aria-label="رمز مقدّم الأسئلة">
+          <QrPanel
+            tone="host"
+            title="لمقدّم الأسئلة"
+            note="امسحه بجوال المقدّم — الأسئلة والإجابات تظهر عنده وحده."
+            value={withTransport(`${origin}/huroof/host/${room.code}/${room.hostToken}`)}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -1093,3 +1093,32 @@
   font-size: 13px;
   color: var(--ink-muted);
 }
+
+/* ── The host code on the main screen ──
+   Shown over the board while nobody holds the host link (after «تغيير جوال
+   المقدّم», or before any host phone has scanned). Dimmed backdrop, because
+   nothing can happen in the round until a host is in. */
+.hf-hostqr {
+  position: fixed;
+  inset: 0;
+  /* Under «فعّلوا صوت الجرس» (58), which has to stay tappable. */
+  z-index: 57;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.62);
+  animation: hf-hostqr-in 160ms ease-out;
+}
+.hf-hostqr .hf-qr {
+  max-width: 340px;
+}
+@keyframes hf-hostqr-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hf-hostqr {
+    animation: none;
+  }
+}
