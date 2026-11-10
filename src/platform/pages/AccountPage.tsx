@@ -1,19 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Card } from '../components';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { AccountNav } from '../components/AccountNav';
 import { MyOrders } from '../components/MyOrders';
 import { Footer, TopBar } from '../components/Shell';
+import { LIST_PREVIEW, ShowMore, formatDate } from '../components/ShowMore';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
 import { listGames, type GameSummary } from '../lib/history';
 import { gamesSummary, type GamesSummary } from '../lib/checkout';
 import './AccountPage.css';
 
+/**
+ * حسابي.
+ *
+ *   • A profile card: who you are, what kind of account, and the buttons.
+ *   • Three numbers: games left (with the way to get more, or to play),
+ *     games bought, matches played.
+ *   • Matches and orders side by side, three of each — «عرض المزيد» for
+ *     the rest. Every payment attempt is an order, so the full list used
+ *     to run the page long.
+ */
+
 const GAME_AR: Record<string, string> = {
   'seen-jeem': 'سؤال و جواب',
   huroof: 'حروف',
+  mafia: 'مافيا',
 };
 
 const STATUS_AR: Record<GameSummary['status'], string> = {
@@ -22,16 +35,6 @@ const STATUS_AR: Record<GameSummary['status'], string> = {
   abandoned: 'أُنهيت مبكراً',
 };
 
-/** e.g. ١٥ أغسطس ٢٠٢٦ */
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  const months = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-  ];
-  return `${ar(d.getDate())} ${months[d.getMonth()]} ${ar(d.getFullYear())}`;
-}
-
 export function AccountPage() {
   const { user, entitlement, displayName, profile, signOut } = useAuth();
   const navigate = useNavigate();
@@ -39,15 +42,16 @@ export function AccountPage() {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<GamesSummary | null>(null);
+  const [allGames, setAllGames] = useState(false);
 
-  // Server-derived, so the card cannot quietly disagree with the orders it
-  // is summarising. The entitlement in the auth context is the same
+  // Server-derived, so the numbers cannot quietly disagree with the orders
+  // they summarise. The entitlement in the auth context is the same
   // balance, but it is only refreshed when the session is.
   useEffect(() => {
     void gamesSummary()
       .then(setSummary)
       .catch(() => {
-        /* the cards fall back to the entitlement below */
+        /* the tiles fall back to the entitlement below */
       });
   }, []);
 
@@ -65,167 +69,197 @@ export function AccountPage() {
     void load();
   }, [load]);
 
-  // The server's figure when it arrives, the session's until then — the
-  // two are the same number, but the session's is only as fresh as the
-  // last time it was loaded, which is stale right after a purchase.
   const available = summary?.balance ?? entitlement?.games_remaining ?? 0;
+  // Friends and family: every game free, nothing to count down.
+  const unlimited = !!profile?.is_free_player;
+  const shownGames = games ? (allGames ? games : games.slice(0, LIST_PREVIEW)) : [];
 
   return (
-    <div className="account">
+    <div className="acct">
       <TopBar>
         <AccountNav />
       </TopBar>
 
-      <main className="account__main">
-        <header className="account__head">
-          <div>
-            <h1 className="account__title">حسابي</h1>
-            <p className="account__email" dir="ltr">
-              {user?.email}
+      <main className="acct__main">
+        {/* ── Who you are ── */}
+        <section className="acct-profile">
+          <span className="acct-profile__avatar" aria-hidden="true">
+            {displayName.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="acct-profile__who">
+            <h1 className="acct-profile__name">
+              <bdi>{displayName}</bdi>
+            </h1>
+            <p className="acct-profile__email">
+              <bdi dir="ltr">{user?.email}</bdi>
             </p>
+            {(profile?.is_admin || unlimited) && (
+              <div className="acct-profile__badges">
+                {profile?.is_admin && <span className="acct-badge">مدير الموقع</span>}
+                {unlimited && <span className="acct-badge acct-badge--free">حساب مجاني</span>}
+              </div>
+            )}
           </div>
-          <div className="account__headactions">
+          <div className="acct-profile__actions">
             {profile?.is_admin && (
-              <Button variant="secondary" onClick={() => navigate('/admin')}>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/admin')}>
                 لوحة التحكّم
               </Button>
             )}
-            <Button variant="ghost" onClick={() => void signOut().then(() => navigate('/'))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void signOut().then(() => navigate('/'))}
+            >
               تسجيل الخروج
             </Button>
           </div>
-        </header>
+        </section>
 
-        <div className="account__stats">
-          <Card pad="sm">
-            <p className="stat__label">الألعاب المتاحة</p>
-            <p className={`stat__value${available === 0 ? ' stat__value--empty' : ''}`}>
-              {ar(available)}
-            </p>
-            {available === 0 && (
-              <p className="stat__note">ما عندك ألعاب. اشتر باقة وابدأ.</p>
+        {/* ── The numbers ── */}
+        <div className="acct-stats">
+          <div className="acct-stat acct-stat--main">
+            <span className="acct-stat__label">الألعاب المتاحة</span>
+            <span
+              className={`acct-stat__value${!unlimited && available === 0 ? ' is-empty' : ''}`}
+            >
+              {unlimited ? '∞' : ar(available)}
+            </span>
+            <span className="acct-stat__note">
+              {unlimited
+                ? 'حسابك مجاني — العب كل الألعاب بلا حدود.'
+                : available === 0
+                  ? 'ما عندك ألعاب. اشتر باقة وابدأ.'
+                  : 'كل لعبة تبدأها تُخصم من هنا.'}
+            </span>
+            {!unlimited && available === 0 ? (
+              <Link className="pbtn pbtn--primary pbtn--sm acct-stat__cta" to="/#packages">
+                اشتر باقة
+              </Link>
+            ) : (
+              <Link className="pbtn pbtn--primary pbtn--sm acct-stat__cta" to="/games">
+                ابدأ لعبة
+              </Link>
             )}
-          </Card>
-
-          {/* Bought, not remaining. The two are different questions and a
-              customer checking whether their purchase landed is asking
-              this one — the balance has already been spent against. */}
-          <Card pad="sm">
-            <p className="stat__label">ألعاب اشتريتها</p>
-            <p className="stat__value">{ar(summary?.bought ?? 0)}</p>
-            {summary != null && summary.bought === 0 && (
-              <p className="stat__note">ما اشتريت باقة لين الحين.</p>
-            )}
-          </Card>
-
-          <Card pad="sm">
-            <p className="stat__label">الاسم</p>
-            <p className="stat__text">{displayName}</p>
-          </Card>
-
-          <Card pad="sm">
-            <p className="stat__label">عدد المباريات</p>
-            <p className="stat__value">{ar(summary?.played ?? games?.length ?? 0)}</p>
-          </Card>
-        </div>
-
-        {/* Above the match history: an unpaid order is a thing to finish,
-            and a finished match is a thing to look back at. */}
-        <MyOrders />
-
-        <section className="account__section">
-          <div className="account__sectionhead">
-            <h2 className="account__subtitle">مبارياتي السابقة</h2>
-            {/* The picker, not سين جيم directly. This button used to jump
-                straight into one game, which would walk somebody past a
-                «قريباً» card into a setup screen that cannot start. */}
-            <Button variant="secondary" size="sm" onClick={() => navigate('/games')}>
-              لعبة جديدة
-            </Button>
           </div>
 
-          {error && <ErrorState message={error} onRetry={() => void load()} />}
-          {!error && !games && <Spinner label="جارٍ تحميل المباريات…" />}
+          {/* Bought, not remaining: someone checking whether a purchase
+              landed is asking this one. */}
+          <div className="acct-stat">
+            <span className="acct-stat__label">ألعاب اشتريتها</span>
+            <span className="acct-stat__value">{ar(summary?.bought ?? 0)}</span>
+            {summary != null && summary.bought === 0 && (
+              <span className="acct-stat__note">ما اشتريت باقة لين الحين.</span>
+            )}
+          </div>
 
-          {games && games.length === 0 && (
-            <Card>
-              <p className="account__empty">
-                لم تلعب أي مباراة بعد. ابدأ مباراتك الأولى وستظهر هنا لتعيدها متى شئت.
+          <div className="acct-stat">
+            <span className="acct-stat__label">عدد المباريات</span>
+            <span className="acct-stat__value">{ar(summary?.played ?? games?.length ?? 0)}</span>
+          </div>
+        </div>
+
+        {/* ── Matches and orders ── */}
+        <div className="acct-lists">
+          <section className="acct-panel acct-panel--games">
+            <div className="acct-panel__head">
+              <h2 className="acct-panel__title">مبارياتي</h2>
+              {/* The picker, not one game: jumping straight into a game
+                  could walk someone past a «قريباً» card. */}
+              <Button variant="secondary" size="sm" onClick={() => navigate('/games')}>
+                لعبة جديدة
+              </Button>
+            </div>
+
+            {error && <ErrorState message={error} onRetry={() => void load()} />}
+            {!error && !games && <Spinner label="جارٍ تحميل المباريات…" />}
+
+            {games && games.length === 0 && (
+              <p className="acct-empty">
+                ما لعبت أي مباراة للحين. ابدأ أول مباراة وبتطلع هنا، وتقدر تعيدها متى ما بغيت.
               </p>
-            </Card>
-          )}
+            )}
 
-          {games && games.length > 0 && (
-            <ul className="gamelist">
-              {games.map((game) => {
-                const draw = game.teamAScore === game.teamBScore;
-                const aWon = game.teamAScore > game.teamBScore;
-                return (
-                  <li className="gamerow" key={game.id}>
-                    <div className="gamerow__main">
-                      <div className="gamerow__top">
-                        <span className={`gamerow__status gamerow__status--${game.status}`}>
-                          {STATUS_AR[game.status]}
-                        </span>
-                        <span className="gamerow__date">{formatDate(game.createdAt)}</span>
-                        <span className="gamerow__game">{GAME_AR[game.gameSlug] ?? game.gameSlug}</span>
-                      </div>
+            {games && games.length > 0 && (
+              <>
+                <ul className="acct-games">
+                  {shownGames.map((game) => (
+                    <GameRow
+                      key={game.id}
+                      game={game}
+                      onReplay={() => navigate(`/${game.gameSlug}/replay/${game.id}`)}
+                    />
+                  ))}
+                </ul>
+                <ShowMore
+                  total={games.length}
+                  open={allGames}
+                  onToggle={() => setAllGames((v) => !v)}
+                />
+              </>
+            )}
+          </section>
 
-                      {/* حروف keeps no points — it is won on the board — so
-                          its row names the teams and not a 0–0 draw. */}
-                      {game.gameSlug === 'seen-jeem' ? (
-                        <div className="gamerow__score">
-                          <span className={`gamerow__team${aWon && !draw ? ' is-winner' : ''}`}>
-                            {game.teamAName}
-                          </span>
-                          <span className="gamerow__nums">
-                            {ar(game.teamAScore)}
-                            <span className="gamerow__dash">–</span>
-                            {ar(game.teamBScore)}
-                          </span>
-                          <span className={`gamerow__team${!aWon && !draw ? ' is-winner' : ''}`}>
-                            {game.teamBName}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="gamerow__score">
-                          <span className="gamerow__team">{game.teamAName}</span>
-                          <span className="gamerow__dash">ضد</span>
-                          <span className="gamerow__team">{game.teamBName}</span>
-                        </div>
-                      )}
-
-                      <div className="gamerow__cats">
-                        {game.categoryNames.map((name) => (
-                          <span className="gamerow__cat" key={name}>
-                            {name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="gamerow__action">
-                      {game.isReplayable ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => navigate(`/${game.gameSlug}/replay/${game.id}`)}
-                        >
-                          أعد اللعب
-                        </Button>
-                      ) : (
-                        <span className="gamerow__unavailable">غير متاحة للإعادة</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+          <MyOrders />
+        </div>
       </main>
 
       <Footer />
     </div>
+  );
+}
+
+function GameRow({ game, onReplay }: { game: GameSummary; onReplay: () => void }) {
+  const scored = game.gameSlug === 'seen-jeem';
+  const draw = game.teamAScore === game.teamBScore;
+  const aWon = game.teamAScore > game.teamBScore;
+  return (
+    <li className="acct-game">
+      <div className="acct-game__top">
+        <span className="acct-game__name">{GAME_AR[game.gameSlug] ?? game.gameSlug}</span>
+        <span className={`acct-game__status is-${game.status}`}>{STATUS_AR[game.status]}</span>
+        <span className="acct-game__date">{formatDate(game.createdAt)}</span>
+      </div>
+
+      {/* حروف keeps no points — it is won on the board — so its row names
+          the teams rather than showing a 0–0 draw. */}
+      <div className="acct-game__score">
+        <span className={`acct-game__team${scored && aWon && !draw ? ' is-winner' : ''}`}>
+          <bdi>{game.teamAName}</bdi>
+        </span>
+        {scored ? (
+          <span className="acct-game__nums">
+            {ar(game.teamAScore)}
+            <span className="acct-game__dash">–</span>
+            {ar(game.teamBScore)}
+          </span>
+        ) : (
+          <span className="acct-game__dash">ضد</span>
+        )}
+        <span className={`acct-game__team${scored && !aWon && !draw ? ' is-winner' : ''}`}>
+          <bdi>{game.teamBName}</bdi>
+        </span>
+      </div>
+
+      {game.categoryNames.length > 0 && (
+        <div className="acct-game__cats">
+          {game.categoryNames.map((name) => (
+            <span className="acct-game__cat" key={name}>
+              {name}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="acct-game__action">
+        {game.isReplayable ? (
+          <Button variant="ghost" size="sm" onClick={onReplay}>
+            أعد اللعب
+          </Button>
+        ) : (
+          <span className="acct-game__na">غير متاحة للإعادة</span>
+        )}
+      </div>
+    </li>
   );
 }

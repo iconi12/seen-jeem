@@ -1,0 +1,37 @@
+.acct-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px dashed var(--brand-border);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.acct-more:hover {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+}
+.acct-more:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.acct-more__chev {
+  display: inline-block;
+  line-height: 1;
+  transition: transform 0.2s;
+  transform: translateY(-2px);
+}
+.acct-more__chev.is-open {
+  transform: rotate(180deg) translateY(-2px);
+}

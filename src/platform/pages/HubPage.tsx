@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AccountNav } from '../components/AccountNav';
 import { Price, SaleTag } from '../components/Price';
 import { Footer, TopBar } from '../components/Shell';
@@ -49,6 +49,18 @@ function gamesLabel(n: number) {
 
 export function HubPage() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+
+  // A link to a section (/#packages from «اشتر باقة» on حسابي) lands on
+  // it. Runs after ScrollToTop has taken the page to the top.
+  useEffect(() => {
+    if (!hash) return;
+    const t = window.setTimeout(
+      () => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }),
+      60,
+    );
+    return () => window.clearTimeout(t);
+  }, [hash]);
   const { add } = useCart();
   const { session } = useAuth();
   const resumable = hasSavedGame();

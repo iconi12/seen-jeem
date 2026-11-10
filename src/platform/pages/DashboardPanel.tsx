@@ -1,54 +1,80 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Stat, StatRow } from '../components';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Button } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { ar } from '../lib/arabic';
-import { dashboard, type Dashboard } from '../lib/admin';
+import { dashboard, type Dashboard, type DashboardCategory } from '../lib/admin';
 import { LIVE_GAMES } from '../games/registry';
 import './DashboardPanel.css';
 
 /**
- * The numbers, and deliberately not a chart.
+ * لوحة المعلومات — one screen, not a report.
  *
- * A handful of headline figures is a KPI row — turning "٣ أقسام" into a
- * one-bar bar chart spends a whole plot on a number you could just read.
- * The categories are fifteen-plus nominal classes that all carry meaning,
- * which is a table, not a pie.
+ *   1. Four headline numbers: matches, players, how many matches get
+ *      finished, and the question bank.
+ *   2. Matches per game (one bar each, one hue — the games have no order
+ *      that colour should add to) beside the content counts.
+ *   3. The eight most-played categories beside the ones nobody has played.
  *
- * The one mark on the page is the bar inside each category row, and it is
- * one hue for every row on purpose: the categories have no natural order,
- * so shading them darker-where-bigger would double-encode length as colour
- * and burn a channel on something the bar already says.
+ * The full category table used to fill the page; it is behind «كل الفئات»
+ * now, for when it is actually wanted.
+ *
+ * Separators between numbers are words or line breaks, never «·»: the
+ * Arabic-Indic zero is drawn as a dot, so «٣٠ · ١٣» reads as «٣٠١٣».
  */
 
-/** "٤٠٠" alone cannot say whether it is growing or stopped. */
-export function recent(n: number, days: number) {
-  return `${ar(n)} في آخر ${ar(days)} ${days === 7 ? 'أيام' : 'يوماً'}`;
+const TOP = 8;
+
+function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="dsh-kpi">
+      <span className="dsh-kpi__label">{label}</span>
+      <span className="dsh-kpi__value">{value}</span>
+      {sub && <span className="dsh-kpi__sub">{sub}</span>}
+    </div>
+  );
 }
 
-/**
- * Two facts under one number, on their own lines.
- *
- * Not joined by «·». The Arabic-Indic zero ٠ is drawn as a centred dot, so
- * "…٣٠ يوماً · ١٣ في…" renders as "٣٠ يوماً ١٣٠ في…" — a number nobody typed.
- * This already shipped once on the games picker; the separator is a line
- * break here so it cannot happen again.
- */
-function Lines({ children }: { children: (string | false | undefined)[] }) {
-  const shown = children.filter((c): c is string => Boolean(c));
+/** A labelled bar per row, longest first; the number sits beside the bar. */
+function Bars({
+  rows,
+  empty,
+}: {
+  rows: { key: string; label: string; value: number; note?: string; title?: string }[];
+  empty: string;
+}) {
+  if (rows.length === 0) return <p className="dsh-empty">{empty}</p>;
+  const top = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <>
-      {shown.map((line, i) => (
-        <span className="dash__line" key={i}>
-          {line}
-        </span>
+    <ul className="dsh-bars">
+      {rows.map((r) => (
+        <li key={r.key} className="dsh-bar" title={r.title}>
+          <span className="dsh-bar__label">
+            <bdi>{r.label}</bdi>
+            {r.note && <span className="dsh-bar__note">{r.note}</span>}
+          </span>
+          <span className="dsh-bar__track" aria-hidden="true">
+            <span className="dsh-bar__fill" style={{ inlineSize: `${(r.value / top) * 100}%` }} />
+          </span>
+          <span className="dsh-bar__num">{ar(r.value)}</span>
+        </li>
       ))}
-    </>
+    </ul>
+  );
+}
+
+function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <section className={`dsh-card${wide ? ' dsh-card--wide' : ''}`}>
+      <h3 className="dsh-card__title">{title}</h3>
+      {children}
+    </section>
   );
 }
 
 export function DashboardPanel() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
+  const [allOpen, setAllOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -67,118 +93,173 @@ export function DashboardPanel() {
   if (!data) return <Spinner label="جارٍ تحميل الأرقام…" />;
 
   const { matches, content, players } = data;
-  // The gap between started and finished is the interesting figure, so it is
-  // computed and shown rather than left for the reader to subtract.
-  const unfinished = matches.started - matches.finished;
-  const topGames = Math.max(1, ...data.categories.map((c) => c.games));
+  const finishedPct =
+    matches.started > 0 ? Math.round((matches.finished / matches.started) * 100) : 0;
+
+  const perGame = LIVE_GAMES.map((g) => {
+    const s = data.games[g.id];
+    return {
+      key: g.id,
+      label: g.nameAr,
+      value: s?.started ?? 0,
+      note: s ? `${ar(s.started_30)} في آخر 30 يوماً` : 'لم تُلعب بعد',
+    };
+  }).sort((a, b) => b.value - a.value);
+
+  const played = data.categories.filter((c) => c.games > 0);
+  const cold = data.categories.filter((c) => c.games === 0 && c.is_active);
+  const topRows = played.slice(0, TOP).map((c) => ({
+    key: c.id,
+    label: c.name_ar,
+    value: c.games,
+    // One line per category; the section and size are in the hover text.
+    title: `${c.name_ar} (${c.section_title ?? 'بدون قسم'}): ظهرت في ${c.games} لوحة، وفيها ${c.questions} سؤالاً`,
+  }));
+
+  const inactive = content.categories - content.categories_active;
 
   return (
-    <div className="dash">
-      <h3 className="dash__h">المباريات</h3>
-      <StatRow>
-        <Stat
-          label="إجمالي المباريات"
-          value={ar(matches.started)}
-          hint={
-            <Lines>{[recent(matches.started_30, 30), recent(matches.started_7, 7)]}</Lines>
-          }
-        />
-        <Stat label="اكتملت" value={ar(matches.finished)} />
-        <Stat
-          label="لم تُكمَل"
-          value={ar(unfinished)}
-          hint={
-            matches.active > 0 ? `منها ${ar(matches.active)} ما زالت مفتوحة` : undefined
-          }
-        />
-        {LIVE_GAMES.map((g) => {
-          const s = data.games[g.id];
-          return (
-            <Stat
-              key={g.id}
-              label={g.nameAr}
-              value={ar(s?.started ?? 0)}
-              hint={s ? recent(s.started_30, 30) : 'لم تُلعب بعد'}
-            />
-          );
-        })}
-      </StatRow>
+    <div className="dsh">
+      <div className="dsh-head">
+        <p className="dsh-head__note">
+          الأرقام من أول ما بدأ الموقع، وتحت كل رقم آخر الأيام.
+        </p>
+        <Button variant="ghost" size="sm" onClick={() => void load()}>
+          تحديث
+        </Button>
+      </div>
 
-      <h3 className="dash__h">المحتوى واللاعبون</h3>
-      <StatRow>
-        <Stat label="الأقسام" value={ar(content.sections)} />
-        <Stat
-          label="الفئات"
-          value={ar(content.categories)}
-          hint={
-            content.categories_active < content.categories
-              ? `${ar(content.categories - content.categories_active)} معطّلة`
-              : undefined
-          }
+      <div className="dsh-kpis">
+        <Kpi
+          label="المباريات"
+          value={ar(matches.started)}
+          sub={`${ar(matches.started_7)} في آخر 7 أيام`}
         />
-        <Stat
-          label="أسئلة سؤال و جواب"
-          value={ar(content.questions)}
-          hint={`${ar(content.questions_pictured)} عليها صورة`}
-        />
-        <Stat label="أسئلة حروف" value={ar(content.questions_huroof)} />
-        <Stat
+        <Kpi
           label="اللاعبون"
           value={ar(players.total)}
-          hint={
-            <Lines>
-              {[
-                `${ar(players.played)} بدأوا مباراة`,
-                `${ar(players.played_30)} منهم خلال 30 يوماً`,
-              ]}
-            </Lines>
+          sub={`${ar(players.played_30)} لعبوا في آخر 30 يوماً`}
+        />
+        <Kpi
+          label="تكتمل للنهاية"
+          value={`${ar(finishedPct)}%`}
+          sub={
+            matches.active > 0
+              ? `${ar(matches.active)} مفتوحة الحين`
+              : `${ar(matches.finished)} مباراة اكتملت`
           }
         />
-      </StatRow>
-
-      <h3 className="dash__h">الفئات، الأكثر لعباً أولاً</h3>
-      <p className="dash__note">
-        العدد هو كم لوحة ظهرت فيها الفئة، لا كم سؤالاً أُجيب منها. الفئة بصفر
-        مباريات إمّا جديدة أو ما أحد اختارها.
-      </p>
-      <div className="dash__tablewrap">
-        <table className="dash__table">
-          <thead>
-            <tr>
-              <th scope="col">الفئة</th>
-              <th scope="col">القسم</th>
-              <th scope="col">المباريات</th>
-              <th scope="col">الأسئلة</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.categories.map((c) => (
-              <tr key={c.id} className={c.games === 0 ? 'is-cold' : undefined}>
-                <th scope="row">
-                  {c.name_ar}
-                  {!c.is_active && <span className="dash__off">معطّلة</span>}
-                </th>
-                <td className="dash__sec">{c.section_title ?? '—'}</td>
-                <td>
-                  <div className="dash__bar">
-                    {/* The number sits beside the bar rather than inside it:
-                        a short bar cannot hold its own label without the text
-                        being clipped, and clipped digits are worse than none. */}
-                    <span className="dash__num">{ar(c.games)}</span>
-                    <span className="dash__track" aria-hidden="true">
-                      <span
-                        className="dash__fill"
-                        style={{ inlineSize: `${(c.games / topGames) * 100}%` }}
-                      />
-                    </span>
-                  </div>
-                </td>
-                <td className="dash__num">{ar(c.questions)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Kpi
+          label="الأسئلة"
+          value={ar(content.questions + content.questions_huroof)}
+          sub={`${ar(content.questions)} سؤال و جواب، و${ar(content.questions_huroof)} حروف`}
+        />
       </div>
+
+      <div className="dsh-grid">
+        <Card title="المباريات حسب اللعبة">
+          <Bars rows={perGame} empty="ما فيه مباريات للحين." />
+        </Card>
+
+        <Card title="المحتوى">
+          <dl className="dsh-facts">
+            <div>
+              <dt>الأقسام</dt>
+              <dd>{ar(content.sections)}</dd>
+            </div>
+            <div>
+              <dt>الفئات</dt>
+              <dd>
+                {ar(content.categories)}
+                {inactive > 0 && <span className="dsh-facts__note">{ar(inactive)} معطّلة</span>}
+              </dd>
+            </div>
+            <div>
+              <dt>أسئلة عليها صورة</dt>
+              <dd>
+                {ar(content.questions_pictured)}
+                <span className="dsh-facts__note">
+                  من {ar(content.questions)}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>لاعبون بدأوا مباراة</dt>
+              <dd>
+                {ar(players.played)}
+                <span className="dsh-facts__note">من {ar(players.total)}</span>
+              </dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card title={`الفئات الأكثر لعباً`}>
+          <Bars rows={topRows} empty="ما لُعبت أي فئة للحين." />
+        </Card>
+
+        <Card title={`فئات ما لعبها أحد (${ar(cold.length)})`}>
+          {cold.length === 0 ? (
+            <p className="dsh-empty">كل الفئات لُعبت مرة على الأقل.</p>
+          ) : (
+            <>
+              <ul className="dsh-cold">
+                {cold.slice(0, TOP).map((c) => (
+                  <li key={c.id}>
+                    <bdi className="dsh-cold__name">{c.name_ar}</bdi>
+                    <span className="dsh-cold__meta">
+                      {c.section_title ?? 'بدون قسم'}، {ar(c.questions)} سؤالاً
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {cold.length > TOP && (
+                <p className="dsh-more">و{ar(cold.length - TOP)} غيرها — في «كل الفئات».</p>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+
+      <div className="dsh-all">
+        <Button variant="secondary" size="sm" onClick={() => setAllOpen((v) => !v)}>
+          {allOpen ? 'إخفاء كل الفئات' : `كل الفئات (${ar(data.categories.length)})`}
+        </Button>
+        {allOpen && <AllCategories rows={data.categories} />}
+      </div>
+    </div>
+  );
+}
+
+/** Every category, for when the summary above is not enough. */
+function AllCategories({ rows }: { rows: DashboardCategory[] }) {
+  return (
+    <div className="dsh-tablewrap">
+      <p className="dsh-head__note">
+        «المباريات» هي كم لوحة ظهرت فيها الفئة، لا كم سؤالاً أُجيب منها.
+      </p>
+      <table className="dsh-table">
+        <thead>
+          <tr>
+            <th scope="col">الفئة</th>
+            <th scope="col">القسم</th>
+            <th scope="col">المباريات</th>
+            <th scope="col">الأسئلة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr key={c.id} className={c.games === 0 ? 'is-cold' : undefined}>
+              <th scope="row">
+                <bdi>{c.name_ar}</bdi>
+                {!c.is_active && <span className="dsh-off">معطّلة</span>}
+              </th>
+              <td className="dsh-table__sec">{c.section_title ?? '—'}</td>
+              <td className="dsh-table__num">{ar(c.games)}</td>
+              <td className="dsh-table__num">{ar(c.questions)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

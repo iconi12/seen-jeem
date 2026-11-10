@@ -1,149 +1,280 @@
-/* ============================================================
-   The dashboard — a KPI row and one table.
-   ============================================================ */
+/* ── لوحة المعلومات ─────────────────────────
+   One screen: a KPI row, then a two-column grid of compact cards. The
+   only marks are the bars, in one hue. */
 
-.dash__h {
-  font-size: 19px;
-  font-weight: 800;
-  color: var(--ink);
-  margin: 28px 0 12px;
-}
-.dash__h:first-child {
-  margin-top: 0;
+.dsh {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-/* Each fact on its own line. See DashboardPanel.tsx: a «·» between two
-   Arabic-Indic numbers is read as a digit. */
-.dash__line {
-  display: block;
+.dsh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
-
-.dash__note {
-  margin: 0 0 14px;
-  font-size: 15px;
-  line-height: 1.8;
+.dsh-head__note {
+  margin: 0;
+  font-size: 14px;
   color: var(--ink-muted);
-  max-width: 640px;
 }
 
-/* A wide table must scroll inside its own box; the page must never
-   scroll sideways. */
-.dash__tablewrap {
-  overflow-x: auto;
+/* ── Headline numbers ── */
+.dsh-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
   border: 1px solid var(--brand-border);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
-
-.dash__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 16px;
-}
-
-.dash__table th,
-.dash__table td {
-  padding: 12px 16px;
-  text-align: start;
-  /* Hairline, solid, one step off the surface: a rule that separates rows
-     without competing with the bars. */
-  border-block-end: 1px solid var(--brand-tint);
-}
-
-.dash__table thead th {
+.dsh-kpi__label {
   font-size: 14px;
   font-weight: 700;
   color: var(--ink-muted);
-  background: var(--surface-alt);
-  white-space: nowrap;
 }
-
-.dash__table tbody tr:last-child th,
-.dash__table tbody tr:last-child td {
-  border-block-end: none;
-}
-
-.dash__table tbody th {
-  font-weight: 700;
+.dsh-kpi__value {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
   color: var(--ink);
-  white-space: nowrap;
-}
-
-.dash__sec {
-  color: var(--ink-muted);
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-/* Numbers in a column: equal-width digits so they line up. The KPI values
-   above stay proportional — that is the opposite case. */
-.dash__num {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: var(--ink);
+}
+.dsh-kpi__sub {
+  font-size: 13px;
+  color: var(--ink-faint);
 }
 
-.dash__bar {
+/* ── Cards ── */
+.dsh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-card {
+  padding: 16px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.dsh-card--wide {
+  grid-column: 1 / -1;
+}
+.dsh-card__title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.dsh-empty {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
+/* ── Bars: label, track, number ── */
+.dsh-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dsh-bar {
+  display: grid;
+  grid-template-columns: minmax(90px, 38%) 1fr auto;
   align-items: center;
   gap: 10px;
-  min-inline-size: 190px;
 }
-.dash__bar .dash__num {
-  min-inline-size: 34px;
+.dsh-bar__label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dsh-bar__label bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-bar__note {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-bar__track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.dsh-bar__fill {
+  display: block;
+  height: 100%;
+  min-inline-size: 4px;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.dsh-bar__num {
+  min-width: 2.5ch;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
-.dash__track {
-  flex: 1;
-  block-size: 10px;
-  /* 4px, not a pill. A pill track rounds BOTH ends of the fill through the
-     clip, which hides whether the bar is anchored to a baseline at all. */
-  border-radius: 4px;
-  background: var(--brand-tint);
-  overflow: hidden;
+/* ── Content facts: a 2×2 of label and number ── */
+.dsh-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
 }
-
-/* One hue for every row. The categories are nominal — shading them
-   darker-where-bigger would say the same thing the length already says,
-   and spend the only free channel doing it. */
-.dash__fill {
-  display: block;
-  block-size: 100%;
-  background: var(--btn);
-  /* Rounded at the growing end, square at the baseline. The bar starts at
-     the inline-start edge and grows towards inline-end, so the rounded pair
-     is the END one — logical properties keep this right in RTL, where the
-     baseline is on the right and the tip travels left. */
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-  border-start-end-radius: 4px;
-  border-end-end-radius: 4px;
+.dsh-facts > div {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
 }
-
-/* A category nobody has picked is the most useful row on the page, so it
-   is marked rather than hidden — and it says "٠" beside the empty track,
-   not colour alone. */
-.dash__table tr.is-cold th {
-  color: var(--ink-muted);
-}
-
-.dash__off {
-  margin-inline-start: 8px;
-  padding: 2px 9px;
-  border-radius: var(--r-pill);
-  background: var(--grey-used);
-  color: var(--ink-muted);
+.dsh-facts dt {
   font-size: 13px;
+  color: var(--ink-muted);
+}
+.dsh-facts dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-facts__note {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+/* ── Categories nobody has played ── */
+.dsh-cold {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dsh-cold li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--brand-border);
+}
+.dsh-cold li:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.dsh-cold__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dsh-cold__meta {
+  font-size: 12px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.dsh-more {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* ── Every category, on demand ── */
+.dsh-all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dsh-tablewrap {
+  width: 100%;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.dsh-table th,
+.dsh-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--brand-border);
+  text-align: start;
+}
+.dsh-table thead th {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.dsh-table tbody th {
+  font-weight: 700;
+  color: var(--ink);
+}
+.dsh-table__sec {
+  color: var(--ink-muted);
+}
+.dsh-table__num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.dsh-table tr.is-cold td,
+.dsh-table tr.is-cold th {
+  color: var(--ink-faint);
+}
+.dsh-off {
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  font-size: 12px;
   font-weight: 700;
 }
 
-@media (max-width: 767px) {
-  .dash__table th,
-  .dash__table td {
-    padding: 10px 12px;
+@media (max-width: 900px) {
+  .dsh-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .dash__bar {
-    min-inline-size: 130px;
+  .dsh-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 420px) {
+  .dsh-kpi__value {
+    font-size: 26px;
+  }
+  .dsh-facts dd {
+    font-size: 19px;
   }
 }

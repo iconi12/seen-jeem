@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card } from './index';
+import { Button } from './index';
 import { ErrorState, Spinner } from './Feedback';
 import { ar } from '../lib/arabic';
 import { myOrders, type MyOrder } from '../lib/checkout';
 import { isMoyasarConfigured, paymentMessage, startPayment } from '../lib/moyasar';
+import { LIST_PREVIEW, ShowMore, formatDate } from './ShowMore';
 import './MyOrders.css';
 
 /**
- * The customer's orders, and the way back into an unfinished payment.
+ * طلباتي — the customer's orders, and the way back into an unfinished
+ * payment.
  *
- * This exists because a payment can fail after the order is created — the
- * network drops, the card is declined, the tab is closed on Moyasar's
- * page. Without somewhere to resume, that order is money the customer
- * meant to spend and a purchase they have to start over.
+ * Every attempt to pay is an order (a declined card, a closed tab), so the
+ * list grows fast. It shows three — orders still waiting for payment
+ * first, since those are the ones with something to do — and «عرض المزيد»
+ * for the rest.
  *
- * Only orders still waiting for payment get a button. A paid order is
- * history; a cancelled one is not resumable.
+ * Only orders waiting for payment get a button. A paid order is history; a
+ * cancelled one cannot be resumed.
  */
 
 const STATUS_AR: Record<string, string> = {
@@ -25,26 +27,27 @@ const STATUS_AR: Record<string, string> = {
   failed: 'ما تم',
 };
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  const months = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-  ];
-  return `${ar(d.getDate())} ${months[d.getMonth()]} ${ar(d.getFullYear())}`;
-}
-
 export function MyOrders() {
   const [orders, setOrders] = useState<MyOrder[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [payError, setPayError] = useState('');
+  const [all, setAll] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
     setOrders(null);
     try {
-      setOrders(await myOrders());
+      const list = await myOrders();
+      // Waiting for payment first, then newest first.
+      list.sort((a, b) =>
+        (a.status === 'pending_payment') === (b.status === 'pending_payment')
+          ? b.created_at.localeCompare(a.created_at)
+          : a.status === 'pending_payment'
+            ? -1
+            : 1,
+      );
+      setOrders(list);
     } catch {
       setError('تعذّر تحميل الطلبات. حاول مجدداً.');
     }
@@ -66,14 +69,12 @@ export function MyOrders() {
     }
   }
 
-  // Nothing at all is not worth a heading and an empty box on a page that
-  // already has one of those.
-  if (orders && orders.length === 0) return null;
+  const shown = orders ? (all ? orders : orders.slice(0, LIST_PREVIEW)) : [];
 
   return (
-    <section className="account__section">
-      <div className="account__sectionhead">
-        <h2 className="account__subtitle">طلباتي</h2>
+    <section className="acct-panel acct-panel--orders">
+      <div className="acct-panel__head">
+        <h2 className="acct-panel__title">طلباتي</h2>
       </div>
 
       {error && <ErrorState message={error} onRetry={() => void load()} />}
@@ -84,32 +85,37 @@ export function MyOrders() {
         </p>
       )}
 
+      {orders && orders.length === 0 && (
+        <p className="acct-empty">ما عندك طلبات للحين. الباقات من «الباقات» أعلى الصفحة.</p>
+      )}
+
       {orders && orders.length > 0 && (
-        <Card pad="sm">
+        <>
           <ul className="orders">
-            {orders.map((o) => (
-              <li className="orderrow" key={o.id}>
+            {shown.map((o) => (
+              <li className={`orderrow is-${o.status}`} key={o.id}>
                 <div className="orderrow__main">
-                  <span className={`orderrow__status is-${o.status}`}>
-                    {STATUS_AR[o.status] ?? o.status}
-                  </span>
-                  <span className="orderrow__date">{formatDate(o.created_at)}</span>
                   <span className="orderrow__games">
                     {ar(o.games_total)} {o.games_total === 1 ? 'لعبة' : 'ألعاب'}
                   </span>
-                  {o.coupon_code && (
-                    <span className="orderrow__coupon" dir="ltr">
-                      {o.coupon_code}
+                  <span className="orderrow__meta">
+                    <span className={`orderrow__status is-${o.status}`}>
+                      {STATUS_AR[o.status] ?? o.status}
                     </span>
-                  )}
+                    <span className="orderrow__date">{formatDate(o.created_at)}</span>
+                    {o.coupon_code && (
+                      <span className="orderrow__coupon" dir="ltr">
+                        {o.coupon_code}
+                      </span>
+                    )}
+                  </span>
                 </div>
 
-                <span className="orderrow__total">
-                  {ar(o.total)} {o.currency}
-                </span>
-
-                <div className="orderrow__action">
-                  {o.status === 'pending_payment' && isMoyasarConfigured ? (
+                <div className="orderrow__side">
+                  <span className="orderrow__total">
+                    {ar(o.total)} {o.currency}
+                  </span>
+                  {o.status === 'pending_payment' && isMoyasarConfigured && (
                     <Button
                       size="sm"
                       disabled={busy === o.id}
@@ -117,16 +123,13 @@ export function MyOrders() {
                     >
                       {busy === o.id ? 'لحظة…' : 'كمّل الدفع'}
                     </Button>
-                  ) : (
-                    <span className="orderrow__ref" dir="ltr">
-                      {o.id.slice(0, 8)}
-                    </span>
                   )}
                 </div>
               </li>
             ))}
           </ul>
-        </Card>
+          <ShowMore total={orders.length} open={all} onToggle={() => setAll((v) => !v)} />
+        </>
       )}
     </section>
   );
