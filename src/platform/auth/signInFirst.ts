@@ -19,14 +19,27 @@ export function stashDraft(key: string, value: unknown): void {
   }
 }
 
-/** Takes the kept choices back (once). */
+/**
+ * Drafts taken back during this render, kept for a moment. React in
+ * development runs a component's setup twice; without this the first run
+ * took the draft and the second found nothing.
+ */
+const justTaken = new Map<string, unknown>();
+
+/** Takes the kept choices back (once per page visit). */
 export function takeDraft<T>(key: string): T | null {
+  if (justTaken.has(key)) return justTaken.get(key) as T | null;
+  let value: T | null = null;
   try {
     const raw = window.sessionStorage.getItem(`sj:draft:${key}`);
-    if (!raw) return null;
-    window.sessionStorage.removeItem(`sj:draft:${key}`);
-    return JSON.parse(raw) as T;
+    if (raw) {
+      window.sessionStorage.removeItem(`sj:draft:${key}`);
+      value = JSON.parse(raw) as T;
+    }
   } catch {
-    return null;
+    value = null;
   }
+  justTaken.set(key, value);
+  window.setTimeout(() => justTaken.delete(key), 0);
+  return value;
 }

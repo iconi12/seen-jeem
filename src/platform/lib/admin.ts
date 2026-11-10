@@ -978,3 +978,34 @@ export function setQuestionActive(questionId: string, active: boolean): Promise<
     p_active: active,
   });
 }
+
+/* ── الرسائل: messages from the contact page ─────────────────── */
+
+export type ContactStatus = 'new' | 'done';
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  topic: 'game' | 'payment' | 'account' | 'suggestion' | 'other';
+  message: string;
+  status: ContactStatus;
+  created_at: string;
+}
+
+export async function listContactMessages(status: ContactStatus): Promise<ContactMessage[]> {
+  return (await rpc<ContactMessage[] | null>('admin_contact_messages', { p_status: status })) ?? [];
+}
+
+/** New messages, for the tab's badge. Best effort: 0 before contact-apply.sql. */
+export async function newContactCount(): Promise<number> {
+  try {
+    return (await rpc<number | null>('admin_new_contact_count')) ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setContactStatus(id: string, status: ContactStatus): Promise<void> {
+  return rpc<void>('admin_set_contact_status', { p_id: id, p_status: status });
+}

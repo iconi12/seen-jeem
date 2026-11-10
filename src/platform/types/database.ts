@@ -74,6 +74,11 @@ export interface ProfileRow {
   display_name: string | null;
   locale: string;
   is_admin: boolean;
+  /**
+   * Plays without limit or charge (friends and family). Set from the SQL
+   * editor only. Missing before free-players-apply.sql.
+   */
+  is_free_player?: boolean;
 }
 
 export interface Database {

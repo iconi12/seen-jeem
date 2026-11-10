@@ -15,7 +15,7 @@ import './AccountNav.css';
  *              immediately that it needs to buy something.
  */
 export function AccountNav() {
-  const { session, entitlement, displayName, loading } = useAuth();
+  const { session, entitlement, displayName, loading, profile } = useAuth();
 
   if (loading) return <span className="anav__ghost" aria-hidden="true" />;
 
@@ -35,6 +35,8 @@ export function AccountNav() {
   }
 
   const games = entitlement?.games_remaining ?? 0;
+  // Friends and family: no balance to count down.
+  const unlimited = !!profile?.is_free_player;
 
   return (
     <div className="anav">
@@ -48,10 +50,10 @@ export function AccountNav() {
         </span>
         <span className="anav__name">{displayName}</span>
         <span
-          className={`anav__count${games === 0 ? ' anav__count--empty' : ''}`}
-          title="الألعاب المتاحة"
+          className={`anav__count${!unlimited && games === 0 ? ' anav__count--empty' : ''}`}
+          title={unlimited ? 'ألعاب بلا حدود' : 'الألعاب المتاحة'}
         >
-          {ar(games)}
+          {unlimited ? '∞' : ar(games)}
         </span>
       </Link>
     </div>

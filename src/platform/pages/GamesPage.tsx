@@ -90,7 +90,7 @@ function GameCard({ game }: { game: GameEntry }) {
 }
 
 export function GamesPage() {
-  const { entitlement, session } = useAuth();
+  const { entitlement, session, profile } = useAuth();
   const games = entitlement?.games_remaining ?? 0;
 
   // `catalog`, not `games` — that name is already the player's remaining
@@ -108,9 +108,11 @@ export function GamesPage() {
       <main className="games__main">
         <h1 className="games__title">الألعاب</h1>
         <p className="games__sub">
-          {session
-            ? `اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن ${ar(games)}.`
-            : 'اختاروا اللعبة وجهّزوها — تسجيل الدخول يكون لما تبدأون.'}
+          {!session
+            ? 'اختاروا اللعبة وجهّزوها — تسجيل الدخول يكون لما تبدأون.'
+            : profile?.is_free_player
+              ? 'اختاروا اللعبة. حسابكم مجاني — العبوا كل الألعاب بلا حدود.'
+              : `اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن ${ar(games)}.`}
         </p>
 
         <div className="games__grid">

@@ -9,6 +9,7 @@ import { AdminPage } from '@platform/pages/AdminPage';
 import { CheckoutPage } from '@platform/pages/CheckoutPage';
 import { CheckoutReturnPage } from '@platform/pages/CheckoutReturnPage';
 import { LegalPage } from '@platform/pages/LegalPage';
+import { ContactPage } from '@platform/pages/ContactPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
 import { SiteWarmup } from '@platform/components/SiteWarmup';
@@ -50,6 +51,8 @@ export function App() {
         {/* Public: the terms have to be readable before an account exists. */}
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+        {/* Public: anyone can write to us, signed in or not. */}
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         {/* Public: anyone can look through the games and set one up.

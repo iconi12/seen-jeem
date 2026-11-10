@@ -156,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName,
       entitlement,
       loading,
-      canPlay: entitlementAllows(entitlement),
+      canPlay: !!profile?.is_free_player || entitlementAllows(entitlement),
       signIn,
       signUp,
       signOut,

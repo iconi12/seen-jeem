@@ -1,0 +1,170 @@
+/* ── تواصل معنا ─────────────────────────── */
+
+.contact {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+}
+.contact__main {
+  flex: 1;
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 56px 16px 80px;
+  box-sizing: border-box;
+}
+.contact__head {
+  margin-bottom: 24px;
+}
+.contact__title {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.contact__sub {
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+.contact__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.contact__topics {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.contact__label {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.contact__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.contact__chip {
+  padding: 8px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.contact__chip:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.contact__chip.is-on {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.contact__chip:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.contact__replyto {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+.contact__message {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: -8px;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.contact__message:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 0;
+}
+.contact__count {
+  margin-top: -10px;
+  font-size: 13px;
+  color: var(--ink-faint);
+  text-align: end;
+}
+/* Off screen rather than display:none — some bots skip hidden inputs. */
+.contact__trap {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.contact__error {
+  margin: 0;
+  color: var(--danger-ink);
+  font-size: 15px;
+}
+.contact__done {
+  align-items: center;
+  text-align: center;
+  padding: 40px 28px;
+}
+.contact__tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  font-size: 30px;
+  font-weight: 800;
+}
+.contact__h2 {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.contact__actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .contact__main {
+    padding-top: 32px;
+  }
+  .contact__card {
+    padding: 20px;
+  }
+}

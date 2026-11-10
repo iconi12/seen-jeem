@@ -14,6 +14,7 @@ import {
   importQuestions,
   listContent,
   moveCategory,
+  newContactCount,
   openReportCount,
   setSectionPublished,
   type AdminCategory,
@@ -28,6 +29,7 @@ import { DashboardPanel } from './DashboardPanel';
 import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { QuestionReportsPanel } from './QuestionReportsPanel';
+import { ContactMessagesPanel } from './ContactMessagesPanel';
 import {
   checkMedia,
   uploadQuestionMedia,
@@ -77,6 +79,7 @@ const GAME_PANELS: Record<string, true> = { 'seen-jeem': true, huroof: true, maf
 const EXTRA_TABS = [
   { id: 'dashboard', nameAr: 'لوحة المعلومات' },
   { id: 'qreports', nameAr: 'البلاغات' },
+  { id: 'messages', nameAr: 'الرسائل' },
   { id: 'reports', nameAr: 'التقارير' },
   { id: 'packages', nameAr: 'الباقات' },
   { id: 'gamespage', nameAr: 'صفحة الألعاب' },
@@ -96,11 +99,14 @@ export function AdminPage() {
   const [notice, setNotice] = useState('');
   // Questions with open player reports, shown on the «البلاغات» tab.
   const [reportCount, setReportCount] = useState(0);
+  // New messages from the contact page, shown on the «الرسائل» tab.
+  const [messageCount, setMessageCount] = useState(0);
 
   useEffect(() => {
     if (!profile?.is_admin) return;
     let live = true;
     void openReportCount().then((n) => live && setReportCount(n));
+    void newContactCount().then((n) => live && setMessageCount(n));
     return () => {
       live = false;
     };
@@ -166,6 +172,11 @@ export function AdminPage() {
                   {ar(reportCount)}
                 </span>
               )}
+              {t.id === 'messages' && messageCount > 0 && (
+                <span className="admin__tabcount" aria-label={`${messageCount} جديدة`}>
+                  {ar(messageCount)}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -214,6 +225,9 @@ export function AdminPage() {
           {tab === 'dashboard' && <DashboardPanel />}
           {tab === 'qreports' && (
             <QuestionReportsPanel onNotice={setNotice} onCountChange={setReportCount} />
+          )}
+          {tab === 'messages' && (
+            <ContactMessagesPanel onNotice={setNotice} onCountChange={setMessageCount} />
           )}
           {tab === 'reports' && <ReportsPanel />}
           {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
