@@ -5,6 +5,7 @@ import { BRAND_NAME } from '../brand';
 import logoIcon from '../assets/logo-icon.png';
 import logoIconLight from '../assets/logo-icon-light.png';
 import { ThemeToggle } from './ThemeToggle';
+import { PaymentMarks } from './PaymentMarks';
 import './ui.css';
 
 /** The brain mark and the wordmark, as in every header and footer. */
@@ -49,20 +50,27 @@ export function TopBar({ lead, children }: { lead?: ReactNode; children?: ReactN
 export function Footer() {
   return (
     <footer className="pfooter">
-      <Logo />
-      <span className="pfooter__spacer" />
-      <span>
-        © {ar(new Date().getFullYear())} {BRAND_NAME}. جميع الحقوق محفوظة.
-      </span>
-      <Link className="pfooter__link" to="/terms">
-        الشروط
-      </Link>
-      <Link className="pfooter__link" to="/privacy">
-        الخصوصية
-      </Link>
-      <Link className="pfooter__link" to="/contact">
-        تواصل معنا
-      </Link>
+      <div className="pfooter__start">
+        <Logo />
+      </div>
+      {/* In the middle: the ways to pay. */}
+      <PaymentMarks />
+      <div className="pfooter__end">
+        <nav className="pfooter__links" aria-label="روابط">
+          <Link className="pfooter__link" to="/terms">
+            الشروط
+          </Link>
+          <Link className="pfooter__link" to="/privacy">
+            الخصوصية
+          </Link>
+          <Link className="pfooter__link" to="/contact">
+            تواصل معنا
+          </Link>
+        </nav>
+        <span className="pfooter__copy">
+          © {ar(new Date().getFullYear())} {BRAND_NAME}. جميع الحقوق محفوظة.
+        </span>
+      </div>
     </footer>
   );
 }
