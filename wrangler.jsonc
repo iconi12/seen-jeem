@@ -8,6 +8,10 @@
   // Real files — the built pages, scripts, pictures, fonts, robots.txt — are
   // served by Cloudflare directly and never reach it.
   "main": "src/worker/index.ts",
+  // Variables set in the Cloudflare dashboard survive a deploy from GitHub.
+  // Without this, every deploy removes plain-text dashboard variables.
+  // (Secrets, like GITHUB_TOKEN, are kept either way.)
+  "keep_vars": true,
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",
