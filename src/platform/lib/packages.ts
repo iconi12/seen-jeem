@@ -1,5 +1,6 @@
 import { getSupabase } from './supabase';
 import { ar } from './arabic';
+import { readSeed } from './seed';
 import { PACKAGES, type Package } from '../brand';
 
 /**
@@ -38,6 +39,19 @@ export async function listPackages(): Promise<Package[]> {
   // caller's fallback is better than a blank.
   if (rows.length === 0) return [...PACKAGES];
 
+  return toPackages(rows);
+}
+
+/**
+ * What to draw before the live prices arrive: the prices baked into the
+ * page at build time (see lib/seed.ts), else the built-in list.
+ */
+export function initialPackages(): readonly Package[] {
+  const seeded = readSeed().packages as Row[] | undefined;
+  return seeded?.length ? toPackages(seeded) : PACKAGES;
+}
+
+function toPackages(rows: readonly Row[]): Package[] {
   return rows.map((r) => {
     const price = Number(r.price);
     // Missing rather than zero when the server has not been migrated yet:

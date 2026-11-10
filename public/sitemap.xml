@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The public pages. Keep in step with PAGES in scripts/prerender.mjs. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://ftnah.com/</loc></url>
+  <url><loc>https://ftnah.com/games</loc></url>
+  <url><loc>https://ftnah.com/qa/setup</loc></url>
+  <url><loc>https://ftnah.com/huroof/setup</loc></url>
+  <url><loc>https://ftnah.com/mafia/setup</loc></url>
+  <url><loc>https://ftnah.com/contact</loc></url>
+  <url><loc>https://ftnah.com/terms</loc></url>
+  <url><loc>https://ftnah.com/privacy</loc></url>
+</urlset>

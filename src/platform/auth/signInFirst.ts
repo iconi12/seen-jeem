@@ -40,6 +40,8 @@ export function takeDraft<T>(key: string): T | null {
     value = null;
   }
   justTaken.set(key, value);
-  window.setTimeout(() => justTaken.delete(key), 0);
+  // Not window.setTimeout: this also runs when the page is drawn at build
+  // time (scripts/prerender.mjs), where there is no window.
+  setTimeout(() => justTaken.delete(key), 0);
   return value;
 }

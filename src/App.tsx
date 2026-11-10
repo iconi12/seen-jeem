@@ -12,6 +12,7 @@ import { LegalPage } from '@platform/pages/LegalPage';
 import { ContactPage } from '@platform/pages/ContactPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
+import { RouteMeta } from '@platform/components/RouteMeta';
 import { SiteWarmup } from '@platform/components/SiteWarmup';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
@@ -29,6 +30,8 @@ export function App() {
           screen, and a basket that reset on navigation would be useless. */}
       <CartProvider>
       <ScrollToTop />
+      {/* The tab title and canonical link, per page. */}
+      <RouteMeta />
       {/* Loads the category picker and its pictures in the background. */}
       <SiteWarmup />
       <Routes>

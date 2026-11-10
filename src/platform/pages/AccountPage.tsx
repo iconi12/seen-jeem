@@ -24,7 +24,7 @@ import './AccountPage.css';
  */
 
 const GAME_AR: Record<string, string> = {
-  'seen-jeem': 'سؤال و جواب',
+  'seen-jeem': 'السوال و جوابة',
   huroof: 'حروف',
   mafia: 'مافيا',
 };

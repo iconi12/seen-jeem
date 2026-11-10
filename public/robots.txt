@@ -1,0 +1,13 @@
+# https://ftnah.com/robots.txt
+#
+# Everything public is open. The game rooms, join links and sign-in pages
+# are NOT blocked here on purpose: they carry `X-Robots-Tag: noindex` (see
+# public/_headers), and a crawler blocked by robots.txt never sees that tag,
+# so a shared join link could still be listed as a bare URL.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+
+Sitemap: https://ftnah.com/sitemap.xml

@@ -39,7 +39,7 @@ export interface GameEntry {
 export const GAMES: readonly GameEntry[] = [
   {
     id: 'seen-jeem',
-    nameAr: 'سؤال و جواب',
+    nameAr: 'السوال و جوابة',
     descriptionAr: 'ستّ فئات من اختياركم، وفريقان يتسابقان على 36 سؤالاً.',
     factsAr: [
       'ستّ فئات على ثلاثة مستويات',

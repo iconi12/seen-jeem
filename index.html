@@ -17,11 +17,58 @@
         }
       } catch (e) {}
     </script>
+    <!-- The home page's title and description. scripts/prerender.mjs
+         swaps in each public page's own (src/platform/seo/pages.ts). -->
     <meta
       name="description"
-      content="فطنة — الفطنة لها ميدان. ألعاب أسئلة جماعية لفريقين على شاشة وحدة: أسئلة، معلومات، وسرعة بديهة، وبتعرفون مين أفطنهم."
+      content="السوال و جوابة، حروف، ومافيا: ألعاب جماعية تلعبونها على شاشة وحدة والجوالات، بدون تحميل تطبيق. جمّعوا اللي حولكم، وادفعوا على اللي تلعبونه بس."
     />
-    <title>فطنة — الفطنة لها ميدان</title>
+    <title>فطنة — ألعاب جماعية للعائلة والشلة على شاشة وحدة</title>
+    <!-- How a shared link looks on WhatsApp, X, iMessage… The same picture
+         for every page; the title and description per page come from
+         the prerender step. -->
+    <meta property="og:site_name" content="فطنة" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ar_SA" />
+    <meta property="og:image" content="https://ftnah.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="فطنة، الفطنة لها ميدان: السوال و جوابة، حروف، ومافيا" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Who runs the site, for search engines. Same on every page. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ftnah.com/#organization",
+            "name": "فطنة",
+            "alternateName": "Fatanah",
+            "url": "https://ftnah.com/",
+            "logo": "https://ftnah.com/apple-touch-icon.png",
+            "description": "فطنة: ألعاب جماعية عربية تنلعب على شاشة وحدة والجوالات، للعائلة والشلة.",
+            "areaServed": { "@type": "Country", "name": "SA" },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "contact@ftnah.com",
+              "availableLanguage": "Arabic",
+              "url": "https://ftnah.com/contact"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://ftnah.com/#website",
+            "url": "https://ftnah.com/",
+            "name": "فطنة",
+            "inLanguage": "ar",
+            "publisher": { "@id": "https://ftnah.com/#organization" }
+          }
+        ]
+      }
+    </script>
+    <!--page-meta-->
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="alternate icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

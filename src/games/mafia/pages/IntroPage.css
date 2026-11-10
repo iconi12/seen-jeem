@@ -1,0 +1,175 @@
+/* ── مافيا: the game's public page (/mafia/setup) ───────────────── */
+
+.mfi {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+}
+.mfi__main {
+  flex: 1;
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 48px 16px 80px;
+  box-sizing: border-box;
+}
+
+.mfi__hero {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 40px;
+  align-items: center;
+}
+.mfi__crumb {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.mfi__crumb a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.mfi__crumb a:hover {
+  color: var(--brand);
+}
+.mfi__title {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.mfi__lead {
+  margin: 12px 0 0;
+  font-size: 19px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+.mfi__facts {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 16px;
+}
+.mfi__facts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mfi__check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--brand);
+}
+.mfi__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.mfi__actions--center {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* The ribbon is pinned to the corner of this box. */
+.mfi__art {
+  position: relative;
+  overflow: hidden;
+  padding: 24px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.mfi__section {
+  margin-top: 56px;
+}
+.mfi__h2 {
+  margin: 0 0 16px;
+  font-size: 26px;
+  font-weight: 800;
+}
+.mfi__h3 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.mfi__list,
+.mfi__steps {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 10px;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.mfi__steps li::marker {
+  color: var(--brand);
+  font-weight: 800;
+}
+
+.mfi__roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.mfi__role {
+  padding: 20px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.mfi__role p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+.mfi__role--mafia .mfi__h3 {
+  color: var(--danger-ink);
+}
+.mfi__note {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+.mfi__cta {
+  margin-top: 56px;
+  padding: 32px 16px;
+  text-align: center;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.mfi__cta .mfi__h2 {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .mfi__main {
+    padding-top: 32px;
+  }
+  .mfi__hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .mfi__art {
+    order: -1;
+  }
+  .mfi__title {
+    font-size: 34px;
+  }
+}
+@media (max-width: 560px) {
+  .mfi__roles {
+    grid-template-columns: 1fr;
+  }
+  .mfi__actions .pbtn {
+    flex: 1 1 100%;
+  }
+}

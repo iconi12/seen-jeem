@@ -6,3 +6,52 @@
 # new deploy is picked up on the next visit.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Pages that should never be in search results: one game, one person, or a
+# step in the middle of something. They still open normally; this only
+# tells search engines not to list them. The public pages are the ones in
+# public/sitemap.xml — none of them is matched below.
+/signin
+  X-Robots-Tag: noindex
+/signup
+  X-Robots-Tag: noindex
+/admin
+  X-Robots-Tag: noindex
+/account
+  X-Robots-Tag: noindex
+/checkout
+  X-Robots-Tag: noindex
+/checkout/*
+  X-Robots-Tag: noindex
+/qa
+  X-Robots-Tag: noindex
+/qa/play
+  X-Robots-Tag: noindex
+/qa/question
+  X-Robots-Tag: noindex
+/qa/reveal
+  X-Robots-Tag: noindex
+/qa/result
+  X-Robots-Tag: noindex
+/qa/replay/*
+  X-Robots-Tag: noindex
+/seen-jeem
+  X-Robots-Tag: noindex
+/seen-jeem/*
+  X-Robots-Tag: noindex
+/huroof
+  X-Robots-Tag: noindex
+/huroof/play
+  X-Robots-Tag: noindex
+/huroof/result
+  X-Robots-Tag: noindex
+/huroof/host/*
+  X-Robots-Tag: noindex
+/huroof/join/*
+  X-Robots-Tag: noindex
+/mafia
+  X-Robots-Tag: noindex
+/mafia/play
+  X-Robots-Tag: noindex
+/mafia/join/*
+  X-Robots-Tag: noindex

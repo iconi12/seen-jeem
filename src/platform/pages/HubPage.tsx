@@ -7,8 +7,8 @@ import { CheckIcon, ClockIcon, CopyIcon, DoubleIcon } from '../components/icons'
 import { FreeRibbon } from '../components/FreeRibbon';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
-import { BRAND_BLURB, PACKAGES, type Package } from '../brand';
-import { listPackages } from '../lib/packages';
+import { BRAND_BLURB, type Package } from '../brand';
+import { initialPackages, listPackages } from '../lib/packages';
 import { useGameCatalog } from '../lib/gameCatalog';
 import { useCart } from '../cart/CartContext';
 import { LIVE_GAMES } from '../games/registry';
@@ -70,7 +70,7 @@ export function HubPage() {
   // they load — see useGameCatalog — so a reordered game never jumps.
   const catalog = useGameCatalog();
 
-  const [packages, setPackages] = useState<readonly Package[]>(PACKAGES);
+  const [packages, setPackages] = useState<readonly Package[]>(initialPackages);
   useEffect(() => {
     let live = true;
     void listPackages()
@@ -213,7 +213,7 @@ export function HubPage() {
             <SectionTitle
               id="helps"
               title="وسائل المساعدة"
-              sub="في سؤال و جواب، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة."
+              sub="في السوال و جوابة، كل فريق عنده ثلاث — وكل وحدة تنصرف مرة واحدة في المباراة."
             />
             <div className="lhelps">
               {HELPS.map(({ key, Icon, body }) => (

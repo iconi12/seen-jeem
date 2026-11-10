@@ -58,27 +58,19 @@ export interface Package {
 
 export const CURRENCY = 'ر.س';
 
+/*
+ * A copy of the live `packages` rows (ids included, so a package added to
+ * the basket from this list is still one checkout knows). Copied from
+ * list_packages on 10 Nov 2026. When an admin changes a price, update this
+ * too: it is what shows for the moment before the live prices arrive, and
+ * a price here that is lower than checkout's is a promise the site breaks.
+ * The built pages (scripts/prerender.mjs) use the live prices at build time.
+ */
 export const PACKAGES: readonly Package[] = [
-  {
-    id: 'single',
-    games: 1,
-    price: 10,
-    currency: CURRENCY,
-    perks: ['تصلح لأي لعبة', 'سؤال و جواب أو حروف', 'بلا اشتراك ولا تجديد'],
-  },
-  {
-    id: 'double',
-    games: 2,
-    price: 15,
-    currency: CURRENCY,
-    badge: 'الأكثر طلباً',
-    perks: ['كل ما في الباقة الأولى', 'أسئلة جديدة في كل مباراة', 'وفّر 5 ريالات'],
-  },
-  {
-    id: 'five',
-    games: 5,
-    price: 40,
-    currency: CURRENCY,
-    perks: ['كل ما في الباقات السابقة', 'تكفي لعدة جلسات', 'وفّر 10 ريالات'],
-  },
+  { id: '88daae8e-d044-4acf-8cfc-8cfe055ed6bd', games: 1, price: 20, basePrice: 20, currency: CURRENCY, perks: [] },
+  { id: '94858aa5-9a8f-4d65-af69-15a0de682521', games: 2, price: 34, basePrice: 34, currency: CURRENCY, perks: [] },
+  { id: '87130890-1913-47ac-9a3d-289aba6702c5', games: 4, price: 60, basePrice: 60, currency: CURRENCY, perks: [] },
+  { id: '063ae898-853e-453d-b7e8-012f73335363', games: 5, price: 70, basePrice: 70, currency: CURRENCY, perks: [] },
+  { id: '814cfab6-9608-4b10-973f-cb6151d84404', games: 7, price: 91, basePrice: 91, currency: CURRENCY, perks: [] },
+  { id: 'b395934c-62b7-458e-98b4-0c0a9009487b', games: 10, price: 120, basePrice: 120, currency: CURRENCY, perks: [] },
 ];

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getSupabase } from './supabase';
 import { ar } from './arabic';
+import { readSeed } from './seed';
 import { LIVE_GAMES, type GameEntry } from '../games/registry';
 
 /**
@@ -74,10 +75,14 @@ const CACHE_KEY = 'sj:catalog';
 function cached(): GameEntry[] | null {
   try {
     const raw = window.localStorage.getItem(CACHE_KEY);
-    return raw ? toEntries(JSON.parse(raw) as Row[]) : null;
+    if (raw) return toEntries(JSON.parse(raw) as Row[]);
   } catch {
-    return null;
+    /* private mode, or no window at build time: try the seed */
   }
+  // A first visit has nothing remembered; the rows baked into the page at
+  // build time are the next best thing to the real order.
+  const seeded = readSeed().catalog;
+  return seeded?.length ? toEntries(seeded as Row[]) : null;
 }
 
 /** The catalog, or null while a first-ever visit is still loading it. */

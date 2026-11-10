@@ -5,8 +5,8 @@ import type { HostState } from '../types';
  * The main screen's game, kept in localStorage so a reload mid-game picks
  * up where it was, with the same room code and the same players.
  *
- * Entering from the games page or the home page («ابدأوا» → /mafia/setup)
- * clears it and opens a fresh room; «استكمال اللعبة السابقة» (/mafia/play)
+ * «افتحوا غرفة» on the game's page (/mafia/setup, where «ابدأوا» on the
+ * games page and the home page lands) clears it and opens a fresh room; «استكمال اللعبة السابقة» (/mafia/play)
  * resumes it. Reloading /mafia/play resumes too.
  */
 
