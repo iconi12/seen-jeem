@@ -31,12 +31,11 @@ export const SAMSUNG_PAY_ENVIRONMENT: 'PRODUCTION' | 'STAGE' =
   (import.meta.env.VITE_SAMSUNG_PAY_ENV as 'PRODUCTION' | 'STAGE') ?? 'STAGE';
 
 /**
- * STC Pay — switched on once Moyasar has enabled it on the account (it is
- * requested from them, not a dashboard toggle). Until then a customer who
- * picked it would be refused at the last step, so it is not offered.
- * Set VITE_STCPAY_ENABLED=true in the build variables to offer it.
+ * STC Pay — enabled on the Moyasar account (10 Nov 2026), so offered by
+ * default, in the checkout and in the footer. VITE_STCPAY_ENABLED=false in
+ * the build variables takes it off again, should it ever need to be.
  */
-export const STCPAY_ENABLED: boolean = import.meta.env.VITE_STCPAY_ENABLED === 'true';
+export const STCPAY_ENABLED: boolean = import.meta.env.VITE_STCPAY_ENABLED !== 'false';
 
 export type Method = 'creditcard' | 'applepay' | 'samsungpay' | 'stcpay';
 

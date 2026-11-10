@@ -120,22 +120,22 @@ describe('availableMethods', () => {
 
   it('offers Apple Pay on an iPhone, and puts it first', () => {
     // One tap against a card number typed on a phone: the wallet leads.
-    expect(availableMethods(UA.iphoneSafari, appleWindow(), SERVICE)).toEqual([
+    expect(availableMethods(UA.iphoneSafari, appleWindow(), SERVICE, false)).toEqual([
       'applepay',
       'creditcard',
     ]);
   });
 
   it('offers Samsung Pay on a Samsung, and puts it first', () => {
-    expect(availableMethods(UA.samsungChrome, {}, SERVICE)).toEqual([
+    expect(availableMethods(UA.samsungChrome, {}, SERVICE, false)).toEqual([
       'samsungpay',
       'creditcard',
     ]);
   });
 
   it('offers NEITHER wallet on a Pixel or a Windows desktop', () => {
-    expect(availableMethods(UA.pixel, {}, SERVICE)).toEqual(['creditcard']);
-    expect(availableMethods(UA.windows, {}, SERVICE)).toEqual(['creditcard']);
+    expect(availableMethods(UA.pixel, {}, SERVICE, false)).toEqual(['creditcard']);
+    expect(availableMethods(UA.windows, {}, SERVICE, false)).toEqual(['creditcard']);
   });
 
   it('never offers Samsung Pay on an iPhone', () => {
@@ -151,12 +151,17 @@ describe('availableMethods', () => {
 
   it('falls back to the card alone when Samsung is not set up', () => {
     // Before a service id exists, the Samsung owner still has a checkout.
-    expect(availableMethods(UA.samsungChrome, {}, '')).toEqual(['creditcard']);
+    expect(availableMethods(UA.samsungChrome, {}, '', false)).toEqual(['creditcard']);
   });
   it('offers the wallet window wherever Apple Pay is not built in', () => {
     expect(offerWalletPopup({})).toBe(true); // Windows, Linux, Android
     expect(offerWalletPopup(appleWindow())).toBe(false); // Safari: the form has it
     expect(offerWalletPopup(appleWindow(false))).toBe(true); // API but cannot pay
+  });
+
+  it('offers STC Pay by default, now that Moyasar has enabled it', () => {
+    // No fourth argument: the build setting, which is on unless set to false.
+    expect(availableMethods(UA.windows, {}, SERVICE)).toEqual(['stcpay', 'creditcard']);
   });
 
   it('offers STC Pay only when it is switched on', () => {
