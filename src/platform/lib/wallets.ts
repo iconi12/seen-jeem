@@ -30,7 +30,36 @@ export const SAMSUNG_PAY_SERVICE_ID: string =
 export const SAMSUNG_PAY_ENVIRONMENT: 'PRODUCTION' | 'STAGE' =
   (import.meta.env.VITE_SAMSUNG_PAY_ENV as 'PRODUCTION' | 'STAGE') ?? 'STAGE';
 
-export type Method = 'creditcard' | 'applepay' | 'samsungpay';
+/**
+ * STC Pay — switched on once Moyasar has enabled it on the account (it is
+ * requested from them, not a dashboard toggle). Until then a customer who
+ * picked it would be refused at the last step, so it is not offered.
+ * Set VITE_STCPAY_ENABLED=true in the build variables to offer it.
+ */
+export const STCPAY_ENABLED: boolean = import.meta.env.VITE_STCPAY_ENABLED === 'true';
+
+export type Method = 'creditcard' | 'applepay' | 'samsungpay' | 'stcpay';
+
+/* ── Wallets outside Safari ──────────────────────────────────
+   Where the browser has no Apple Pay of its own — Windows, Linux, Android —
+   the checkout offers one «Apple Pay & Samsung Pay» button that opens
+   Moyasar's hosted page (checkout.moyasar.com) in a small window over ours.
+   That page carries both wallets on Moyasar's own setup, including the
+   pay-with-your-iPhone code on a computer. See WalletPopup.tsx. */
+
+/** Whether the browser has Apple Pay built in (Safari and Apple devices). */
+export function hasNativeApplePay(w: unknown = globalThis): boolean {
+  try {
+    return typeof (w as ApplePayWindow).ApplePaySession !== 'undefined';
+  } catch {
+    return false;
+  }
+}
+
+/** The «Apple Pay & Samsung Pay» window is offered where Apple Pay is not built in. */
+export function offerWalletPopup(w: unknown = globalThis): boolean {
+  return !canUseApplePay(w);
+}
 
 interface ApplePayWindow {
   ApplePaySession?: {
@@ -109,10 +138,13 @@ export function availableMethods(
   ua: string = typeof navigator === 'undefined' ? '' : navigator.userAgent,
   w: unknown = globalThis,
   serviceId: string = SAMSUNG_PAY_SERVICE_ID,
+  stcpay: boolean = STCPAY_ENABLED,
 ): Method[] {
   const methods: Method[] = [];
   if (canUseApplePay(w)) methods.push('applepay');
   if (canUseSamsungPay(ua, serviceId)) methods.push('samsungpay');
+  // STC Pay works on any device — a mobile number and a code by SMS.
+  if (stcpay) methods.push('stcpay');
   methods.push('creditcard');
   return methods;
 }

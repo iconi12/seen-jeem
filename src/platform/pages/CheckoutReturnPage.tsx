@@ -8,6 +8,7 @@ import { ar } from '../lib/arabic';
 import { orderStatus, type MyOrder } from '../lib/checkout';
 import { useAuth } from '../auth/AuthProvider';
 import { paymentMessage, verifyPayment } from '../lib/moyasar';
+import { relayIfPaymentWindow } from '../components/WalletPopup';
 import './CheckoutPage.css';
 
 /**
@@ -40,6 +41,9 @@ export function CheckoutReturnPage() {
   // go and confirm when the form was the embedded one.
   const paymentId = params.get('id') ?? '';
 
+  // Inside the «Apple Pay & Samsung Pay» window: hand the result to the
+  // page that opened it and close, rather than showing it in a small window.
+  const [relayed] = useState(() => relayIfPaymentWindow(window.location.search));
   const [phase, setPhase] = useState<Phase>('checking');
   const [order, setOrder] = useState<MyOrder | null>(null);
   const [error, setError] = useState('');
@@ -122,8 +126,25 @@ export function CheckoutReturnPage() {
   }, [orderId, paymentId, refreshEntitlement]);
 
   useEffect(() => {
+    // The page that opened the payment window does the checking.
+    if (relayed) return;
     void check();
-  }, [check]);
+  }, [check, relayed]);
+
+  if (relayed) {
+    return (
+      <div className="co">
+        <main className="co__main">
+          <Card>
+            <h1 className="co__title">تم — نكمل في الصفحة الأصلية</h1>
+            <p className="co__sub">
+              تقدر تسكّر هذي النافذة إذا ما تسكّرت لحالها.
+            </p>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="co">

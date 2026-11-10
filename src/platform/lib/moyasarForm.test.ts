@@ -50,6 +50,13 @@ describe('the config handed to Moyasar', () => {
     }
   });
 
+  it('passes STC Pay through with no extra block — the form asks for the number itself', async () => {
+    await mountMoyasarForm({ ...BASE, methods: ['stcpay', 'creditcard'] });
+    expect(captured!.methods).toEqual(['stcpay', 'creditcard']);
+    expect(captured!.amount).toBe(4000);
+    expect(captured).not.toHaveProperty('apple_pay');
+  });
+
   it('carries the order id in the metadata, whatever the method', async () => {
     // How the webhook and the return screen find the order again. Losing
     // it on one path would settle a payment against nothing.

@@ -40,12 +40,18 @@ import {
  * them are untouched. A wallet changes how the customer proves they will
  * pay; it changes nothing about what they are charged or what they get.
  *
- * Neither works without setup OUTSIDE this code:
+ * Setup OUTSIDE this code:
  *   • Apple Pay needs the domain verified with Apple through the Moyasar
  *     dashboard. Until then the sheet opens and merchant validation fails.
- *   • Samsung Pay needs a service id from Samsung, read from
- *     VITE_SAMSUNG_PAY_SERVICE_ID. Without one the button is not offered
- *     at all, rather than offered and broken.
+ *     Outside Safari (Windows, Linux, Android) the form does not offer it;
+ *     the checkout shows the «Apple Pay & Samsung Pay» window instead,
+ *     which is Moyasar's hosted page (WalletPopup.tsx).
+ *   • STC Pay must be enabled on the account by Moyasar, then switched on
+ *     here with VITE_STCPAY_ENABLED=true.
+ *   • Samsung Pay: Moyasar's documents list it, but no published version
+ *     of this form (checked up to 1.19.0) contains it, so the method is
+ *     not drawn even when offered. It needs a service id from Samsung too
+ *     (VITE_SAMSUNG_PAY_SERVICE_ID); without one it is not offered at all.
  */
 
 const VERSION = '1.14.0';
@@ -121,7 +127,7 @@ export interface FormOptions {
   methods?: Method[];
 }
 
-export function mountMoyasarForm(o: FormOptions): Promise<void> {
+export async function mountMoyasarForm(o: FormOptions): Promise<void> {
   const methods = o.methods ?? availableMethods();
 
   return loadMoyasar().then((Moyasar) => {

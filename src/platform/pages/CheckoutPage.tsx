@@ -23,6 +23,8 @@ import {
   startPayment,
 } from '../lib/moyasar';
 import { mountMoyasarForm } from '../lib/moyasarForm';
+import { offerWalletPopup } from '../lib/wallets';
+import { WalletButton } from '../components/WalletPopup';
 import './CheckoutPage.css';
 
 /**
@@ -62,6 +64,8 @@ export function CheckoutPage() {
   const [detail, setDetail] = useState('');
   /** The order whose card form is on screen. Set once and never re-set. */
   const [payingOrder, setPayingOrder] = useState<PlacedOrder | null>(null);
+  // Decided once: does this browser need the «Apple Pay & Samsung Pay» window?
+  const [walletPopup] = useState(() => offerWalletPopup());
   const formMounted = useRef(false);
 
   // Names and pictures for the lines. The quote returns ids and money; what
@@ -215,6 +219,12 @@ export function CheckoutPage() {
               تنضاف لحسابك بعد الدفع.
             </p>
 
+            {/* Where the browser has no Apple Pay of its own (Windows,
+                Linux, Android): one button for both wallets, on Moyasar's
+                hosted page in a small window. In Safari the form below
+                carries Apple Pay itself. */}
+            {walletPopup && <WalletButton orderId={payingOrder.order_id} />}
+
             {/* Moyasar's script draws the card fields in here. Nothing in
                 our code reads or stores a card number. */}
             <div className="mysr-form co__form" />
@@ -349,7 +359,8 @@ export function CheckoutPage() {
             <h1 className="co__title">السلة فاضية</h1>
             <p className="co__sub">اختر باقة من الرئيسية أو من قائمة الباقات فوق.</p>
             <div className="co__actions">
-              <Button onClick={() => navigate('/')}>شوف الباقات</Button>
+              {/* Straight to the packages, not the top of the home page. */}
+              <Button onClick={() => navigate('/#packages')}>شوف الباقات</Button>
             </div>
           </Card>
         </main>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableMethods,
+  offerWalletPopup,
   canUseApplePay,
   canUseSamsungPay,
   looksLikeSamsungDevice,
@@ -151,5 +152,23 @@ describe('availableMethods', () => {
   it('falls back to the card alone when Samsung is not set up', () => {
     // Before a service id exists, the Samsung owner still has a checkout.
     expect(availableMethods(UA.samsungChrome, {}, '')).toEqual(['creditcard']);
+  });
+  it('offers the wallet window wherever Apple Pay is not built in', () => {
+    expect(offerWalletPopup({})).toBe(true); // Windows, Linux, Android
+    expect(offerWalletPopup(appleWindow())).toBe(false); // Safari: the form has it
+    expect(offerWalletPopup(appleWindow(false))).toBe(true); // API but cannot pay
+  });
+
+  it('offers STC Pay only when it is switched on', () => {
+    expect(availableMethods(UA.windows, {}, SERVICE, false)).not.toContain('stcpay');
+    expect(availableMethods(UA.pixel, {}, SERVICE, true)).toEqual(['stcpay', 'creditcard']);
+  });
+
+  it('puts STC Pay after Apple Pay and before the card', () => {
+    expect(availableMethods(UA.iphoneSafari, appleWindow(), SERVICE, true)).toEqual([
+      'applepay',
+      'stcpay',
+      'creditcard',
+    ]);
   });
 });
