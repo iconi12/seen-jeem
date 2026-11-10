@@ -56,6 +56,7 @@ import {
 } from './ContentActions';
 import { BulkCategoriesPanel } from './BulkCategoriesPanel';
 import './AdminPage.css';
+import { mediaUrl } from '../lib/images';
 
 type Panel = 'none' | 'class' | 'category' | 'bulk' | 'images' | 'briefs';
 
@@ -730,7 +731,7 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
                           {cat.image_url ? (
                             <img
                               className="admin__catpic"
-                              src={cat.image_url}
+                              src={mediaUrl(cat.image_url)}
                               alt=""
                               referrerPolicy="no-referrer"
                             />

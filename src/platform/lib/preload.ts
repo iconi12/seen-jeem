@@ -1,3 +1,4 @@
+import { mediaUrl } from './images';
 /**
  * Fetching pictures before they are needed, so a screen opens with them
  * already there instead of popping in.
@@ -23,7 +24,10 @@ export function preloadImages(
   priority: Priority = 'auto',
 ): void {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return;
-  for (const url of urls) {
+  for (const stored of urls) {
+    // The same address the page will show (lib/images.ts), or the preload
+    // would fetch a file nothing then uses.
+    const url = mediaUrl(stored);
     if (!url || held.has(url)) continue;
     const img = new Image();
     img.decoding = 'async';

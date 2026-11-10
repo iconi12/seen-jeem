@@ -15,6 +15,7 @@ import {
 } from '@platform/lib/admin';
 import { formatMargin } from './MarginBadge';
 import './adminQuestions.css';
+import { mediaUrl } from '@platform/lib/images';
 
 /**
  * The questions inside one category, with a picture field on each.
@@ -74,7 +75,7 @@ function ImageField({
             </p>
           ) : (
             <img
-              src={trimmed}
+              src={mediaUrl(trimmed)}
               alt=""
               referrerPolicy="no-referrer"
               onError={() => setBroken(true)}
@@ -104,7 +105,7 @@ function Thumb({ src }: { src: string }) {
   return (
     <img
       className="sjq__thumb"
-      src={src}
+      src={mediaUrl(src)}
       alt=""
       referrerPolicy="no-referrer"
       onError={() => setBroken(true)}

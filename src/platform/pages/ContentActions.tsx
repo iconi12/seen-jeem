@@ -24,6 +24,7 @@ import {
   MediaReport,
   ParsePreview,
 } from './ImportReports';
+import { mediaUrl } from '../lib/images';
 
 /* ── Delete, with a second press ─────────────────────────── */
 
@@ -565,7 +566,7 @@ export function CategoryImagesPanel({
             <ul className="admin__imglist">
               {toApply.map((m) => (
                 <li key={m.line}>
-                  <img src={m.url} alt="" referrerPolicy="no-referrer" loading="lazy" />
+                  <img src={mediaUrl(m.url)} alt="" referrerPolicy="no-referrer" loading="lazy" />
                   <span className="admin__imgname">
                     {m.categories[0]?.name_ar}
                     {m.categories.length > 1 && ` (${ar(m.categories.length)} فئات بنفس الاسم)`}

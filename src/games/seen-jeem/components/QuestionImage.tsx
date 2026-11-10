@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { originalImage } from '@platform/lib/images';
+import { mediaUrl, originalImage } from '@platform/lib/images';
 
 /**
  * A picture on the question or the answer screen.
@@ -34,7 +34,7 @@ export function QuestionImage({
   return (
     <figure className={`sj-img sj-img--${kind}`}>
       <img
-        src={src}
+        src={mediaUrl(src)}
         // There is no alt-text column yet, so this announces that a picture
         // exists rather than inventing a description of it. The question
         // text beside it carries the meaning.
@@ -90,7 +90,7 @@ export function CategoryImage({
   }, [src]);
 
   if (!src || failed) return <>{fallback ?? null}</>;
-  const shown = original ? originalImage(src) : src;
+  const shown = original ? originalImage(src) : mediaUrl(src);
 
   return (
     <img

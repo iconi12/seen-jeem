@@ -1,4 +1,5 @@
 import { isAppRoute, isPublicPage } from './appRoutes';
+import { handleMedia } from './media';
 
 /**
  * The site's Worker: decides between «the app» and «not found».
@@ -7,6 +8,7 @@ import { isAppRoute, isPublicPage } from './appRoutes';
  * `assets`), so this runs only for addresses that are not a file:
  *   - an app route (a game room, the basket, /signin …) → the app shell, as
  *     before, marked noindex unless it is one of the public pages;
+ *   - /media/* → a picture from the quest-media repository (media.ts);
  *   - anything else → the app shell with status 404, so the app can say
  *     «الصفحة مو موجودة» while search engines see a real «not found».
  *
@@ -15,11 +17,20 @@ import { isAppRoute, isPublicPage } from './appRoutes';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Read-only GitHub token for the quest-media pictures (a Worker secret). */
+  GITHUB_TOKEN?: string;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response> {
     const url = new URL(request.url);
+
+    // The question and category pictures (src/worker/media.ts).
+    if (url.pathname.startsWith('/media/')) return handleMedia(request, env, ctx);
 
     if (isAppRoute(url.pathname)) {
       const res = await env.ASSETS.fetch(request);
