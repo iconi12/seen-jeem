@@ -23,6 +23,7 @@
  * stop because the database was slow — but a page that fails to DRAW stops
  * the build, because that is a bug that would also break in the browser.
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -255,6 +256,29 @@ for (const page of PUBLIC_PAGES) {
 
   const words = body.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
   report.push(`${page.path.padEnd(15)} → dist/${page.file.padEnd(18)} ${words} words`);
+}
+
+/* ── Inline scripts vs the security policy ─────────────────
+   public/_headers lists the sha256 of each small inline script the pages
+   run (the theme script, FALLBACK_GUARD). If one changes and the list does
+   not, the policy would flag it — so stop here and say what to put there. */
+{
+  const headers = readFileSync(join(DIST, '_headers'), 'utf8');
+  const missing = new Set();
+  for (const page of PUBLIC_PAGES) {
+    const html = readFileSync(join(DIST, page.file), 'utf8');
+    for (const m of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/application\/(ld\+)?json/.test(m[1])) continue; // data, never run
+      const hash = `sha256-${createHash('sha256').update(m[2], 'utf8').digest('base64')}`;
+      if (!headers.includes(`'${hash}'`)) missing.add(hash);
+    }
+  }
+  if (missing.size) {
+    throw new Error(
+      `prerender: an inline script changed. Put these in script-src in public/_headers ` +
+        `(and drop the old ones): ${[...missing].map((h) => `'${h}'`).join(' ')}`,
+    );
+  }
 }
 
 console.log(

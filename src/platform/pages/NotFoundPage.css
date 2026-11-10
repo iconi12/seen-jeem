@@ -1,0 +1,41 @@
+.notfound {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+}
+.notfound__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 16px;
+  text-align: center;
+}
+.notfound__code {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--brand);
+}
+.notfound__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+}
+.notfound__sub {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink-muted);
+}
+.notfound__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}

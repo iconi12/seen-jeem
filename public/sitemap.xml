@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The public pages. Keep in step with PAGES in scripts/prerender.mjs. -->
+<!-- The public pages. Keep in step with PUBLIC_PAGES in src/platform/seo/pages.ts. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ftnah.com/</loc></url>
   <url><loc>https://ftnah.com/games</loc></url>

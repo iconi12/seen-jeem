@@ -1,11 +1,12 @@
 import { Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@platform/auth/AuthProvider';
 import { AuthPage } from '@platform/auth/AuthPage';
 import { RequireAuth } from '@platform/auth/RequireAuth';
 import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
 import { LegalPage } from '@platform/pages/LegalPage';
+import { NotFoundPage } from '@platform/pages/NotFoundPage';
 import { lazyPage, warmPages } from '@platform/lib/lazyPage';
 import { ContactPage } from '@platform/pages/ContactPage';
 import { CartProvider } from '@platform/cart/CartContext';
@@ -109,7 +110,9 @@ export function App() {
         {seenJeemRoutes}
         {huroofRoutes}
         {mafiaRoutes}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* An address the site does not have. The Worker answers it with a
+            real 404 (src/worker/index.ts); this is what the visitor sees. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
       </CartProvider>

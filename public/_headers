@@ -7,6 +7,37 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The self-hosted font (index.html). Its file names carry the version, so a
+# new font is a new name and these can be cached for a year too.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Security headers, on everything.
+#   HSTS — browsers go straight to https for a year. No includeSubDomains:
+#     only ftnah.com and www are known to be on https.
+#   nosniff — a file is only ever used as the type it is served as.
+#   Referrer-Policy — other sites see that a click came from ftnah.com, not
+#     which page (game room links carry codes).
+#   X-Frame-Options / frame-ancestors — nobody else can put the site inside a
+#     frame of theirs (clickjacking). The checkout's wallet window is a popup,
+#     not a frame, so it is unaffected.
+#   Permissions-Policy — the site never uses the camera, microphone or location.
+#   Content-Security-Policy-Report-ONLY — the list of where scripts, styles,
+#     images and connections may come from. REPORT-ONLY: the browser blocks
+#     nothing and only notes in the console what it would have blocked. Switch
+#     it to `Content-Security-Policy` only after a real payment (card, Apple Pay,
+#     stc pay) has gone through with no warnings in the console.
+#     The two sha256 values are the two small inline scripts: the theme script
+#     in index.html and the home-page guard in scripts/prerender.mjs. Change
+#     either and the build stops until the value here is updated.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-m2Py342KcVgT3YL9899cUuZfPbZrYQLvmeyf+XMtfGw=' 'sha256-yFfSD4I9eY8YEs2i0+6Oh86YMvcRu86HU8WuWXoYgDQ=' https://cdn.moyasar.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://cdn.moyasar.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https://cdn.moyasar.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.moyasar.com https://cloudflareinsights.com; frame-src 'self' https://*.moyasar.com; form-action 'self' https://*.moyasar.com; frame-ancestors 'self'; base-uri 'self'; object-src 'none'
+
 # Pages that should never be in search results: one game, one person, or a
 # step in the middle of something. They still open normally; this only
 # tells search engines not to list them. The public pages are the ones in

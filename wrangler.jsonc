@@ -3,12 +3,17 @@
   // The Worker's name on Cloudflare (and its workers.dev address).
   "name": "ftnah",
   "compatibility_date": "2026-11-01",
-  // A static site: no server code, just the built files in dist/.
+  // A small Worker that only answers addresses that are NOT a file: app
+  // screens get the app, anything else a real 404 (src/worker/index.ts).
+  // Real files — the built pages, scripts, pictures, fonts, robots.txt — are
+  // served by Cloudflare directly and never reach it.
+  "main": "src/worker/index.ts",
   "assets": {
     "directory": "./dist/",
-    // Every path that is not a file gets index.html, so React Router can
-    // handle /qa/setup, /mafia/join/ABC123, a reload mid-game, and so on.
-    // (Vercel did this with the rewrite in vercel.json.)
+    "binding": "ASSETS",
+    // What the Worker gets back when it asks for an app screen that is not a
+    // file (/qa/play, /mafia/join/ABC123, a reload mid-game): index.html, so
+    // React Router can draw it.
     "not_found_handling": "single-page-application"
   }
 }
