@@ -1,0 +1,67 @@
+/* ── من نحن ─────────────────────────── */
+
+.about {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+}
+.about__main {
+  flex: 1;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 56px 16px 80px;
+  box-sizing: border-box;
+}
+.about__title {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 800;
+}
+.about__lead {
+  margin: 14px 0 0;
+  font-size: 19px;
+  line-height: 1.9;
+  color: var(--ink-muted);
+}
+.about__section {
+  margin-top: 40px;
+}
+.about__h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 800;
+}
+.about__text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.9;
+  color: var(--ink-muted);
+}
+.about__list,
+.about__games {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 10px;
+  font-size: 17px;
+  line-height: 1.9;
+  color: var(--ink-muted);
+}
+.about__games a,
+.about__list a,
+.about__text a {
+  color: var(--brand);
+  font-weight: 700;
+}
+.about__contact {
+  padding: 24px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+/* The licence number on one line — it broke at its dash («FL-» / «949…»). */
+.about__nowrap {
+  white-space: nowrap;
+}

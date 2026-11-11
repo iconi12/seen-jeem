@@ -1,0 +1,51 @@
+/* The one-time storage note (CookieNotice.tsx): a card at the bottom on a
+   computer, a strip across the bottom on a phone. Above the page and the
+   ↑/↓ buttons, below every popup (those start at 100). */
+.cnotice {
+  position: fixed;
+  z-index: 46;
+  inset-inline-start: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  max-width: 460px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  animation: cnotice-in 200ms ease-out;
+}
+.cnotice__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+.cnotice__link {
+  color: var(--brand);
+  font-weight: 700;
+}
+.cnotice__ok {
+  flex: none;
+}
+@keyframes cnotice-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnotice {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .cnotice {
+    inset-inline: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    max-width: none;
+  }
+}

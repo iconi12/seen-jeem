@@ -19,13 +19,10 @@ const LEGAL = {
   contactEmail: 'contact@ftnah.com',
   /** The site's address, as customers know it. */
   site: 'ftnah.com',
-  /**
-   * The freelance certificate (وثيقة العمل الحر) number — not issued yet.
-   * Once it is, put it here: both pages then say who runs the site with it.
-   */
-  freelanceLicence: '',
+  /** The freelance certificate (وثيقة العمل الحر) number: both pages say who runs the site with it. */
+  freelanceLicence: 'FL-949053383',
   /** Shown at the top of both pages. */
-  updated: '10 نوفمبر 2026',
+  updated: '11 نوفمبر 2026',
 };
 
 /** The address, linking to the contact page — the way to reach us. */
@@ -41,7 +38,10 @@ const Operator = () => (
     {BRAND_NAME} (<bdi dir="ltr">{LEGAL.site}</bdi>)
     {LEGAL.freelanceLicence && (
       <>
-        ، بموجب وثيقة العمل الحر رقم <bdi>{LEGAL.freelanceLicence}</bdi>
+        ، بموجب وثيقة العمل الحر رقم{' '}
+        <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+          {LEGAL.freelanceLicence}
+        </bdi>
       </>
     )}
   </>

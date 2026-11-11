@@ -7,11 +7,13 @@ import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
 import { LegalPage } from '@platform/pages/LegalPage';
 import { NotFoundPage } from '@platform/pages/NotFoundPage';
+import { AboutPage } from '@platform/pages/AboutPage';
 import { lazyPage, warmPages } from '@platform/lib/lazyPage';
 import { ContactPage } from '@platform/pages/ContactPage';
 import { CartProvider } from '@platform/cart/CartContext';
 import { ScrollToTop } from '@platform/components/ScrollToTop';
 import { RouteMeta } from '@platform/components/RouteMeta';
+import { CookieNotice } from '@platform/components/CookieNotice';
 import { SiteWarmup } from '@platform/components/SiteWarmup';
 import { seenJeemRoutes } from '@games/seen-jeem/routes';
 import { huroofRoutes } from '@games/huroof/routes';
@@ -56,6 +58,8 @@ export function App() {
       <ScrollToTop />
       {/* The tab title and canonical link, per page. */}
       <RouteMeta />
+      {/* What is kept on the device — once, never over a game screen. */}
+      <CookieNotice />
       {/* Loads the category picker and its pictures in the background. */}
       <SiteWarmup />
       <PageWarmup />
@@ -86,6 +90,8 @@ export function App() {
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         {/* Public: anyone can write to us, signed in or not. */}
         <Route path="/contact" element={<ContactPage />} />
+        {/* Public: who runs the site, before anyone is asked to pay. */}
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         {/* Public: anyone can look through the games and set one up.

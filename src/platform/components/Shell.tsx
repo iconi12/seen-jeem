@@ -57,6 +57,9 @@ export function Footer() {
       <PaymentMarks />
       <div className="pfooter__end">
         <nav className="pfooter__links" aria-label="روابط">
+          <Link className="pfooter__link" to="/about">
+            من نحن
+          </Link>
           <Link className="pfooter__link" to="/terms">
             الشروط
           </Link>

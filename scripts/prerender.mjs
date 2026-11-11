@@ -167,6 +167,17 @@ function nameOf(id, fallback) {
 
 const STRUCTURED = {
   '/': () => (packages?.length ? productsLd(packages) : []),
+  '/about': () => [
+    {
+      '@type': 'AboutPage',
+      '@id': `${SITE_URL}/about#page`,
+      url: `${SITE_URL}/about`,
+      name: 'من نحن',
+      inLanguage: 'ar',
+      about: ORG,
+      isPartOf: SITE,
+    },
+  ],
   '/games': () => [breadcrumb()],
   '/qa/setup': () =>
     gameLd({
