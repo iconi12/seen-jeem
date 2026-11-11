@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '../components';
 import { Footer, TopBar } from '../components/Shell';
+import { PasswordField } from '../components/PasswordField';
 import { SetupNotice } from '../components/Feedback';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from './AuthProvider';
@@ -99,9 +100,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
               />
             </div>
             <div>
-              <TextField
+              <PasswordField
                 label="كلمة المرور"
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={isSignUp ? 'new-password' : 'current-password'}
