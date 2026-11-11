@@ -79,3 +79,10 @@
 .auth__link:hover {
   color: var(--btn-hover);
 }
+
+/* «نسيت كلمة المرور؟» under the password, at the line's end. */
+.auth__forgot {
+  margin: -6px 0 0;
+  font-size: 14px;
+  text-align: start;
+}

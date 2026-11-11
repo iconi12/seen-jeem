@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@platform/auth/AuthProvider';
 import { AuthPage } from '@platform/auth/AuthPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '@platform/auth/PasswordResetPages';
 import { RequireAuth } from '@platform/auth/RequireAuth';
 import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
@@ -94,6 +95,9 @@ export function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
+        {/* «نسيت كلمة المرور»: ask for the link, then where the link lands. */}
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* Public: anyone can look through the games and set one up.
             Signing in is asked for when they press start. */}
         <Route path="/games" element={<GamesPage />} />

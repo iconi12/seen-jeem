@@ -10,7 +10,7 @@ const SRC = fileURLToPath(new URL('..', import.meta.url));
 describe('the Worker’s list of app routes', () => {
   it('knows every page and screen of the app', () => {
     const urls = [
-      '/', '/games', '/about', '/contact', '/terms', '/privacy', '/signin', '/signup', '/account', '/admin',
+      '/', '/games', '/about', '/contact', '/terms', '/privacy', '/signin', '/signup', '/forgot-password', '/reset-password', '/account', '/admin',
       '/checkout', '/checkout/return',
       '/qa', '/qa/setup', '/qa/play', '/qa/question', '/qa/reveal', '/qa/result', '/qa/replay/abc-123',
       '/seen-jeem', '/seen-jeem/replay/abc', '/seen-jeem/setup',

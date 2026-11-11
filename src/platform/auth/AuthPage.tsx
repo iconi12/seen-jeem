@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '../components';
 import { Footer, TopBar } from '../components/Shell';
 import { PasswordField } from '../components/PasswordField';
@@ -110,6 +110,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 required
               />
             </div>
+
+            {!isSignUp && (
+              <p className="auth__forgot">
+                <Link className="auth__link" to="/forgot-password">
+                  نسيت كلمة المرور؟
+                </Link>
+              </p>
+            )}
 
             {error && (
               <p className="auth__error" role="alert">

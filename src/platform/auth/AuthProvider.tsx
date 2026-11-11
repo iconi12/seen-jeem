@@ -24,6 +24,10 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** «نسيت كلمة المرور»: emails a link to /reset-password (via Resend, set up in Supabase). */
+  requestPasswordReset: (email: string) => Promise<void>;
+  /** Sets a new password for the signed-in account — after following that link. */
+  setNewPassword: (password: string) => Promise<void>;
   refreshEntitlement: () => Promise<void>;
 }
 
@@ -104,6 +108,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
+      // Must be in Supabase → Authentication → URL Configuration → Redirect URLs.
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  }, []);
+
+  const setNewPassword = useCallback(async (password: string) => {
+    const { error } = await getSupabase().auth.updateUser({ password });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     await getSupabase().auth.signOut();
     setEntitlement(null);
@@ -160,9 +177,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signUp,
       signOut,
+      requestPasswordReset,
+      setNewPassword,
       refreshEntitlement,
     }),
-    [session, profile, displayName, entitlement, loading, signIn, signUp, signOut, refreshEntitlement],
+    [
+      session, profile, displayName, entitlement, loading,
+      signIn, signUp, signOut, requestPasswordReset, setNewPassword, refreshEntitlement,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -46,6 +46,10 @@
   X-Robots-Tag: noindex
 /signup
   X-Robots-Tag: noindex
+/forgot-password
+  X-Robots-Tag: noindex
+/reset-password
+  X-Robots-Tag: noindex
 /admin
   X-Robots-Tag: noindex
 /account

@@ -16,7 +16,7 @@ import { PUBLIC_PAGES } from '../platform/seo/pages';
  */
 const APP_ROUTES: readonly RegExp[] = [
   /^\/$/,
-  /^\/(games|about|contact|terms|privacy|signin|signup|account|admin|checkout)$/,
+  /^\/(games|about|contact|terms|privacy|signin|signup|forgot-password|reset-password|account|admin|checkout)$/,
   /^\/checkout\/return$/,
   /^\/qa(\/(setup|play|question|reveal|result))?$/,
   /^\/qa\/replay\/[^/]+$/,
