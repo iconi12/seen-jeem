@@ -639,7 +639,12 @@ export interface Dashboard {
     questions_huroof: number;
     questions_pictured: number;
   };
-  players: { total: number; played: number; played_30: number };
+  /**
+   * `paying`: accounts with a paid order (not admins, not free players).
+   * Missing on a database without dashboard-paid-apply.sql.
+   * `played` / `played_30`: paying accounts that started a game.
+   */
+  players: { total: number; paying?: number; played: number; played_30: number };
   categories: DashboardCategory[];
 }
 

@@ -279,14 +279,47 @@ end
 $$;
 
 \echo ''
-\echo '── the dashboard counts ────────────────────────────────'
+\echo '── the dashboard counts (paying customers only) ────────'
+
+-- A customer who has paid (4444, made above), one who never paid (5555),
+-- and the admin (1111) who runs the tests. Only 4444's games may count.
+insert into auth.users (id, email)
+values ('55555555-5555-5555-5555-555555555555', 'free@test.local')
+on conflict do nothing;
+insert into public.profiles (id, is_admin)
+values ('55555555-5555-5555-5555-555555555555', false)
+on conflict (id) do update set is_admin = false;
+
+insert into public.orders (user_id, status, subtotal, total, games_total, paid_at)
+values ('44444444-4444-4444-4444-444444444444', 'paid', 20, 20, 1, now());
+-- A free (100% coupon) order does not make 5555 a paying customer.
+insert into public.orders (user_id, status, subtotal, discount, total, games_total, paid_at)
+values ('55555555-5555-5555-5555-555555555555', 'paid', 20, 20, 0, 1, now());
+
+-- A free player (the admin panel's «مجانًا» switch) who also paid is still
+-- not a paying customer for the dashboard.
+insert into auth.users (id, email)
+values ('66666666-6666-6666-6666-666666666666', 'freeplayer@test.local')
+on conflict do nothing;
+insert into public.profiles (id, is_admin, is_free_player)
+values ('66666666-6666-6666-6666-666666666666', false, true)
+on conflict (id) do update set is_admin = false, is_free_player = true;
+insert into public.orders (user_id, status, subtotal, total, games_total, paid_at)
+values ('66666666-6666-6666-6666-666666666666', 'paid', 20, 20, 1, now());
+
+-- Starting a game spends one (the games_spend trigger), so every host here
+-- needs a balance first.
+insert into public.entitlements (user_id, games_remaining)
+values ('11111111-1111-1111-1111-111111111111', 10),
+       ('44444444-4444-4444-4444-444444444444', 10),
+       ('55555555-5555-5555-5555-555555555555', 10)
+on conflict (user_id) do update set games_remaining = 10;
 
 do $$
 declare
   v_before jsonb;
   v_after  jsonb;
   v_cats   uuid[];
-  v_game   jsonb;
   v_id     uuid;
   v_first  uuid;
 begin
@@ -301,31 +334,47 @@ begin
                    where q.category_id = c.id and q.is_active) >= 6
            order by c.name_ar limit 6) s;
 
-  v_game := public.create_game(v_cats, 'أ', 'ب', '{}'::jsonb);
-  v_id   := (v_game ->> 'game_id')::uuid;
+  -- The admin's own game, a never-paid account's game and a free player's
+  -- game: none counts.
+  insert into public.games (host_id, category_ids)
+  values ('11111111-1111-1111-1111-111111111111', v_cats),
+         ('55555555-5555-5555-5555-555555555555', v_cats),
+         ('66666666-6666-6666-6666-666666666666', v_cats);
+  v_after := public.admin_dashboard();
+  perform test_assert(
+    (v_after #>> '{matches,started}')::int = (v_before #>> '{matches,started}')::int,
+    'an admin''s, a free account''s and a free player''s games are not counted');
+  perform test_assert(
+    (v_after #>> '{players,played}')::int = (v_before #>> '{players,played}')::int,
+    'nor are they counted as players');
 
+  -- A paying customer's game is.
+  insert into public.games (host_id, category_ids)
+  values ('44444444-4444-4444-4444-444444444444', v_cats)
+  returning id into v_id;
   v_after := public.admin_dashboard();
 
   perform test_assert(
     (v_after #>> '{matches,started}')::int = (v_before #>> '{matches,started}')::int + 1,
-    'starting a game moves the started count');
+    'a paying customer''s game moves the started count');
   perform test_assert(
     (v_after #>> '{matches,finished}')::int = (v_before #>> '{matches,finished}')::int,
     'but not the finished count');
   perform test_assert(
     (v_after #>> '{games,seen-jeem,started}')::int
-      = (v_before #>> '{games,seen-jeem,started}')::int + 1,
-    'and it lands under سين جيم, not حروف');
+      = coalesce((v_before #>> '{games,seen-jeem,started}')::int, 0) + 1,
+    'and it lands under سؤال و جواب, not حروف');
   perform test_assert(
     (v_after #>> '{games,huroof,started}') is not distinct from
     (v_before #>> '{games,huroof,started}'),
-    'حروف is untouched by a سين جيم game');
-
-  -- A brand-new game is inside every window.
+    'حروف is untouched by a سؤال و جواب game');
   perform test_assert(
     (v_after #>> '{matches,started_7}')::int = (v_before #>> '{matches,started_7}')::int + 1
     and (v_after #>> '{matches,started_30}')::int = (v_before #>> '{matches,started_30}')::int + 1,
     'and it counts in both the 7 and 30 day windows');
+  perform test_assert(
+    (v_after #>> '{players,paying}')::int >= 1,
+    'the paying customer is counted as paying');
 
   -- Each of the six categories on that board gains exactly one.
   v_first := v_cats[1];
@@ -334,11 +383,10 @@ begin
       where (x ->> 'id')::uuid = v_first)
     = (select (x ->> 'games')::int from jsonb_array_elements(v_before -> 'categories') x
         where (x ->> 'id')::uuid = v_first) + 1,
-    'every category on the board gains one game');
+    'every category on the board gains one game — from the paying game only');
 
-  perform public.finish_game(v_id, 1000, 800, 'finished');
+  update public.games set status = 'finished', finished_at = now() where id = v_id;
   v_after := public.admin_dashboard();
-
   perform test_assert(
     (v_after #>> '{matches,finished}')::int = (v_before #>> '{matches,finished}')::int + 1,
     'finishing it moves the finished count');

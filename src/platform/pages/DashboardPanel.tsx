@@ -122,7 +122,8 @@ export function DashboardPanel() {
     <div className="dsh">
       <div className="dsh-head">
         <p className="dsh-head__note">
-          الأرقام من أول ما بدأ الموقع، وتحت كل رقم آخر الأيام.
+          أرقام المباريات للحسابات المدفوعة فقط، بدون حسابات الإدارة والحسابات المجانية. من
+          أول ما بدأ الموقع، وتحت كل رقم آخر الأيام.
         </p>
         <Button variant="ghost" size="sm" onClick={() => void load()}>
           تحديث
@@ -138,7 +139,11 @@ export function DashboardPanel() {
         <Kpi
           label="اللاعبون"
           value={ar(players.total)}
-          sub={`${ar(players.played_30)} لعبوا في آخر 30 يوماً`}
+          sub={
+            players.paying === undefined
+              ? `${ar(players.played_30)} لعبوا في آخر 30 يوماً`
+              : `${ar(players.paying)} دفعوا، و${ar(players.played_30)} منهم لعبوا في آخر 30 يوماً`
+          }
         />
         <Kpi
           label="تكتمل للنهاية"
