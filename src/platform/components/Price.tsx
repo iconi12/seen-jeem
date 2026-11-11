@@ -1,4 +1,5 @@
 import { ar } from '../lib/arabic';
+import { RiyalSign, isRiyal } from './RiyalSign';
 import './Price.css';
 
 /**
@@ -44,7 +45,14 @@ export function Price({
         </>
       )}
       <span className="price__now">{ar(price)}</span>{' '}
-      <span className="price__cur">{currency}</span>
+      {/* The riyal as its symbol; any other currency as written. */}
+      {isRiyal(currency) ? (
+        <span className="price__cur price__cur--sign">
+          <RiyalSign />
+        </span>
+      ) : (
+        <span className="price__cur">{currency}</span>
+      )}
     </span>
   );
 }

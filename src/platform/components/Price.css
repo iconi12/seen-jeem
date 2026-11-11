@@ -68,6 +68,20 @@
   color: var(--ink-muted);
   font-weight: 600;
 }
+/* The riyal symbol (RiyalSign). Sized from the price number, not from the
+   small «ر.س» text it replaces — SAMA's guidance is a symbol in proportion
+   to the figures beside it. Three classes, so it beats a page's own
+   `.something .price__cur { font-size }`. */
+.price > .price__cur.price__cur--sign {
+  font-size: 1em;
+  line-height: 1;
+}
+.price__cur--sign .riyal {
+  display: inline-block;
+  height: 0.62em;
+  width: auto;
+  vertical-align: -0.02em;
+}
 
 /* «خصم ٢٠٪» */
 .saletag {
