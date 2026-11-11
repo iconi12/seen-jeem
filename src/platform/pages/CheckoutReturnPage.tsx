@@ -7,6 +7,7 @@ import { Spinner } from '../components/Feedback';
 import { ar } from '../lib/arabic';
 import { orderStatus, type MyOrder } from '../lib/checkout';
 import { useAuth } from '../auth/AuthProvider';
+import { useCart } from '../cart/CartContext';
 import { paymentMessage, verifyPayment } from '../lib/moyasar';
 import { relayIfPaymentWindow } from '../components/WalletPopup';
 import './CheckoutPage.css';
@@ -34,6 +35,7 @@ export function CheckoutReturnPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { refreshEntitlement } = useAuth();
+  const { clear: clearCart } = useCart();
   const orderId = params.get('order') ?? '';
   // Moyasar appends the payment's own id when it sends the customer back.
   // Decoration on its own — the server checks it against the order before
@@ -78,6 +80,9 @@ export function CheckoutReturnPage() {
         const res = await verifyPayment(orderId, paymentId);
         if (!live()) return;
         if (res.status === 'paid') {
+          // Paid, confirmed by the server: now the basket can go. It is kept
+          // until here so that backing out of the payment loses nothing.
+          clearCart();
           setOrder(await orderStatus(orderId).catch(() => null));
           // The games have just landed. Without this the counter beside
           // the name still shows the old number until a reload — and this
@@ -123,7 +128,7 @@ export function CheckoutReturnPage() {
     if (!live()) return;
     setOrder(await orderStatus(orderId).catch(() => null));
     if (live()) setPhase(orderId ? 'pending' : 'failed');
-  }, [orderId, paymentId, refreshEntitlement]);
+  }, [orderId, paymentId, refreshEntitlement, clearCart]);
 
   useEffect(() => {
     // The page that opened the payment window does the checking.

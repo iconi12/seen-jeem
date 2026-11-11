@@ -309,3 +309,15 @@
   text-decoration-thickness: 0.08em;
   margin-inline-end: 0.25em;
 }
+
+/* The refund rule, under the total line, before anyone pays. */
+.co__refund {
+  margin: 6px 0 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+.co__refund a {
+  color: var(--brand);
+  font-weight: 700;
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, TextField } from '../components';
 import { AccountNav } from '../components/AccountNav';
 import { Footer, TopBar } from '../components/Shell';
@@ -130,9 +130,11 @@ export function CheckoutPage() {
       return;
     }
 
-    // The order exists and is unpaid. The basket is emptied only now, so a
-    // failure anywhere above leaves the customer with their basket intact.
-    clear();
+    // The order exists and is unpaid. The basket is NOT emptied here: it
+    // used to be, and a customer who backed out of the card form came back
+    // to an empty basket and had to fill it again. It is emptied once the
+    // payment is confirmed — on /checkout/return (CheckoutReturnPage), where
+    // every way of paying ends — or right here when nothing is left to pay.
 
     // A basket that costs nothing — a 100% coupon — is settled by the
     // server the moment the order is made, because Moyasar cannot take a
@@ -140,6 +142,7 @@ export function CheckoutPage() {
     // holding an order that can never complete.
     if (order.status === 'paid') {
       // Settled already, so the games are on the account now.
+      clear();
       void refreshEntitlement();
       setPlaced(order);
       return;
@@ -148,6 +151,7 @@ export function CheckoutPage() {
     if (!isMoyasarConfigured) {
       // No key: the order stands as a record and the screen says plainly
       // that no money moved.
+      clear();
       setPlaced(order);
       return;
     }
@@ -235,8 +239,17 @@ export function CheckoutPage() {
             </p>
 
             <div className="co__actions">
-              <Button variant="ghost" onClick={() => navigate('/account')}>
-                ألغِ وارجع لحسابي
+              {/* Back to the basket, which is still full: nothing was paid.
+                  The unpaid order stays in the account's history as an
+                  attempt, as every payment attempt does. */}
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  formMounted.current = false;
+                  setPayingOrder(null);
+                }}
+              >
+                ألغِ وارجع للسلة
               </Button>
             </div>
           </Card>
@@ -380,6 +393,12 @@ export function CheckoutPage() {
           <h1 className="co__title">السلة</h1>
           <p className="co__sub">
             {ar(count)} {count === 1 ? 'باقة' : 'باقات'} — الأسعار شاملة الضريبة.
+          </p>
+          {/* Said here, before paying, not only in the terms: the same rule
+              as /terms#refunds — 7 days, and no game from the package used. */}
+          <p className="co__refund">
+            تقدر تطلب استرجاع المبلغ خلال 7 أيام من الشراء، إذا ما انلعبت أي لعبة من الباقة.{' '}
+            <Link to="/terms#refunds">التفاصيل</Link>
           </p>
 
           <ul className="co__lines">
