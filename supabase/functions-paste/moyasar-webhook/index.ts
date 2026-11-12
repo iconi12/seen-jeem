@@ -28,6 +28,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
  */
 
 const MOYASAR_API = 'https://api.moyasar.com/v1/payments';
+const MOYASAR_INVOICES = 'https://api.moyasar.com/v1/invoices';
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
@@ -51,10 +52,27 @@ Deno.serve(async (req) => {
     return new Response('bad_request', { status: 400 });
   }
 
-  // The id is the ONLY thing taken from the body.
-  const paymentId = String(
-    (body?.id as string) ?? ((body?.data as Record<string, unknown>)?.id as string) ?? '',
-  );
+  const eventData = (body?.data ?? null) as Record<string, unknown> | null;
+
+  // ── Moyasar's check that this endpoint is ours ──
+  // When the webhook is added, Moyasar sends a `webhook_verification` event
+  // with a 6-digit code in data.verification_code, to be typed back into
+  // its dashboard. It is written to this function's logs (Supabase →
+  // Edge Functions → moyasar-webhook → Logs) — the token in the URL has
+  // already been checked, so only Moyasar can have sent it — and answered
+  // with 200. It expires after 30 minutes.
+  if (body?.type === 'webhook_verification') {
+    console.log(`Moyasar webhook verification code: ${String(eventData?.verification_code ?? '')}`);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // The id is the ONLY thing taken from the body. A webhook event carries
+  // the PAYMENT in `data` and its own event id at the top level, so data.id
+  // comes first; the top-level id is only for a bare payment object.
+  const paymentId = String((eventData?.id as string) ?? (body?.id as string) ?? '');
   if (!paymentId) return new Response('no_payment_id', { status: 400 });
 
   // ── 2. ask Moyasar what this payment actually is ──
@@ -81,14 +99,26 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  // Two ways to find the order, because a payment made through a hosted
-  // invoice may not carry the invoice's metadata. The metadata first
-  // because it is exact; the invoice id second because moyasar-create
-  // wrote that invoice id onto the order itself — and `mark_order_paid`
-  // deliberately leaves it there, so THIS lookup still works on the
-  // second and third delivery of the same webhook.
-  const orderId: string | null = payment?.metadata?.order_id ?? null;
+  // Three ways to find the order, because a payment made through a hosted
+  // invoice does not carry the invoice's metadata. The payment's metadata
+  // first because it is exact; then the INVOICE's metadata, read from
+  // Moyasar with the secret key (only our server opens invoices, so the
+  // order id on one is ours); last the invoice id, which moyasar-create
+  // writes onto the order itself — and `mark_order_paid` deliberately
+  // leaves it there, so that lookup still works on the second and third
+  // delivery of the same webhook.
+  let orderId: string | null = payment?.metadata?.order_id ?? null;
   const invoiceId: string | null = payment?.invoice_id ?? null;
+  if (!orderId && invoiceId) {
+    const ir = await fetch(`${MOYASAR_INVOICES}/${encodeURIComponent(invoiceId)}`, {
+      headers: { Authorization: `Basic ${btoa(`${secret}:`)}` },
+    });
+    if (ir.ok) {
+      const invoice = await ir.json().catch(() => null);
+      const fromInvoice = invoice?.metadata?.order_id;
+      if (typeof fromInvoice === 'string' && fromInvoice) orderId = fromInvoice;
+    }
+  }
   if (!orderId && !invoiceId) {
     return new Response('no_order_in_metadata', { status: 400 });
   }

@@ -19,6 +19,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
  */
 
 const MOYASAR_API = 'https://api.moyasar.com/v1/payments';
+const MOYASAR_INVOICES = 'https://api.moyasar.com/v1/invoices';
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
@@ -89,14 +90,26 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  // Two ways to find the order, because a payment made through a hosted
-  // invoice may not carry the invoice's metadata. The metadata first
-  // because it is exact; the invoice id second because moyasar-create
-  // wrote that invoice id onto the order itself — and `mark_order_paid`
-  // deliberately leaves it there, so THIS lookup still works on the
-  // second and third delivery of the same webhook.
-  const orderId: string | null = payment?.metadata?.order_id ?? null;
+  // Three ways to find the order, because a payment made through a hosted
+  // invoice does not carry the invoice's metadata. The payment's metadata
+  // first because it is exact; then the INVOICE's metadata, read from
+  // Moyasar with the secret key (only our server opens invoices, so the
+  // order id on one is ours); last the invoice id, which moyasar-create
+  // writes onto the order itself — and `mark_order_paid` deliberately
+  // leaves it there, so that lookup still works on the second and third
+  // delivery of the same webhook.
+  let orderId: string | null = payment?.metadata?.order_id ?? null;
   const invoiceId: string | null = payment?.invoice_id ?? null;
+  if (!orderId && invoiceId) {
+    const ir = await fetch(`${MOYASAR_INVOICES}/${encodeURIComponent(invoiceId)}`, {
+      headers: { Authorization: `Basic ${btoa(`${secret}:`)}` },
+    });
+    if (ir.ok) {
+      const invoice = await ir.json().catch(() => null);
+      const fromInvoice = invoice?.metadata?.order_id;
+      if (typeof fromInvoice === 'string' && fromInvoice) orderId = fromInvoice;
+    }
+  }
   if (!orderId && !invoiceId) {
     return new Response('no_order_in_metadata', { status: 400 });
   }

@@ -70,6 +70,44 @@ function preflight(req: Request): Response {
 const MOYASAR_INVOICES = 'https://api.moyasar.com/v1/invoices';
 const MOYASAR_PAYMENTS = 'https://api.moyasar.com/v1/payments';
 
+interface MoyasarPayment {
+  metadata?: { order_id?: unknown } | null;
+  invoice_id?: unknown;
+}
+
+/**
+ * Whether a payment Moyasar returned belongs to this order.
+ *
+ * A payment made on our own form carries the order id in its metadata.
+ * A payment made on Moyasar's HOSTED page (the «Apple Pay & Samsung Pay»
+ * window on a computer) does not: the order id is on the INVOICE it paid,
+ * and the payment only names that invoice. Checking the payment alone
+ * turned away a real, settled Apple Pay payment on 12 Nov 2026.
+ *
+ * So the invoice is read from Moyasar as well, with the secret key. Only
+ * our server can open an invoice, so the order id written on one is ours.
+ * The invoice id on the order row counts too, now that moyasar-create
+ * writes it with the service role (customers cannot edit orders).
+ */
+async function belongsToOrder(
+  payment: MoyasarPayment,
+  order: { id: string; provider_ref: string | null },
+  secret: string,
+): Promise<boolean> {
+  if (payment?.metadata?.order_id === order.id) return true;
+
+  const invoiceId = typeof payment?.invoice_id === 'string' ? payment.invoice_id : '';
+  if (!invoiceId) return false;
+  if (order.provider_ref && invoiceId === order.provider_ref) return true;
+
+  const res = await fetch(`${MOYASAR_INVOICES}/${encodeURIComponent(invoiceId)}`, {
+    headers: { Authorization: `Basic ${btoa(`${secret}:`)}` },
+  });
+  if (!res.ok) return false;
+  const invoice = await res.json().catch(() => null);
+  return invoice?.metadata?.order_id === order.id;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return preflight(req);
   if (req.method !== 'POST') return jsonFor(req, { error: 'method_not_allowed' }, 405);
@@ -125,11 +163,16 @@ Deno.serve(async (req) => {
     const payment = await pr.json().catch(() => null);
     if (!payment) return jsonFor(req, { error: 'payment_lookup_failed' }, 502);
 
-    // The payment must say it belongs to THIS order. Without this, a
-    // customer could quote somebody else's paid payment id against their
-    // own unpaid order and be granted the games for free.
-    if (payment?.metadata?.order_id !== order.id) {
-      console.error('payment/order mismatch', { order: order.id, payment: paymentId });
+    // The payment must belong to THIS order. Without this, a customer
+    // could quote somebody else's paid payment id against their own
+    // unpaid order and be granted the games for free.
+    if (!(await belongsToOrder(payment, order, secret))) {
+      console.error('payment/order mismatch', {
+        order: order.id,
+        payment: paymentId,
+        metadata_order: payment?.metadata?.order_id ?? null,
+        invoice: payment?.invoice_id ?? null,
+      });
       return jsonFor(req, { error: 'payment_not_for_order' }, 409);
     }
 

@@ -125,10 +125,21 @@ Deno.serve(async (req) => {
   // Record which invoice belongs to this order. This is what lets the
   // return screen verify the payment without a webhook, and what lets a
   // webhook that arrives with no metadata still find its order.
-  await supabase
+  //
+  // With the SERVICE ROLE. Customers have no update right on orders (only
+  // select), so this write made as the customer changed nothing and said
+  // nothing — every order went out with no invoice id on it. The order was
+  // already proven to be this customer's by the select above, made as them.
+  const admin = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+  const { error: refErr } = await admin
     .from('orders')
     .update({ provider: 'moyasar', provider_ref: invoice.id })
-    .eq('id', order.id);
+    .eq('id', order.id)
+    .eq('status', 'pending_payment');
+  if (refErr) console.error('saving the invoice id failed', { order: order.id, refErr });
 
   return jsonFor(req, {
     payment_id: invoice.id,
