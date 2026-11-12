@@ -108,8 +108,14 @@ export function loadMoyasar(): Promise<MoyasarGlobal> {
   return loading;
 }
 
-/** The merchant name on the wallet sheet — what the customer reads there. */
-const WALLET_LABEL = 'فطنة';
+/**
+ * The merchant name on the wallet sheet — what the customer reads there.
+ *
+ * In Latin letters on purpose: Moyasar's Apple Pay merchant validation
+ * refuses anything else («Invalid display name, only ASCII is supported»),
+ * and with «فطنة» here the sheet opened and closed at once on every iPhone.
+ */
+export const WALLET_LABEL = 'Ftnah';
 
 export interface FormOptions {
   /** Selector of the element the form is drawn into. */

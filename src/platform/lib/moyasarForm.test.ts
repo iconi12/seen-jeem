@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { failureText, mountMoyasarForm } from './moyasarForm';
+import { failureText, mountMoyasarForm, WALLET_LABEL } from './moyasarForm';
 
 /**
  * What the form is actually asked to draw.
@@ -150,5 +150,13 @@ describe('why a payment did not go through', () => {
       'HTTP 400 {"message":"no"}',
     );
     expect(await failureText('')).toBe('');
+  });
+});
+
+describe('the name on the wallet sheet', () => {
+  it('is plain ASCII — Moyasar refuses merchant validation otherwise', async () => {
+    expect(WALLET_LABEL).toMatch(/^[ -~]+$/);
+    await mountMoyasarForm({ ...BASE, methods: ['applepay'] });
+    expect((captured!.apple_pay as { label: string }).label).toBe(WALLET_LABEL);
   });
 });

@@ -62,8 +62,6 @@ export function CheckoutPage() {
   const [paymentFailed, setPaymentFailed] = useState<PlacedOrder | null>(null);
   /** The untranslated failure, for when the Arabic cannot be specific. */
   const [detail, setDetail] = useState('');
-  /** Why the form's last attempt did not go through, in Moyasar's words. */
-  const [formFailure, setFormFailure] = useState('');
   /** The order whose card form is on screen. Set once and never re-set. */
   const [payingOrder, setPayingOrder] = useState<PlacedOrder | null>(null);
   // Decided once: does this browser need the «Apple Pay & Samsung Pay» window?
@@ -188,7 +186,9 @@ export function CheckoutPage() {
       description: `فطنة — ${order.games} لعبة`,
       callbackUrl: `${window.location.origin}/checkout/return?order=${order.order_id}`,
       orderId: order.order_id,
-      onFailure: setFormFailure,
+      // Not shown to the customer — the form says what it needs to itself.
+      // Kept in the console, because a wallet failure is otherwise silent.
+      onFailure: (reason) => console.warn('payment form failure:', reason),
     }).catch((e: unknown) => {
       // The script did not load — a blocked CDN, an ad blocker, no
       // network. Rather than show an empty box, send them to the page
@@ -236,20 +236,6 @@ export function CheckoutPage() {
                 our code reads or stores a card number. */}
             <div className="mysr-form co__form" />
 
-            {/* A wallet that fails says so only to a callback — the sheet
-                just closes. Said here instead, with the provider's own
-                words small underneath for whoever has to fix it. */}
-            {formFailure && (
-              <>
-                <p className="co__bad" role="alert">
-                  ما تم الدفع وما انخصم منك شي. جرّب مرة ثانية أو بطريقة دفع ثانية.
-                </p>
-                <p className="co__detail" dir="ltr">
-                  {formFailure}
-                </p>
-              </>
-            )}
-
             <p className="co__note">
               بيانات البطاقة تروح لميسر مباشرة. لو طلب منك بنكك تأكيد إضافي،
               بتنتقل لصفحة البنك وترجع لنا بعدها.
@@ -263,7 +249,6 @@ export function CheckoutPage() {
                 variant="ghost"
                 onClick={() => {
                   formMounted.current = false;
-                  setFormFailure('');
                   setPayingOrder(null);
                 }}
               >
