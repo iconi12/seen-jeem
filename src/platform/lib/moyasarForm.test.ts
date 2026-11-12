@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountMoyasarForm } from './moyasarForm';
+import { failureText, mountMoyasarForm } from './moyasarForm';
 
 /**
  * What the form is actually asked to draw.
@@ -115,5 +115,40 @@ describe('Samsung Pay', () => {
     const cfg = captured!.samsung_pay as Record<string, unknown>;
     expect(['PRODUCTION', 'STAGE']).toContain(cfg.environment);
     expect(cfg.country).toBe('SA');
+  });
+});
+
+describe('why a payment did not go through', () => {
+  it('hands the page the reason the form reports', async () => {
+    const seen: string[] = [];
+    await mountMoyasarForm({ ...BASE, methods: ['applepay'], onFailure: (r) => seen.push(r) });
+    const onFailure = captured!.on_failure as (err: unknown) => void;
+    onFailure('Payment failed. Error: DECLINED');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual(['Payment failed. Error: DECLINED']);
+  });
+
+  it('says nothing when the customer just closed the sheet', async () => {
+    const seen: string[] = [];
+    await mountMoyasarForm({ ...BASE, onFailure: (r) => seen.push(r) });
+    (captured!.on_failure as (err: unknown) => void)(null);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([]);
+  });
+
+  it('sets no callback when the page did not ask for one', async () => {
+    await mountMoyasarForm(BASE);
+    expect(captured!.on_failure).toBeUndefined();
+  });
+
+  it('reads every shape the form can hand over', async () => {
+    expect(await failureText(new Error('boom'))).toBe('boom');
+    expect(await failureText({ status: 'failed', source: { message: 'EXPIRED CARD' } })).toBe(
+      'EXPIRED CARD',
+    );
+    expect(await failureText(new Response('{"message":"no"}', { status: 400 }))).toBe(
+      'HTTP 400 {"message":"no"}',
+    );
+    expect(await failureText('')).toBe('');
   });
 });

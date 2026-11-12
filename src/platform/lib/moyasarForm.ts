@@ -125,6 +125,45 @@ export interface FormOptions {
    * Left out, the device decides.
    */
   methods?: Method[];
+  /**
+   * Told why a payment did not go through, in the provider's own words.
+   * Without this the form keeps wallet failures to itself: the Apple Pay
+   * sheet closes and nothing on the page says why. Not called when the
+   * customer simply closed the sheet.
+   */
+  onFailure?: (reason: string) => void;
+}
+
+/**
+ * Whatever the form hands its failure callback, as one line of text.
+ *
+ * It can be a string, an Error, a failed `fetch` Response (merchant
+ * validation refused) or a payment object whose source carries the bank's
+ * message. Empty for a plain cancel.
+ */
+export async function failureText(err: unknown): Promise<string> {
+  if (err == null || err === '') return '';
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return err.message;
+  if (typeof Response !== 'undefined' && err instanceof Response) {
+    const body = await err
+      .clone()
+      .text()
+      .catch(() => '');
+    return `HTTP ${err.status} ${body}`.trim().slice(0, 300);
+  }
+  if (typeof err === 'object') {
+    const o = err as { message?: unknown; status?: unknown; source?: { message?: unknown } | null };
+    const msg = o.source?.message ?? o.message;
+    if (typeof msg === 'string' && msg) return msg;
+    if (typeof o.status === 'string' && o.status) return o.status;
+    try {
+      return JSON.stringify(err).slice(0, 300);
+    } catch {
+      /* not serialisable */
+    }
+  }
+  return String(err);
 }
 
 export async function mountMoyasarForm(o: FormOptions): Promise<void> {
@@ -148,6 +187,15 @@ export async function mountMoyasarForm(o: FormOptions): Promise<void> {
       // screen and the webhook.
       metadata: { order_id: o.orderId },
     };
+
+    if (o.onFailure) {
+      const tell = o.onFailure;
+      config.on_failure = (err: unknown) => {
+        void failureText(err).then((reason) => {
+          if (reason) tell(reason);
+        });
+      };
+    }
 
     // Configured only when offered. A stray apple_pay block on an Android
     // phone is harmless today and is the kind of thing that starts drawing
