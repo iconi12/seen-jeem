@@ -159,9 +159,9 @@ describe('availableMethods', () => {
     expect(offerWalletPopup(appleWindow(false))).toBe(true); // API but cannot pay
   });
 
-  it('offers STC Pay by default, now that Moyasar has enabled it', () => {
-    // No fourth argument: the build setting, which is on unless set to false.
-    expect(availableMethods(UA.windows, {}, SERVICE)).toEqual(['stcpay', 'creditcard']);
+  it('does not offer STC Pay by default — the live account cannot use it', () => {
+    // No fourth argument: the build setting, which is off unless set to true.
+    expect(availableMethods(UA.windows, {}, SERVICE)).toEqual(['creditcard']);
   });
 
   it('offers STC Pay only when it is switched on', () => {
