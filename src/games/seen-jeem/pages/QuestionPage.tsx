@@ -44,7 +44,7 @@ export function QuestionPage() {
   const value = state.doubleActive ? cell.value * 2 : cell.value;
 
   return (
-    <div className="sj-screen sj-screen--tint sj-enter">
+    <div className="sj-screen sj-screen--tint sj-screen--fit sj-enter">
       <div className="sj-question">
         {/* Clock first so a question with an image keeps the image directly
             under its text, rather than pushed off-screen by the clock. */}
@@ -85,7 +85,13 @@ export function QuestionPage() {
         <MarginBadge margin={cell.answerMargin} />
 
         <div className="sj-question__mid">
-          <div className="sj-question__body">
+          {/* With a picture or a clip the text gives it room — see «fit»
+              in game.css. */}
+          <div
+            className={`sj-question__body${
+              cell.imageUrl || cell.videoUrl ? ' sj-question__body--media' : ''
+            }`}
+          >
             <h1 className="sj-question__text">{cell.text}</h1>
             <QuestionImage src={cell.imageUrl} kind="question" />
             <QuestionVideo

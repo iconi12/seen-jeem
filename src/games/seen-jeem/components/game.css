@@ -2038,3 +2038,263 @@
     padding: 56px 16px 20px;
   }
 }
+
+/* ── The question and the answer fit ONE screen ──────────────
+   With a picture on most questions, «عرض الإجابة» and the award buttons had
+   slid below the fold: the host scrolled to reveal, then scrolled again to
+   say who answered.
+
+   Three things make it fit, on a television and on a phone alike:
+   1. The screen is exactly as tall as the window (dvh: what is actually
+      visible on a phone, address bar and all).
+   2. Everything around the picture — clock, text, gaps, buttons — is sized
+      from the window's HEIGHT (--fh is 1% of it), capped at its old size,
+      so a short window gets a tighter screen rather than a longer one.
+   3. The picture or clip is the one flexible thing. It is shown as large as
+      the room that is left, never larger than the file itself, and shrinks
+      before anything is pushed off.
+   If it still cannot fit (a very long question on a very small phone) the
+   inside scrolls — the last resort, not the normal case. */
+.sj-screen--fit {
+  --fh: 1vh;
+  block-size: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+@supports (height: 1dvh) {
+  .sj-screen--fit {
+    --fh: 1dvh;
+    block-size: 100dvh;
+  }
+}
+.sj-screen--fit .sj-question,
+.sj-screen--fit .sj-reveal {
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-block: min(32px, calc(var(--fh) * 2.6)) min(22px, calc(var(--fh) * 1.8));
+}
+
+/* Around the picture: the same pieces, sized from the height. */
+.sj-screen--fit .sj-stopwatch {
+  flex: none;
+  padding-block: min(10px, calc(var(--fh) * 0.8));
+}
+.sj-screen--fit .sj-stopwatch__value {
+  font-size: clamp(20px, calc(var(--fh) * 3.4), 34px);
+}
+.sj-screen--fit .sj-steal,
+.sj-screen--fit .sj-timeout {
+  flex: none;
+  margin-top: min(10px, var(--fh));
+}
+.sj-screen--fit .sj-question__pill {
+  flex: none;
+  margin-top: min(20px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-margin {
+  flex: none;
+  margin-top: min(14px, calc(var(--fh) * 1.1));
+}
+.sj-screen--fit .sj-margin--compact {
+  margin-top: 0;
+}
+.sj-screen--fit .sj-question__text,
+.sj-screen--fit .sj-answer__text {
+  flex: none;
+  font-size: clamp(20px, calc(var(--fh) * 4.3), 46px);
+  line-height: 1.38;
+}
+.sj-screen--fit .sj-question__turn {
+  flex: none;
+  font-size: clamp(18px, calc(var(--fh) * 2.8), 30px);
+  margin-top: min(26px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-question__lifelines {
+  flex: none;
+  margin-top: min(22px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-biglife {
+  padding-block: min(12px, calc(var(--fh) * 1.1));
+}
+.sj-screen--fit .sj-actions {
+  flex: none;
+  margin-top: min(30px, calc(var(--fh) * 1.8));
+}
+.sj-screen--fit .sj-actions .pbtn--lg {
+  height: clamp(42px, calc(var(--fh) * 6.4), 54px);
+}
+.sj-screen--fit .sj-reportbtn {
+  flex: none;
+  margin-top: min(18px, calc(var(--fh) * 0.9));
+}
+
+/* The question: its text, then its picture in the room that is left. */
+.sj-screen--fit .sj-question__mid {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  padding-block: min(20px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-question__body {
+  min-height: 0;
+  justify-content: center;
+  gap: min(22px, calc(var(--fh) * 1.6));
+}
+
+/* A long question on a wide screen wrapped to four lines inside 1000px
+   and left its picture a thumbnail. The text may use the width that is
+   there, and beside a picture it steps down a size: the picture is what
+   the room is looking at. */
+.sj-screen--fit .sj-question__text {
+  max-width: min(1500px, 100%);
+}
+.sj-screen--fit .sj-question__body--media .sj-question__text {
+  font-size: clamp(19px, calc(var(--fh) * 3.7), 40px);
+}
+
+/* The flexible piece. `min-height` is where shrinking stops and the
+   last-resort scroll begins: below this a picture is no longer a clue. */
+.sj-screen--fit .sj-question__body > .sj-img,
+.sj-screen--fit .sj-question__body > .sj-vid,
+.sj-screen--fit .sj-answer--media .sj-img,
+.sj-screen--fit .sj-answer--media .sj-vid {
+  flex: 0 1 auto;
+  min-height: min(140px, calc(var(--fh) * 18));
+  margin: 0;
+  align-items: center;
+}
+.sj-screen--fit .sj-question__body > .sj-img img,
+.sj-screen--fit .sj-question__body > .sj-vid video,
+.sj-screen--fit .sj-answer--media .sj-img img,
+.sj-screen--fit .sj-answer--media .sj-vid video {
+  min-height: 0;
+  max-height: 100%;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+}
+
+/* The answer screen. */
+.sj-screen--fit .sj-reveal__head {
+  flex: none;
+  gap: min(14px, calc(var(--fh) * 1.1));
+}
+.sj-screen--fit .sj-reveal__q {
+  margin: 0;
+  font-size: clamp(15px, calc(var(--fh) * 2.3), 22px);
+}
+/* The question's own picture is a reminder here; the answer gets the room. */
+.sj-screen--fit .sj-reveal__head .sj-img,
+.sj-screen--fit .sj-reveal__head .sj-vid {
+  margin-top: 0;
+}
+.sj-screen--fit .sj-reveal__head .sj-img img,
+.sj-screen--fit .sj-reveal__head .sj-vid video {
+  max-height: min(150px, calc(var(--fh) * 13));
+}
+.sj-screen--fit .sj-reveal__mid {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-block: min(18px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-answer {
+  flex: none;
+}
+.sj-screen--fit .sj-answer--media {
+  align-self: stretch;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sj-screen--fit .sj-answer__accent {
+  flex: none;
+}
+.sj-screen--fit .sj-answer__body {
+  padding-block: min(28px, calc(var(--fh) * 2.2));
+}
+.sj-screen--fit .sj-answer--media .sj-answer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(16px, calc(var(--fh) * 1.4));
+}
+.sj-screen--fit .sj-answer__label {
+  flex: none;
+  margin: 0;
+}
+.sj-screen--fit .sj-answer--media .sj-answer__text {
+  margin: 0;
+}
+.sj-screen--fit .sj-reveal__prompt {
+  flex: none;
+  margin: 0;
+  font-size: clamp(15px, calc(var(--fh) * 2.1), 20px);
+}
+.sj-screen--fit .sj-awards {
+  flex: none;
+  margin-top: min(16px, calc(var(--fh) * 1.1));
+}
+.sj-screen--fit .sj-award {
+  height: clamp(44px, calc(var(--fh) * 6.8), 72px);
+}
+.sj-screen--fit .sj-backlink {
+  flex: none;
+  margin-top: min(20px, calc(var(--fh) * 1.2));
+}
+
+@media (max-width: 1279px) {
+  .sj-screen--fit .sj-question__text,
+  .sj-screen--fit .sj-answer__text {
+    font-size: clamp(20px, calc(var(--fh) * 4.3), 36px);
+  }
+  .sj-screen--fit .sj-question__body--media .sj-question__text {
+    font-size: clamp(19px, calc(var(--fh) * 3.7), 32px);
+  }
+}
+
+@media (max-width: 640px) {
+  .sj-screen--fit .sj-question,
+  .sj-screen--fit .sj-reveal {
+    padding-inline: 16px;
+  }
+  .sj-screen--fit .sj-question__text,
+  .sj-screen--fit .sj-answer__text {
+    font-size: clamp(18px, calc(var(--fh) * 3.2), 28px);
+  }
+  .sj-screen--fit .sj-question__body--media .sj-question__text {
+    font-size: clamp(17px, calc(var(--fh) * 2.9), 25px);
+  }
+  .sj-screen--fit .sj-question__turn {
+    font-size: clamp(16px, calc(var(--fh) * 2.5), 22px);
+  }
+  .sj-screen--fit .sj-biglife {
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+  .sj-screen--fit .sj-answer__body {
+    padding-inline: 16px;
+  }
+  /* Three award buttons stacked were 200px of the phone. One row: the two
+     teams share it, «لا أحد» takes less. A long team name wraps inside. */
+  .sj-screen--fit .sj-awards {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 8px;
+  }
+  .sj-screen--fit .sj-award {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(48px, calc(var(--fh) * 7.5), 60px);
+    padding: 0 8px;
+    font-size: 16px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .sj-screen--fit .sj-award--none {
+    flex: 0.6 1 0;
+  }
+}

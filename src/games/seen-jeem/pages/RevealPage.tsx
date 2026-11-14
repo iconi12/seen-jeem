@@ -46,7 +46,7 @@ export function RevealPage() {
   }
 
   return (
-    <div className="sj-screen sj-enter">
+    <div className="sj-screen sj-screen--fit sj-enter">
       <div className="sj-reveal">
         <div className="sj-reveal__head">
           <Pill>
@@ -73,7 +73,13 @@ export function RevealPage() {
         </div>
 
         <div className="sj-reveal__mid">
-          <div className="sj-answer">
+          {/* With a picture or a clip the card takes the room that is left
+              and its media shrinks to fit it — see «fit» in game.css. */}
+          <div
+            className={`sj-answer${
+              cell.answerImageUrl || cell.answerVideoUrl ? ' sj-answer--media' : ''
+            }`}
+          >
             <div className="sj-answer__accent" />
             <div className="sj-answer__body">
               <p className="sj-answer__label">الإجابة الصحيحة</p>
