@@ -8,10 +8,11 @@ import { Qr } from '@games/huroof/components/QrPanel';
 import { RoomStatusBar } from '@games/huroof/components/RoomStatusBar';
 import { withTransport } from '@games/huroof/room/transport';
 import { useMafiaHost } from '../state/useMafiaHost';
-import { publicView } from '../state/hostReducer';
+import { nightOutcome, publicView } from '../state/hostReducer';
 import { autoMafiaCount, mafiaCountFor, maxMafia } from '../lib/rules';
 import { lineFor } from '../lib/lines';
 import { resolveLine } from '../lib/assets';
+import { isNameLine, nameClip, type NameLine } from '../lib/voice';
 import { MIN_PLAYERS, NIGHT_PHASES, ROLE_AR, type HostState } from '../types';
 import '../mafia.css';
 
@@ -39,7 +40,32 @@ export function HostPage() {
   // The admin panel's text and recording win over the built-in line.
   const said = line ? resolveLine(host.assets, line.id) : null;
   const lineText = said ? said.text.replace('{name}', line?.name ?? '') : '';
-  useNarration(line?.id ?? null, lineText, said?.audio ?? null, host.holdClock);
+
+  // A line with a player's name in it is said in the narrator's voice, made
+  // for that name (lib/voice.ts). While it is on its way the line waits;
+  // if none comes, the line's own recording plays, or the text stands alone.
+  const named = line && line.name && isNameLine(line.id) ? line : null;
+  const clip = useNameClip(named ? (named.id as NameLine) : null, named?.name ?? '');
+  const recorded = said?.audio ?? null;
+  const src = !named ? recorded : clip === undefined ? undefined : (clip ?? recorded);
+  useNarration(line?.id ?? null, lineText, src, host.holdClock);
+
+  // The night's picks are final once the doctor is asleep, a few steps
+  // before the morning says who died. Asking for the name now means the
+  // voice is ready when the morning comes.
+  const ahead = ['doctorSleep', 'detective', 'detectiveSleep', 'dawn'].includes(state.phase)
+    ? nightOutcome(state)
+    : null;
+  const aheadLine: NameLine | null = ahead?.killed
+    ? 'morningKilled'
+    : ahead?.saved
+      ? 'morningSaved'
+      : null;
+  const aheadId = ahead?.killed ?? ahead?.saved ?? null;
+  const aheadName = aheadId ? (state.players.find((p) => p.id === aheadId)?.name ?? '') : '';
+  useEffect(() => {
+    if (aheadLine && aheadName) void nameClip(aheadLine, aheadName);
+  }, [aheadLine, aheadName]);
 
   return (
     <div className={`mf-screen${night ? ' is-night' : ''}`}>
@@ -428,7 +454,8 @@ const TTS_KEY = 'sj:mafia:tts';
 function useNarration(
   id: string | null,
   text: string,
-  src: string | null,
+  /** `undefined`: the recording is still on its way — wait for it. */
+  src: string | null | undefined,
   hold: (held: boolean) => void,
 ) {
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -437,9 +464,16 @@ function useNarration(
   useEffect(() => {
     const key = `${id}:${text}`;
     if (!id || key === last.current) return;
-    last.current = key;
 
     audio.current?.pause();
+    if (src === undefined) {
+      // Not said yet: the clock is held, and this runs again when the
+      // recording arrives (or the wait gives up and hands back null).
+      hold(true);
+      return;
+    }
+    last.current = key;
+
     if (src) {
       const a = new Audio(src);
       audio.current = a;
@@ -464,6 +498,31 @@ function useNarration(
       window.speechSynthesis.speak(u);
     }
   }, [id, text, src, hold]);
+}
+
+/**
+ * The generated recording for a line that carries a name.
+ * `undefined` while it is on its way, then its URL, or `null` when there is
+ * none to be had. Always settles: lib/voice.ts gives up after a few seconds.
+ */
+function useNameClip(line: NameLine | null, name: string): string | null | undefined {
+  const [got, setGot] = useState<{ key: string; url: string | null } | null>(null);
+  const key = line && name ? `${line}:${name}` : null;
+
+  useEffect(() => {
+    if (!line || !name) return;
+    let live = true;
+    const mine = `${line}:${name}`;
+    void nameClip(line, name).then((url) => {
+      if (live) setGot({ key: mine, url });
+    });
+    return () => {
+      live = false;
+    };
+  }, [line, name]);
+
+  if (!key) return null;
+  return got?.key === key ? got.url : undefined;
 }
 
 export function TtsToggle() {

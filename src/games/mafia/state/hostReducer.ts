@@ -142,11 +142,7 @@ function enter(s: HostState, phase: Phase): HostState {
     case 'dawn':
       return { ...s, phase, left: STEP_SECONDS.dawn };
     case 'morning': {
-      const target = agreedTarget(s.players, s.mafiaPicks);
-      const killed = target && target !== s.doctorPick ? target : null;
-      // The mafia and the doctor picked the same person: they were attacked
-      // and saved, and the morning says so.
-      const saved = target && target === s.doctorPick ? target : null;
+      const { killed, saved } = nightOutcome(s);
       const doctor = holder(s, 'doctor');
       const selfSave = !!doctor && doctor.alive && s.doctorPick === doctor.id;
       return {
@@ -186,6 +182,22 @@ function enter(s: HostState, phase: Phase): HostState {
 }
 
 /** The step after this one. */
+/**
+ * What the night comes to, from the picks as they stand: who died, or who
+ * was attacked and saved. The morning applies it; the narrator reads it a
+ * few steps earlier — the picks are final once the doctor is asleep — to
+ * have the victim's name ready in the voice by the time it is needed.
+ */
+export function nightOutcome(s: HostState): { killed: string | null; saved: string | null } {
+  const target = agreedTarget(s.players, s.mafiaPicks);
+  return {
+    killed: target && target !== s.doctorPick ? target : null,
+    // The mafia and the doctor picked the same person: they were attacked
+    // and saved, and the morning says so.
+    saved: target && target === s.doctorPick ? target : null,
+  };
+}
+
 function advance(s: HostState): HostState {
   switch (s.phase) {
     case 'nightFall':
