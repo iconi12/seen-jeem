@@ -1623,64 +1623,66 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(6, minmax(0, 1fr));
   }
-  /* The tile, turned on its side: a header line, then one row of six.
-     Both sides must be placed EXPLICITLY — with only `grid-row: 2` they
-     auto-place into the same column and sit on top of each other. */
+  /* The phone tile is ONE row: three cells, the picture, three cells —
+     500 300 100 [picture] 100 300 500, the hundreds next to the picture.
+
+     It used to be a small thumbnail on a header line with a row of six
+     short cells under it. Sharing one row gives the cells and the picture
+     the tile's whole height: the cells are twice as tall, the picture
+     about three times the size, and all six categories still fit the
+     screen without scrolling.
+
+     --cw is a cell's width, from the screen's: six of them, the gaps and
+     the tile's padding leave the picture what remains in the middle. */
+  .sj-screen--board {
+    --cw: 10.5vw;
+  }
   .sj-cat {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr);
-    padding: calc(var(--u) * 0.8);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    padding: calc(var(--u) * 0.6);
     gap: calc(var(--u) * 0.5);
   }
   .sj-cat__side {
-    grid-template-rows: none;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-row: 2;
-    gap: calc(var(--u) * 0.5);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(3, var(--cw));
+    grid-row: 1;
+    gap: calc(var(--u) * 0.35);
   }
+  /* The page reads right to left, so the first side is the right-hand one
+     and would run 100 300 500 away from the edge — 500 beside the picture.
+     Left to right puts its 100 beside the picture, mirroring the other
+     side. Each cell is one number, so nothing inside is affected. */
   .sj-cat__side:first-child {
     grid-column: 1;
+    direction: ltr;
   }
   .sj-cat__side:last-child {
-    grid-column: 2;
+    grid-column: 3;
   }
+  /* The middle: the picture at full bleed (the absolute fill from the
+     desktop rule applies again), or the name when there is none. */
   .sj-cat__id {
-    grid-column: 1 / -1;
+    grid-column: 2;
     grid-row: 1;
-    block-size: auto;
-    min-block-size: 0;
-    max-block-size: calc(var(--u) * 3.2);
-    overflow: hidden;
   }
-  /* The phone header is a fixed-height strip, so the picture goes back to
-     ordinary flow — `position: static` undoes the absolute fill above,
-     which would otherwise stretch it across the whole header row.
-
-     A fixed 4:3 thumbnail rather than `inline-size: auto` + `contain`:
-     letting the width follow the picture turned a portrait photo into a
-     one-character-wide red stripe. Cropping to a constant box makes every
-     category read the same, whatever shape was uploaded. */
-  .sj-screen--board .sj-cat__pic {
-    position: static;
-    inset: auto;
-    block-size: calc(var(--u) * 3.2);
-    inline-size: calc(var(--u) * 4.3);
-    max-inline-size: 100%;
-    object-fit: cover;
-  }
-  /* One line. A two-word category name wrapping inside the header turns a
-     70px tile into a 100px one, six times over. */
+  /* The name has a narrow column now, so it may wrap — up to three lines,
+     then it is cut. */
   .sj-screen--board .sj-cat__name {
-    font-size: calc(var(--u) * 1.5);
-    line-height: calc(var(--u) * 2);
-    white-space: nowrap;
+    font-size: calc(var(--u) * 1.2);
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
     overflow: hidden;
-    text-overflow: ellipsis;
     max-inline-size: 100%;
   }
   .sj-cell {
-    width: auto;
-    min-height: calc(var(--u) * 3.4);
+    width: var(--cw);
+    min-height: 0;
+    font-size: clamp(15px, 5vw, 21px);
+    border-radius: calc(var(--u) * 0.7);
   }
   .sj-setup__title {
     font-size: 28px;
