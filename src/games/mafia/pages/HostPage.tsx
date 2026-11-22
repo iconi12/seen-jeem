@@ -44,11 +44,21 @@ export function HostPage() {
   // A line with a player's name in it is said in the narrator's voice, made
   // for that name (lib/voice.ts). While it is on its way the line waits;
   // if none comes, the line's own recording plays, or the text stands alone.
-  const named = line && line.name && isNameLine(line.id) ? line : null;
+  //
+  // Muted («طفّ الصوت»): nothing is played and nothing is asked for — the
+  // room has somebody reading the lines out themselves.
+  const [muted, setMuted] = useMuted();
+  const named = !muted && line && line.name && isNameLine(line.id) ? line : null;
   const clip = useNameClip(named ? (named.id as NameLine) : null, named?.name ?? '');
   const recorded = said?.audio ?? null;
-  const src = !named ? recorded : clip === undefined ? undefined : (clip ?? recorded);
-  useNarration(line?.id ?? null, lineText, src, host.holdClock);
+  const src = muted
+    ? null
+    : !named
+      ? recorded
+      : clip === undefined
+        ? undefined
+        : (clip ?? recorded);
+  useNarration(line?.id ?? null, lineText, src, muted, host.holdClock);
 
   // The night's picks are final once the doctor is asleep, a few steps
   // before the morning says who died. Asking for the name now means the
@@ -64,8 +74,8 @@ export function HostPage() {
   const aheadId = ahead?.killed ?? ahead?.saved ?? null;
   const aheadName = aheadId ? (state.players.find((p) => p.id === aheadId)?.name ?? '') : '';
   useEffect(() => {
-    if (aheadLine && aheadName) void nameClip(aheadLine, aheadName);
-  }, [aheadLine, aheadName]);
+    if (!muted && aheadLine && aheadName) void nameClip(aheadLine, aheadName);
+  }, [muted, aheadLine, aheadName]);
 
   return (
     <div className={`mf-screen${night ? ' is-night' : ''}`}>
@@ -76,7 +86,7 @@ export function HostPage() {
         </Link>
         <span className="mf-top__title">مافيا</span>
         <span className="mf-top__end">
-          <TtsToggle />
+          <MuteToggle muted={muted} onChange={setMuted} />
           <span className="mf-top__code" dir="ltr">
             {state.code}
           </span>
@@ -443,23 +453,35 @@ function AliveList({
 
 /* ── The narrator's voice ────────────────── */
 
-const TTS_KEY = 'sj:mafia:tts';
+const MUTE_KEY = 'sj:mafia:mute';
 
 /**
- * Plays the line's recording when one was uploaded (admin panel ← مافيا),
- * holding the narrator's clock until it ends so a long line is not cut off
- * by the next one. Without a recording, the browser's own Arabic voice can
- * read the line instead — off by default, switched on from the top bar.
+ * Plays the line's recording (admin panel ← مافيا, or the one made for a
+ * player's name), holding the narrator's clock until it ends so a long
+ * line is not cut off by the next one. A line with no recording is shown
+ * and not said.
+ *
+ * Muted, nothing plays and whatever was playing stops at once; the clock
+ * runs on its own timings, for a room where somebody reads the lines out.
  */
 function useNarration(
   id: string | null,
   text: string,
   /** `undefined`: the recording is still on its way — wait for it. */
   src: string | null | undefined,
+  muted: boolean,
   hold: (held: boolean) => void,
 ) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const last = useRef<string>('');
+
+  // Muting mid-line: stop the voice and let the clock go.
+  useEffect(() => {
+    if (!muted) return;
+    audio.current?.pause();
+    audio.current = null;
+    hold(false);
+  }, [muted, hold]);
 
   useEffect(() => {
     const key = `${id}:${text}`;
@@ -485,19 +507,27 @@ function useNarration(
       return;
     }
     hold(false);
-    let tts = false;
+  }, [id, text, src, hold]);
+}
+
+/** Whether the narrator is muted on this screen, remembered between games. */
+function useMuted(): [boolean, (next: boolean) => void] {
+  const [muted, setMuted] = useState(() => {
     try {
-      tts = window.localStorage.getItem(TTS_KEY) === '1';
+      return window.localStorage.getItem(MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const change = (next: boolean) => {
+    setMuted(next);
+    try {
+      window.localStorage.setItem(MUTE_KEY, next ? '1' : '0');
     } catch {
       /* ignore */
     }
-    if (tts && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ar-SA';
-      window.speechSynthesis.speak(u);
-    }
-  }, [id, text, src, hold]);
+  };
+  return [muted, change];
 }
 
 /**
@@ -525,30 +555,15 @@ function useNameClip(line: NameLine | null, name: string): string | null | undef
   return got?.key === key ? got.url : undefined;
 }
 
-export function TtsToggle() {
-  const [on, setOn] = useState(() => {
-    try {
-      return window.localStorage.getItem(TTS_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+function MuteToggle({ muted, onChange }: { muted: boolean; onChange: (next: boolean) => void }) {
   return (
     <button
       type="button"
       className="mf-tts"
-      aria-pressed={on}
-      onClick={() => {
-        const next = !on;
-        setOn(next);
-        try {
-          window.localStorage.setItem(TTS_KEY, next ? '1' : '0');
-        } catch {
-          /* ignore */
-        }
-      }}
+      aria-pressed={muted}
+      onClick={() => onChange(!muted)}
     >
-      {on ? '🔊 صوت تجريبي' : '🔈 بدون صوت'}
+      {muted ? '🔇 شغّل الصوت' : '🔊 طفّ الصوت'}
     </button>
   );
 }
