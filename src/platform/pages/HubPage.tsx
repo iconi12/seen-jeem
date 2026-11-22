@@ -135,14 +135,14 @@ export function HubPage() {
                 src={logo}
                 alt="شعار فطنة"
                 width={472}
-                height={558}
+                height={572}
               />
               <img
                 className="lhero__logo theme-light-only"
                 src={logoLight}
                 alt="شعار فطنة"
                 width={472}
-                height={558}
+                height={572}
               />
             </div>
           </div>
