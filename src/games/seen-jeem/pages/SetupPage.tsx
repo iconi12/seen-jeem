@@ -28,6 +28,7 @@ import {
   TIMER_UNLIMITED,
   type TeamIndex,
 } from '../types';
+import { fillRandom } from '../lib/randomFill';
 import '../components/game.css';
 import { ROUTE } from '../route';
 
@@ -167,14 +168,14 @@ export function SetupPage() {
     return [...bySection.entries()].map(([id, v]) => ({ id, ...v }));
   }, [categories, search]);
 
+  // Fills the empty places only — what the players chose stays (lib/randomFill).
   function pickRandom() {
     if (!categories) return;
-    const pool = categories.filter((c) => c.isPlayable).map((c) => c.id);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j] as string, pool[i] as string];
-    }
-    dispatch({ type: 'setCategories', ids: pool.slice(0, CATEGORIES_PER_GAME) });
+    const playable = categories.filter((c) => c.isPlayable).map((c) => c.id);
+    dispatch({
+      type: 'setCategories',
+      ids: fillRandom(selected, playable, CATEGORIES_PER_GAME),
+    });
   }
 
   async function start() {
