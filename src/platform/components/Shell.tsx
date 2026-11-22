@@ -71,7 +71,11 @@ export function Footer() {
           </Link>
         </nav>
         <span className="pfooter__copy">
-          © {ar(new Date().getFullYear())} {BRAND_NAME}. جميع الحقوق محفوظة.
+          {/* The address, spelled out on every page: the home page had it
+              nowhere, and a search for «ftnah.com» found the legal pages
+              instead. */}
+          © {ar(new Date().getFullYear())} {BRAND_NAME} — <bdi dir="ltr">ftnah.com</bdi>. جميع
+          الحقوق محفوظة.
         </span>
       </div>
     </footer>

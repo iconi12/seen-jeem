@@ -31,8 +31,11 @@ export const HOME: PublicPage = {
   path: '/',
   file: 'index.html',
   title: 'فطنة — ألعاب جماعية للعائلة والشلة على شاشة وحدة',
+  // «ftnah.com» is in here on purpose. The home page said «فطنة» everywhere
+  // and the address nowhere, so a search for the address itself brought up
+  // the terms and privacy pages — the ones that happen to spell it out.
   description:
-    'السوال و جوابة، حروف، ومافيا: ألعاب جماعية تلعبونها على شاشة وحدة والجوالات، بدون تحميل تطبيق. جمّعوا اللي حولكم، وادفعوا على اللي تلعبونه بس.',
+    'فطنة (ftnah.com): السوال و جوابة، حروف، ومافيا. ألعاب جماعية تلعبونها على شاشة وحدة والجوالات، بدون تحميل تطبيق. جمّعوا اللي حولكم، وادفعوا على اللي تلعبونه بس.',
 };
 
 export const PUBLIC_PAGES: readonly PublicPage[] = [
