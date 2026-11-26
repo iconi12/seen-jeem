@@ -103,3 +103,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/contact.test.sql"
 
 echo "▸ tests: free players"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/free_players.test.sql"
+
+echo "▸ tests: the first game is free"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/first_game_free.test.sql"

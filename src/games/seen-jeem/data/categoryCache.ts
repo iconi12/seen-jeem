@@ -21,17 +21,24 @@ export interface PickerData {
 
 let entry: { who: string; promise: Promise<PickerData>; data: PickerData | null } | null = null;
 
-function fetchPicker(): Promise<PickerData> {
-  return Promise.all([listCategories(), listCategoryBriefs()]).then(([categories, briefs]) => ({
+/**
+ * The free game has its own picker — only the categories that carry
+ * samples — so it is kept as a different copy from the full one.
+ */
+const keyOf = (who: string, free: boolean) => (free ? who + '|free' : who);
+
+function fetchPicker(free: boolean): Promise<PickerData> {
+  return Promise.all([listCategories(free), listCategoryBriefs()]).then(([categories, briefs]) => ({
     categories,
     briefs,
   }));
 }
 
 /** The picker's data for this account: the copy in hand, or a fresh fetch. */
-export function getPickerData(who: string, fresh = false): Promise<PickerData> {
-  if (!fresh && entry && entry.who === who) return entry.promise;
-  const mine: NonNullable<typeof entry> = { who, promise: fetchPicker(), data: null };
+export function getPickerData(who: string, fresh = false, free = false): Promise<PickerData> {
+  const key = keyOf(who, free);
+  if (!fresh && entry && entry.who === key) return entry.promise;
+  const mine: NonNullable<typeof entry> = { who: key, promise: fetchPicker(free), data: null };
   entry = mine;
   mine.promise.then(
     (data) => {
@@ -51,6 +58,6 @@ export function getPickerData(who: string, fresh = false): Promise<PickerData> {
 }
 
 /** What is already in hand for this account, without waiting. */
-export function peekPickerData(who: string): PickerData | null {
-  return entry && entry.who === who ? entry.data : null;
+export function peekPickerData(who: string, free = false): PickerData | null {
+  return entry && entry.who === keyOf(who, free) ? entry.data : null;
 }

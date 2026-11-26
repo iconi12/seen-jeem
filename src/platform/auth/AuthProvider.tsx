@@ -21,6 +21,12 @@ interface AuthContextValue {
   /** True while the initial session is being restored. */
   loading: boolean;
   canPlay: boolean;
+  /**
+   * The free sample game a new account starts with, per game: true while it
+   * is unused AND the account has nothing else to play with. The database
+   * decides (free_games_available); the setup screens only follow it.
+   */
+  freeGames: FreeGames;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -29,6 +35,27 @@ interface AuthContextValue {
   /** Sets a new password for the signed-in account — after following that link. */
   setNewPassword: (password: string) => Promise<void>;
   refreshEntitlement: () => Promise<void>;
+}
+
+export interface FreeGames {
+  qa: boolean;
+  huroof: boolean;
+}
+
+const NO_FREE_GAMES: FreeGames = { qa: false, huroof: false };
+
+/** Never throws: a database without the function simply offers none. */
+async function loadFreeGames(): Promise<FreeGames> {
+  try {
+    const client = getSupabase() as unknown as {
+      rpc: (name: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    };
+    const { data, error } = await client.rpc('free_games_available');
+    if (error || !Array.isArray(data)) return NO_FREE_GAMES;
+    return { qa: data.includes('seen-jeem'), huroof: data.includes('huroof') };
+  } catch {
+    return NO_FREE_GAMES;
+  }
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -48,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [freeGames, setFreeGames] = useState<FreeGames>(NO_FREE_GAMES);
 
   /**
    * The profile row is the source of truth for the display name. Reading it
@@ -58,17 +86,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setEntitlement(null);
       setProfile(null);
+      setFreeGames(NO_FREE_GAMES);
       return;
     }
     const supabase = getSupabase();
-    const [ent, prof] = await Promise.all([
+    const [ent, prof, free] = await Promise.all([
       supabase.from('entitlements').select('*').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+      loadFreeGames(),
     ]);
     if (ent.error) console.warn('entitlement lookup failed', ent.error.message);
     if (prof.error) console.warn('profile lookup failed', prof.error.message);
     setEntitlement(ent.data ?? null);
     setProfile(prof.data ?? null);
+    setFreeGames(free);
   }, []);
 
   useEffect(() => {
@@ -125,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getSupabase().auth.signOut();
     setEntitlement(null);
     setProfile(null);
+    setFreeGames(NO_FREE_GAMES);
   }, []);
 
   const refreshEntitlement = useCallback(
@@ -174,6 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       entitlement,
       loading,
       canPlay: !!profile?.is_free_player || entitlementAllows(entitlement),
+      freeGames,
       signIn,
       signUp,
       signOut,
@@ -182,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshEntitlement,
     }),
     [
-      session, profile, displayName, entitlement, loading,
+      session, profile, displayName, entitlement, loading, freeGames,
       signIn, signUp, signOut, requestPasswordReset, setNewPassword, refreshEntitlement,
     ],
   );

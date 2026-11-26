@@ -70,6 +70,12 @@ export class HuroofError extends Error {
       // There is no subscription to renew; games are bought in packages.
       return 'ما عندكم ألعاب متبقية — اشتروا باقة وترجعون تلعبون.';
     }
+    if (this.raw.includes('free_play_used')) {
+      return 'لعبتكم المجانية استخدمتوها — اشتروا باقة وكمّلوا اللعب بكل الأسئلة.';
+    }
+    if (this.raw.includes('free_no_more_questions')) {
+      return 'اللعبة المجانية فيها عشرة أسئلة لكل حرف، وخلصت أسئلة هذا الحرف.';
+    }
     if (this.raw.includes('not_authenticated')) return 'سجّلوا الدخول أولاً.';
     if (this.raw.includes('hex_question_cap')) {
       return 'وصلتم أقصى عدد أسئلة لهذا الحرف في هذه اللعبة.';

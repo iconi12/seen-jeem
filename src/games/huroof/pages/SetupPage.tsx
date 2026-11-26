@@ -34,7 +34,9 @@ import '../components/game.css';
 export function SetupPage() {
   const { dispatch, setRoom } = useGame();
   const navigate = useNavigate();
-  const { refreshEntitlement, session } = useAuth();
+  const { refreshEntitlement, session, freeGames } = useAuth();
+  // The free first game: dealt from the ten sample questions per letter.
+  const free = freeGames.huroof;
   // Back from signing in: the same room (so phones that already scanned
   // stay in it — they rejoin by themselves) and the same team names.
   const [draft] = useState(() =>
@@ -191,6 +193,7 @@ export function SetupPage() {
             hostToken: ids.host,
             teamA,
             teamB,
+            free,
           });
         } catch (e) {
           // One code in a billion collides with a room that is still live.
@@ -204,6 +207,7 @@ export function SetupPage() {
             hostToken: ids.host,
             teamA,
             teamB,
+            free,
           });
         }
         cells = cellsFromLetters(started.letters);
@@ -258,6 +262,13 @@ export function SetupPage() {
             امسحوا الرمزين من الآن: واحد لمقدّم الأسئلة، وواحد للّاعبين. أسماء
             الفريقين اختيارية — اكتبوها إن حبيتم قبل ما تبدأوا.
           </p>
+
+          {free && (
+            <p className="hf-setup__free" role="note">
+              <strong>لعبتكم الأولى مجانية.</strong> فيها عشرة أسئلة تجريبية لكل حرف. كل
+              الأسئلة تنفتح مع أي باقة.
+            </p>
+          )}
 
           <Card pad="lg">
             <div className="hf-setup__teams">
@@ -360,7 +371,13 @@ export function SetupPage() {
           )}
 
           <Button size="lg" block disabled={!codes || busy} onClick={start}>
-            {busy ? 'جاري التجهيز…' : session || !useDatabase ? 'ابدأوا' : 'سجّل دخولك وابدأوا'}
+            {busy
+              ? 'جاري التجهيز…'
+              : !session && useDatabase
+                ? 'سجّل دخولك وابدأوا'
+                : free
+                  ? 'ابدأوا لعبتكم المجانية'
+                  : 'ابدأوا'}
           </Button>
 
           <p className="hf-setup__sub">

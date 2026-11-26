@@ -55,8 +55,14 @@ function NoPicture() {
 export function SetupPage() {
   const { state, dispatch } = useGame();
   const navigate = useNavigate();
-  const { refreshEntitlement, session, loading: authLoading } = useAuth();
+  const { refreshEntitlement, session, loading: authLoading, freeGames } = useAuth();
   const who = session?.user.id ?? 'anon';
+  /**
+   * The free first game: this account has nothing to play with and has not
+   * used it. The picker then offers only the categories that carry sample
+   * questions, and the board is dealt from those samples.
+   */
+  const free = freeGames.qa;
   /** The start button's row — where the ↓ arrow takes you. */
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -71,7 +77,7 @@ export function SetupPage() {
   // Usually already fetched in the background (SiteWarmup), so the picker
   // draws straight away instead of showing a spinner.
   const [categories, setCategories] = useState<CategoryOption[] | null>(
-    () => peekPickerData(who)?.categories ?? null,
+    () => peekPickerData(who, free)?.categories ?? null,
   );
   const [loadError, setLoadError] = useState('');
   const [startError, setStartError] = useState('');
@@ -79,7 +85,7 @@ export function SetupPage() {
   const [search, setSearch] = useState('');
   // The «i» on each card: its brief, and whether «تجربة الفئة» has a question.
   const [briefs, setBriefs] = useState<Map<string, CategoryBrief>>(
-    () => peekPickerData(who)?.briefs ?? new Map(),
+    () => peekPickerData(who, free)?.briefs ?? new Map(),
   );
   const [infoOpen, setInfoOpen] = useState<string | null>(null);
   const [trying, setTrying] = useState<{ id: string; name: string } | null>(null);
@@ -98,7 +104,7 @@ export function SetupPage() {
     setLoadError('');
     // With a copy in hand it stays on screen while a fresh one is fetched
     // (the «unseen» counts move after every game); without one, the spinner.
-    const have = peekPickerData(who);
+    const have = peekPickerData(who, free);
     if (have) {
       setCategories(have.categories);
       setBriefs(have.briefs);
@@ -106,7 +112,7 @@ export function SetupPage() {
       setCategories(null);
     }
     try {
-      const data = await getPickerData(who, !!have);
+      const data = await getPickerData(who, !!have, free);
       setBriefs(data.briefs);
       setCategories(data.categories);
     } catch (err) {
@@ -115,7 +121,7 @@ export function SetupPage() {
         err instanceof ApiError ? ERROR_MESSAGES_AR[err.code] : ERROR_MESSAGES_AR.unknown,
       );
     }
-  }, [who]);
+  }, [who, free]);
 
   useEffect(() => {
     // Wait to know who is asking: the counts are per account.
@@ -202,6 +208,7 @@ export function SetupPage() {
         state.teams[0].name,
         state.teams[1].name,
         state.settings,
+        free,
       );
       dispatch({ type: 'startGame', cells, gameId });
       // A game has just been spent. The counter beside the name is the
@@ -279,6 +286,13 @@ export function SetupPage() {
               <p className="sj-setup__sub">ستّ فئات، ستّة أسئلة لكل فئة</p>
             </div>
           </div>
+
+          {free && (
+            <p className="sj-freegame" role="note">
+              <strong>لعبتك الأولى مجانية.</strong> هذي فئات وأسئلة تجريبية تجرّب فيها
+              اللعبة. باقي الفئات وكل الأسئلة تنفتح مع أي باقة.
+            </p>
+          )}
 
           {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
           {!loadError && !categories && <Spinner label="جارٍ تحميل الفئات…" />}
@@ -470,7 +484,13 @@ export function SetupPage() {
 
         <div className="sj-setup__actions" ref={actionsRef}>
           <Button size="lg" disabled={!ready || starting} onClick={() => void start()}>
-            {starting ? 'جارٍ التحضير…' : session ? 'ابدأ اللعب' : 'سجّل دخولك وابدأ'}
+            {starting
+              ? 'جارٍ التحضير…'
+              : !session
+                ? 'سجّل دخولك وابدأ'
+                : free
+                  ? 'ابدأ لعبتك المجانية'
+                  : 'ابدأ اللعب'}
           </Button>
           {!ready && <span className="sj-setup__hint">اختر 6 فئات للبدء</span>}
           <span className="sj-setup__spacer" />

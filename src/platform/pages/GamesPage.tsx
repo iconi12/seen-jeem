@@ -93,7 +93,8 @@ function GameCard({ game }: { game: GameEntry }) {
 }
 
 export function GamesPage() {
-  const { entitlement, session, profile } = useAuth();
+  const { entitlement, session, profile, freeGames } = useAuth();
+  const hasFree = freeGames.qa || freeGames.huroof;
   const games = entitlement?.games_remaining ?? 0;
 
   // `catalog`, not `games` — that name is already the player's remaining
@@ -115,7 +116,9 @@ export function GamesPage() {
             ? 'اختاروا اللعبة وجهّزوها — تسجيل الدخول يكون لما تبدأون.'
             : profile?.is_free_player
               ? 'اختاروا اللعبة. حسابكم مجاني — العبوا كل الألعاب بلا حدود.'
-              : `اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن ${ar(games)}.`}
+              : games === 0 && hasFree
+                ? 'اختاروا اللعبة. لعبتكم الأولى مجانية بأسئلة تجريبية — جرّبوها.'
+                : `اختاروا اللعبة. كل لعبة تُحتسب من رصيدكم — عندكم الآن ${ar(games)}.`}
         </p>
 
         <div className="games__grid">

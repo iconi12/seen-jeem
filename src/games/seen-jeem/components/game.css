@@ -344,6 +344,16 @@
   color: var(--brand-deep);
   margin: 0;
 }
+/* The free first game: says what the shorter picker is. */
+.sj-freegame {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-size: 15px;
+  line-height: 1.7;
+}
 /* On a section the players cannot see — shown to an admin only. */
 .sj-catsection__hidden {
   font-size: 12px;

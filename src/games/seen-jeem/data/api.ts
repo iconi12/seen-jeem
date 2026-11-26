@@ -34,6 +34,8 @@ export type ApiErrorCode =
   | 'duplicate_categories'
   | 'category_needs_two_questions_per_level'
   | 'unknown_or_inactive_category'
+  | 'free_play_used'
+  | 'category_has_no_sample'
   | 'too_many_reports'
   | 'unknown';
 
@@ -53,6 +55,8 @@ const KNOWN: ApiErrorCode[] = [
   'duplicate_categories',
   'category_needs_two_questions_per_level',
   'unknown_or_inactive_category',
+  'free_play_used',
+  'category_has_no_sample',
   'too_many_reports',
 ];
 
@@ -73,6 +77,8 @@ export const ERROR_MESSAGES_AR: Record<ApiErrorCode, string> = {
   category_needs_two_questions_per_level:
     'إحدى الفئات لا تحتوي على أسئلة كافية. اختر فئة أخرى.',
   unknown_or_inactive_category: 'إحدى الفئات لم تعد متاحة. حدّث الصفحة وحاول مجدداً.',
+  free_play_used: 'لعبتك المجانية استخدمتها — اشتر باقة وكمّل اللعب بكل الأسئلة.',
+  category_has_no_sample: 'إحدى الفئات مو متاحة في اللعبة المجانية. حدّث الصفحة واختر غيرها.',
   too_many_reports: 'أرسلت بلاغات كثيرة خلال ساعة. جرّب بعد شوي.',
   unknown: 'حدث خطأ غير متوقّع. حاول مرة أخرى.',
 };
