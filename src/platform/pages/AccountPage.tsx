@@ -10,7 +10,10 @@ import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
 import { listGames, type GameSummary } from '../lib/history';
 import { gamesSummary, type GamesSummary } from '../lib/checkout';
+import { AccountPhone } from './AccountPhone';
+import { AccountDelete } from './AccountDelete';
 import './AccountPage.css';
+import '../auth/AuthPage.css';
 
 /**
  * حسابي.
@@ -116,6 +119,8 @@ export function AccountPage() {
           </div>
         </section>
 
+        <AccountPhone />
+
         {/* ── The numbers ── */}
         <div className="acct-stats">
           <div className="acct-stat acct-stat--main">
@@ -202,6 +207,8 @@ export function AccountPage() {
 
           <MyOrders />
         </div>
+        {/* Last on the page, and quiet: it is not something to press by accident. */}
+        <AccountDelete />
       </main>
 
       <Footer />

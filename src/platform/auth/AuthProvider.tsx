@@ -28,13 +28,24 @@ interface AuthContextValue {
    */
   freeGames: FreeGames;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  signUp: (
+    email: string,
+    password: string,
+    displayName: string,
+    /** Optional mobile number (not verified) and the agreement to be messaged on it. */
+    contact?: { phone: string; marketing: boolean },
+  ) => Promise<void>;
   signOut: () => Promise<void>;
   /** «نسيت كلمة المرور»: emails a link to /reset-password (via Resend, set up in Supabase). */
   requestPasswordReset: (email: string) => Promise<void>;
   /** Sets a new password for the signed-in account — after following that link. */
   setNewPassword: (password: string) => Promise<void>;
   refreshEntitlement: () => Promise<void>;
+  /**
+   * «حذف الحساب»: deletes the signed-in account for good (the database
+   * keeps paid orders, unlinked) and signs this browser out.
+   */
+  deleteAccount: () => Promise<void>;
 }
 
 export interface FreeGames {
@@ -128,11 +139,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = useCallback(
-    async (email: string, password: string, displayName: string) => {
+    async (
+      email: string,
+      password: string,
+      displayName: string,
+      contact?: { phone: string; marketing: boolean },
+    ) => {
       const { error } = await getSupabase().auth.signUp({
         email,
         password,
-        options: { data: { display_name: displayName } },
+        options: {
+          // handle_new_user() reads these into the profile row.
+          data: {
+            display_name: displayName,
+            ...(contact?.phone
+              ? { phone: contact.phone, phone_marketing: contact.marketing }
+              : {}),
+          },
+        },
       });
       if (error) throw error;
     },
@@ -154,6 +178,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await getSupabase().auth.signOut();
+    setEntitlement(null);
+    setProfile(null);
+    setFreeGames(NO_FREE_GAMES);
+  }, []);
+
+  const deleteAccount = useCallback(async () => {
+    const supabase = getSupabase();
+    const client = supabase as unknown as {
+      rpc: (name: string) => PromiseLike<{ error: { message: string } | null }>;
+    };
+    const { error } = await client.rpc('delete_my_account');
+    if (error) throw new Error(error.message);
+    // The account no longer exists, so there is nothing on the server to
+    // sign out of: only this browser's copy of the session is dropped.
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    setSession(null);
     setEntitlement(null);
     setProfile(null);
     setFreeGames(NO_FREE_GAMES);
@@ -213,10 +253,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       setNewPassword,
       refreshEntitlement,
+      deleteAccount,
     }),
     [
       session, profile, displayName, entitlement, loading, freeGames,
       signIn, signUp, signOut, requestPasswordReset, setNewPassword, refreshEntitlement,
+      deleteAccount,
     ],
   );
 

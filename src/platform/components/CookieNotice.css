@@ -28,8 +28,16 @@
   color: var(--brand);
   font-weight: 700;
 }
+/* The two answers, one above the other beside the text. */
+.cnotice__actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .cnotice__ok {
   flex: none;
+  white-space: nowrap;
 }
 @keyframes cnotice-in {
   from {
@@ -47,5 +55,15 @@
     inset-inline: 10px;
     bottom: max(10px, env(safe-area-inset-bottom));
     max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  /* On a phone the answers sit side by side under the text. */
+  .cnotice__actions {
+    flex-direction: row;
+  }
+  .cnotice__actions .cnotice__ok {
+    flex: 1;
   }
 }

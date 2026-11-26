@@ -7,6 +7,7 @@ import { RequireAuth } from '@platform/auth/RequireAuth';
 import { HubPage } from '@platform/pages/HubPage';
 import { GamesPage } from '@platform/pages/GamesPage';
 import { LegalPage } from '@platform/pages/LegalPage';
+import { CookiesPage } from '@platform/pages/CookiesPage';
 import { NotFoundPage } from '@platform/pages/NotFoundPage';
 import { AboutPage } from '@platform/pages/AboutPage';
 import { lazyPage, warmPages } from '@platform/lib/lazyPage';
@@ -89,6 +90,8 @@ export function App() {
         {/* Public: the terms have to be readable before an account exists. */}
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+        {/* Public: where the answer to the notice is seen and changed. */}
+        <Route path="/cookies" element={<CookiesPage />} />
         {/* Public: anyone can write to us, signed in or not. */}
         <Route path="/contact" element={<ContactPage />} />
         {/* Public: who runs the site, before anyone is asked to pay. */}

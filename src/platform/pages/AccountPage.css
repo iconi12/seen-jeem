@@ -308,3 +308,140 @@
     grid-template-areas: 'top' 'score' 'cats' 'action';
   }
 }
+
+/* ── رقم الجوال ── */
+.acct-phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.acct-phone__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-width: 0;
+}
+.acct-phone__label {
+  font-weight: 700;
+}
+.acct-phone__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.acct-phone__note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.acct-phone__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+}
+.acct-phone__agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.acct-phone__agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--brand);
+}
+.acct-phone__actions {
+  display: flex;
+  gap: 10px;
+}
+@media (max-width: 767px) {
+  .acct-phone {
+    flex-wrap: wrap;
+    padding: 16px 18px;
+  }
+}
+
+/* ── حذف الحساب ── */
+.acct-delete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 16px 24px;
+  border: 1px dashed var(--brand-border);
+  border-radius: var(--r-xl);
+}
+.acct-delete__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-width: 0;
+}
+.acct-delete__label {
+  font-weight: 700;
+}
+.acct-delete__note {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.acct-delete--open {
+  border-style: solid;
+  border-color: var(--danger);
+  background: var(--surface);
+}
+.acct-delete__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 520px;
+}
+.acct-delete__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+.acct-delete__list {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+.acct-delete__list b {
+  color: var(--danger);
+}
+.acct-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.acct-delete__go {
+  background: var(--danger);
+  color: #fff;
+}
+.acct-delete__go:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 767px) {
+  .acct-delete {
+    flex-wrap: wrap;
+    padding: 16px 18px;
+  }
+}

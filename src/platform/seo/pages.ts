@@ -96,6 +96,13 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     description:
       'وش البيانات اللي نجمعها في فطنة وليش، مع مين نشاركها، وكم نحتفظ فيها، وحقوقك وفق نظام حماية البيانات الشخصية في السعودية.',
   },
+  {
+    path: '/cookies',
+    file: 'cookies.html',
+    title: 'فطنة — ملفات الارتباط واختياراتك',
+    description:
+      'وش يحفظ موقع فطنة على جهازك عشان يشتغل، واختيارك في استقبال العروض والتذكيرات على الواتساب — تشوفه وتغيّره من هنا متى ما بغيت.',
+  },
 ];
 
 export function findPublicPage(pathname: string): PublicPage | undefined {

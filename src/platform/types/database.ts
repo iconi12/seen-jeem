@@ -84,6 +84,13 @@ export interface ProfileRow {
    * editor only. Missing before free-players-apply.sql.
    */
   is_free_player?: boolean;
+  /**
+   * Mobile number, +9665XXXXXXXX. Optional and NOT verified. Missing
+   * before profile-phone-apply.sql.
+   */
+  phone?: string | null;
+  /** Agreed to offers and reminders on that number. */
+  phone_marketing_ok?: boolean;
 }
 
 export interface Database {

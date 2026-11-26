@@ -20,7 +20,13 @@ function vendorChunk(id: string): string | undefined {
 
 export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react()],
-  build: isSsrBuild ? {} : { rollupOptions: { output: { manualChunks: vendorChunk } } },
+  build: {
+    // Small files are normally written INTO the script. The country flags
+    // (PhoneField.tsx) are 250 small files: inlined, they would all be
+    // downloaded to show one. Kept as files, only the flags on screen are.
+    assetsInlineLimit: (file: string) => (file.includes('country-flag-icons') ? false : undefined),
+    ...(isSsrBuild ? {} : { rollupOptions: { output: { manualChunks: vendorChunk } } }),
+  },
   // Files are written into this folder from outside the editor (by Claude,
   // through the desktop app). Native file events on Windows can miss those
   // writes, and then the page never updates until the dev server is

@@ -66,6 +66,9 @@ export function Footer() {
           <Link className="pfooter__link" to="/privacy">
             الخصوصية
           </Link>
+          <Link className="pfooter__link" to="/cookies">
+            ملفات الارتباط
+          </Link>
           <Link className="pfooter__link" to="/contact">
             تواصل معنا
           </Link>

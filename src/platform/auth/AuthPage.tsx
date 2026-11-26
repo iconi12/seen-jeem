@@ -5,6 +5,8 @@ import { Footer, TopBar } from '../components/Shell';
 import { PasswordField } from '../components/PasswordField';
 import { SetupNotice } from '../components/Feedback';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { PhoneField, type PhoneValue } from '../components/PhoneFieldLazy';
+import { offersAgreed } from '../lib/offersChoice';
 import { useAuth } from './AuthProvider';
 import './AuthPage.css';
 
@@ -29,6 +31,10 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  // Not required, and not verified: kept for offers and reminders later.
+  // Whether they agreed to those is their answer to the notice at the
+  // bottom of the site («تمام» / «فقط المهم»), read when the account is made.
+  const [phone, setPhone] = useState<PhoneValue>({ country: 'SA', national: '' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,10 +52,27 @@ export function AuthPage({ mode }: { mode: Mode }) {
     e.preventDefault();
     setError('');
     setNotice('');
+    // Said here rather than dropped silently: a typo in a number they
+    // meant to give is worth one more look before the account exists.
+    const typedPhone = phone.national.trim();
+    // The number rules arrive with the field (see PhoneFieldLazy).
+    const cleaned =
+      isSignUp && typedPhone
+        ? (await import('../lib/phone')).cleanPhone(typedPhone, phone.country)
+        : null;
+    if (isSignUp && typedPhone && !cleaned) {
+      setError('اكتب رقم جوال صحيح للدولة اللي اخترتها — أو اترك الخانة فاضية.');
+      return;
+    }
     setBusy(true);
     try {
       if (isSignUp) {
-        await signUp(email.trim(), password, displayName.trim());
+        await signUp(
+          email.trim(),
+          password,
+          displayName.trim(),
+          cleaned ? { phone: cleaned, marketing: offersAgreed() } : undefined,
+        );
         setNotice('أنشئ حسابك. إذا طُلب تأكيد البريد، راجع صندوق الوارد ثم سجّل الدخول.');
       } else {
         await signIn(email.trim(), password);
@@ -110,6 +133,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 required
               />
             </div>
+
+            {isSignUp && (
+              <div>
+                <PhoneField label="رقم الجوال" value={phone} onChange={setPhone} />
+              </div>
+            )}
 
             {!isSignUp && (
               <p className="auth__forgot">

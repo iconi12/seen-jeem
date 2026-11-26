@@ -109,3 +109,9 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/first_game_free.test
 
 echo "▸ tests: the preview question stays out of paid games"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/preview_paid.test.sql"
+
+echo "▸ tests: a mobile number on the account"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/profile_phone.test.sql"
+
+echo "▸ tests: deleting an account"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/delete_account.test.sql"
