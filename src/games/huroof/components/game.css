@@ -533,6 +533,30 @@
   background: var(--page);
   text-align: center;
 }
+/* The chosen letter, in the upper right corner of the phone, in the
+   player's own team colour. `right`, not inline-end: the corner is a place
+   on the glass, whatever way the text runs. */
+.hf-player__letter {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  width: 84px;
+  height: 84px;
+  z-index: 5;
+}
+.hf-player__letter--A polygon {
+  fill: var(--hf-a);
+}
+.hf-player__letter--B polygon {
+  fill: var(--hf-b);
+}
+.hf-player__letter text {
+  font-size: 46px;
+  font-weight: 800;
+  fill: var(--on-team);
+  user-select: none;
+}
+
 .hf-buzzer {
   width: min(280px, 74vw);
   aspect-ratio: 1;

@@ -6,6 +6,7 @@ import { RoomStatusBar } from '../components/RoomStatusBar';
 import { resolveTransport } from '../room/transport';
 import type { RoomMessage } from '../room/channel';
 import { getPlayerId, isUsableName } from '../lib/players';
+import { hexPoints } from '../lib/hex';
 import { useBell, useBellOn } from '../lib/useBell';
 import { DEFAULT_TEAM_NAMES, TEAMS, type Team } from '../types';
 import '../components/game.css';
@@ -374,8 +375,27 @@ export function JoinPage() {
     );
   }
 
+  // The letter being played, for the corner of the phone: a player looking
+  // down at the buzzer should not have to look up to know what was chosen.
+  const letter =
+    open && state && state.active !== null ? (state.cells[state.active]?.letter ?? null) : null;
+
   return wrap(
     <div className="hf-player">
+      {letter && (
+        <svg
+          className={`hf-player__letter hf-player__letter--${team}`}
+          viewBox="0 0 100 100"
+          role="img"
+          aria-label={`الحرف ${letter}`}
+        >
+          <polygon points={hexPoints(50, 50, 48)} />
+          <text x={50} y={50} dominantBaseline="central" textAnchor="middle">
+            {letter}
+          </text>
+        </svg>
+      )}
+
       <p className="hf-q__hint">
         {!state
           ? 'جاري الاتصال…'
