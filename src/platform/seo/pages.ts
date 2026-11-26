@@ -30,7 +30,8 @@ export interface PublicPage {
 export const HOME: PublicPage = {
   path: '/',
   file: 'index.html',
-  title: 'فطنة — ألعاب جماعية للعائلة والشلة على شاشة وحدة',
+  // The name alone — the owner's choice. The other pages keep «فطنة — …».
+  title: 'فطنة',
   // «ftnah.com» is in here on purpose. The home page said «فطنة» everywhere
   // and the address nowhere, so a search for the address itself brought up
   // the terms and privacy pages — the ones that happen to spell it out.
