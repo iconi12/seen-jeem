@@ -15,7 +15,9 @@ import './CookiesPage.css';
  *
  * Two things, and only the second is a choice:
  *   • what the site keeps on the device to work — always on;
- *   • offers and reminders on their WhatsApp number — «تمام» or «فقط المهم».
+ *   • being contacted on their mobile number — «تمام» or «فقط المهم». The
+ *     page words it broadly on purpose (the owner's choice); what is stored
+ *     is the same agreement the notice asks for.
  *
  * Saving here does what answering the notice does: it is kept on this
  * browser, and an account that is signed in with a number has its stored
@@ -55,8 +57,8 @@ export function CookiesPage() {
       !synced
         ? 'حفظنا اختيارك على هذا المتصفح، بس ما قدرنا نحدّث حسابك. حاول مرة ثانية.'
         : picked === 'all'
-          ? 'تم. توصلك العروض والتذكيرات على واتساب رقم جوالك.'
-          : 'تم. ما راح نرسل لك عروض.',
+          ? 'تم. حفظنا موافقتك على الاستخدامات الأخرى.'
+          : 'تم. نكتفي بالأساسية.',
     );
   }
 
@@ -70,12 +72,13 @@ export function CookiesPage() {
         <header className="legal__head">
           <h1 className="legal__title">ملفات الارتباط واختياراتك</h1>
           <p className="legal__updated">
-            هنا تشوف وش وافقت عليه في الإشعار أسفل الموقع، وتغيّره متى ما بغيت.
+            نستخدم ملفات تعريف الارتباط الأساسية لتشغيل الموقع، ونطلب موافقتك على الاستخدامات
+            الأخرى. هنا تشوف اختيارك وتغيّره متى ما بغيت.
           </p>
         </header>
 
         <section className="legal__section">
-          <h2>الضروري لتشغيل الموقع</h2>
+          <h2>الأساسية</h2>
           <p>
             نحفظ على جهازك اللي يحتاجه الموقع عشان يشتغل: تسجيل دخولك، سلة المشتريات، واللعبة
             الجارية. ما نستخدم إعلانات ولا أدوات تتبّع. هذا الجزء <b>مفعّل دايماً</b> وما يمكن
@@ -85,13 +88,13 @@ export function CookiesPage() {
         </section>
 
         <section className="legal__section">
-          <h2>العروض والتذكيرات على الواتساب</h2>
+          <h2>الاستخدامات الأخرى</h2>
           <p>
-            إذا وافقت، نرسل لك العروض والخصومات والتذكيرات على واتساب رقم الجوال المسجّل في حسابك.
-            إذا ما وافقت، ما نرسل لك شي منها.
+            نطلب موافقتك على الاستخدامات الأخرى، مثل حفظ تفضيلاتك والتواصل معك على رقم الجوال
+            المسجّل في حسابك. إذا ما وافقت، نكتفي بالأساسية.
           </p>
 
-          <div className="ckchoice" role="radiogroup" aria-label="العروض والتذكيرات">
+          <div className="ckchoice" role="radiogroup" aria-label="الاستخدامات الأخرى">
             <label className={`ckchoice__opt${picked === 'all' ? ' is-on' : ''}`}>
               <input
                 type="radio"
@@ -101,7 +104,7 @@ export function CookiesPage() {
               />
               <span>
                 <b>تمام</b>
-                <span className="ckchoice__sub">أوافق على استقبال العروض والتذكيرات.</span>
+                <span className="ckchoice__sub">أوافق على الأساسية والاستخدامات الأخرى.</span>
               </span>
             </label>
             <label className={`ckchoice__opt${picked === 'essential' ? ' is-on' : ''}`}>
@@ -113,7 +116,7 @@ export function CookiesPage() {
               />
               <span>
                 <b>فقط المهم</b>
-                <span className="ckchoice__sub">بدون عروض. الضروري لتشغيل الموقع بس.</span>
+                <span className="ckchoice__sub">الأساسية لتشغيل الموقع بس.</span>
               </span>
             </label>
           </div>
@@ -123,7 +126,7 @@ export function CookiesPage() {
               ? 'اختيارك الحالي: تمام.'
               : saved === 'essential'
                 ? 'اختيارك الحالي: فقط المهم.'
-                : 'ما اخترت للحين — وما نرسل عروض لين تختار «تمام».'}
+                : 'ما اخترت للحين — ونكتفي بالأساسية لين تختار «تمام».'}
           </p>
 
           <div className="ckchoice__actions">

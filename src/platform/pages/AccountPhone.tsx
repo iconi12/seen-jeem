@@ -72,13 +72,13 @@ export function AccountPhone() {
               </bdi>
               <span className="acct-phone__note">
                 {profile?.phone_marketing_ok
-                  ? 'توصلك العروض والتذكيرات على هذا الرقم.'
-                  : 'ما راح نرسل لك عروض على هذا الرقم.'}
+                  ? 'وافقت إننا نتواصل معك على هذا الرقم.'
+                  : 'ما راح نتواصل معك على هذا الرقم.'}
               </span>
             </>
           ) : (
             <span className="acct-phone__note">
-              ما أضفت رقم. أضفه عشان توصلك العروض والخصومات على جوالك.
+              ما أضفت رقم جوال لحسابك.
             </span>
           )}
         </div>
@@ -97,7 +97,7 @@ export function AccountPhone() {
         </div>
         <label className="acct-phone__agree">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          <span>أوافق على استقبال العروض والتذكيرات على واتساب هذا الرقم.</span>
+          <span>أوافق إن فطنة تتواصل معي على هذا الرقم.</span>
         </label>
         <p className="acct-phone__note">اترك الخانة فاضية واحفظ إذا تبي تحذف رقمك.</p>
         {error && (

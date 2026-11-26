@@ -13,8 +13,12 @@ import './CookieNotice.css';
  * advertising and no tracking (details on /privacy, «ما يُحفظ على جهازك»;
  * keep the two saying the same thing) — and it asks one thing:
  *
- *   «تمام»       they agree to offers and reminders on their WhatsApp number
- *   «فقط المهم»  no offers
+ *   «تمام»       they agree to the other uses — their preferences, and
+ *                being contacted on their mobile number
+ *   «فقط المهم»  the essential only
+ *
+ * The wording is broad on purpose (the owner's choice); /cookies and the
+ * privacy page say what the other uses are.
  *
  * The answer is what a sign-up on this browser records as the account's
  * agreement, and an account that is signed in with a number has its stored
@@ -54,15 +58,12 @@ export function CookieNotice() {
   };
 
   return (
-    <div className="cnotice" role="region" aria-label="ملفات تعريف الارتباط والعروض">
+    <div className="cnotice" role="region" aria-label="ملفات تعريف الارتباط">
       <p className="cnotice__text">
-        نحفظ على جهازك الضروري بس لتشغيل الموقع: تسجيل دخولك، السلة، واللعبة الجارية. ما نستخدم
-        إعلانات ولا أدوات تتبّع. بضغطك «تمام» توافق إننا نرسل لك العروض والتذكيرات على واتساب
-        رقم جوالك، و«فقط المهم» يعني بدون عروض. تقدر تغيّر اختيارك متى ما بغيت من{' '}
+        نستخدم ملفات الارتباط الأساسية لتشغيل الموقع، ونطلب موافقتك على غيرها.{' '}
         <Link to="/cookies" className="cnotice__link">
-          صفحة ملفات الارتباط
+          التفاصيل
         </Link>
-        .
       </p>
       <div className="cnotice__actions">
         <button
