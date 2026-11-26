@@ -74,7 +74,7 @@ export class HuroofError extends Error {
       return 'لعبتكم المجانية استخدمتوها — اشتروا باقة وكمّلوا اللعب بكل الأسئلة.';
     }
     if (this.raw.includes('free_no_more_questions')) {
-      return 'اللعبة المجانية فيها عشرة أسئلة لكل حرف، وخلصت أسئلة هذا الحرف.';
+      return 'خلصت الأسئلة التجريبية لهذا الحرف في اللعبة المجانية.';
     }
     if (this.raw.includes('not_authenticated')) return 'سجّلوا الدخول أولاً.';
     if (this.raw.includes('hex_question_cap')) {
@@ -113,7 +113,7 @@ export async function startGame(input: {
   teamA: string;
   teamB: string;
   /**
-   * The demo. Deals the ten sample questions per letter, in an order fixed
+   * The demo. Deals the sample questions of each letter, in an order fixed
    * by the content rather than by the moment — so a second account gets the
    * identical board and the free tier cannot be farmed with a new email.
    */

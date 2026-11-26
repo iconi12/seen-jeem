@@ -35,7 +35,7 @@ export function SetupPage() {
   const { dispatch, setRoom } = useGame();
   const navigate = useNavigate();
   const { refreshEntitlement, session, freeGames } = useAuth();
-  // The free first game: dealt from the ten sample questions per letter.
+  // The free first game: dealt from each letter's sample questions.
   const free = freeGames.huroof;
   // Back from signing in: the same room (so phones that already scanned
   // stay in it — they rejoin by themselves) and the same team names.
@@ -265,7 +265,7 @@ export function SetupPage() {
 
           {free && (
             <p className="hf-setup__free" role="note">
-              <strong>لعبتكم الأولى مجانية.</strong> فيها عشرة أسئلة تجريبية لكل حرف. كل
+              <strong>لعبتكم الأولى مجانية.</strong> فيها خمسة أسئلة تجريبية لكل حرف. كل
               الأسئلة تنفتح مع أي باقة.
             </p>
           )}

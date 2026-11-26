@@ -408,13 +408,13 @@ end $$;
 \echo
 \echo '-- حروف: the sample formula -----------------------------'
 
--- min(10, total − 10): the paid deal always keeps a full ten-candidate
+-- min(5, total − 10): the paid deal always keeps a full ten-candidate
 -- shortlist, and a thin letter gives a partial sample rather than none.
 do $$
 declare
   v_n     integer;
   v_cases integer[] := array[8, 10, 15, 20, 30];
-  v_want  integer[] := array[0,  0,  5, 10, 10];
+  v_want  integer[] := array[0,  0,  5,  5,  5];
   i       integer;
   v_let   text[] := array['ا', 'ب', 'ت', 'ج', 'ح'];
 begin
@@ -478,8 +478,8 @@ begin
     'a later upload adds to the letter''s sample and never moves what was there');
   perform test_assert(
     (select count(*) from public.questions
-      where game = 'huroof' and is_sample and answer_letter = 'ت') = 10,
-    'and tops it up to the full ten now that the letter can afford it');
+      where game = 'huroof' and is_sample and answer_letter = 'ت') = 5,
+    'and tops it up to the full five now that the letter can afford it');
 end $$;
 
 \echo
