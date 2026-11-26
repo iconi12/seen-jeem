@@ -37,9 +37,9 @@ export function AccountNav() {
   const games = entitlement?.games_remaining ?? 0;
   // Friends and family: no balance to count down.
   const unlimited = !!profile?.is_free_player;
-  // A new account's free first game (one per game that offers it). Only
-  // ever set while there is no balance, so the two never add up.
-  const freeCount = (freeGames.qa ? 1 : 0) + (freeGames.huroof ? 1 : 0);
+  // A new account's free first game: ONE game, spent on either game.
+  // Only ever set while there is no balance, so the two never add up.
+  const freeCount = freeGames.qa || freeGames.huroof ? 1 : 0;
   const shown = games > 0 ? games : freeCount;
 
   return (
@@ -59,7 +59,7 @@ export function AccountNav() {
             unlimited
               ? 'ألعاب بلا حدود'
               : games === 0 && freeCount > 0
-                ? 'ألعابك المجانية التجريبية'
+                ? 'لعبتك المجانية التجريبية'
                 : 'الألعاب المتاحة'
           }
         >

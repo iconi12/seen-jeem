@@ -515,7 +515,8 @@ declare
   v_two jsonb;
   v_leak integer;
 begin
-  delete from public.free_plays where game = 'huroof';
+  -- All of them: the free game is one per account across both games.
+  delete from public.free_plays;
 
   v_one := public.huroof_start('AAAAA2', 'TOKENTOKENTOKENTOKEN22', 'أ', 'ب', 10::smallint, true);
   perform test_assert(v_one ? 'game_id', 'the free حروف game starts');

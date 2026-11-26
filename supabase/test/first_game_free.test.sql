@@ -90,6 +90,10 @@ begin
   end;
   perform test_assert(v_ok, 'and a full game still needs a purchase');
 
+  -- One free game per account: spent on السوال و جوابة, حروف is closed too.
+  perform test_assert(public.free_games_available() = '{}',
+    'with the free game used, neither game is on offer');
+
   -- ── حروف: offered only while its samples can fill a board ──
   perform set_config('test.user_id', v_b::text, false);
   perform test_assert(
@@ -99,6 +103,19 @@ begin
     'the free حروف game is offered exactly when enough letters carry samples');
   perform test_assert((public.free_games_available() @> array['seen-jeem']),
     'and a second new account has its own free السوال و جوابة game');
+
+  -- Spent on حروف instead (as the trigger records it): السوال و جوابة is closed.
+  insert into public.free_plays (user_id, game, game_id)
+  values (v_b, 'huroof', (v_out ->> 'game_id')::uuid);
+  perform test_assert(public.free_games_available() = '{}',
+    'a free game used on حروف leaves nothing on offer');
+  v_ok := false;
+  begin
+    perform public.create_game(v_cats, 'أ', 'ب', '{}'::jsonb, true);
+  exception when others then
+    v_ok := sqlerrm like '%free_play_used%';
+  end;
+  perform test_assert(v_ok, 'and a free السوال و جوابة game is then refused');
 
   -- ── An account with games to spend plays the full questions ──
   update public.entitlements set games_remaining = 2 where user_id = v_c;
