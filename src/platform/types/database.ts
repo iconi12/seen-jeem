@@ -29,6 +29,11 @@ export interface ListCategoriesRow {
   total_count: number;
   unseen_count: number;
   is_playable: boolean;
+  /**
+   * False only for an admin looking at a section the players cannot see.
+   * Absent on a database that has not had the migration yet.
+   */
+  section_published?: boolean;
 }
 
 export interface BuildBoardRow {

@@ -84,6 +84,8 @@ export interface CategoryOption {
   letter: string;
   sectionId: string | null;
   sectionTitle: string | null;
+  /** True when only an admin is shown this: its section is not published. */
+  sectionHidden: boolean;
   totalCount: number;
   unseenCount: number;
   isPlayable: boolean;
@@ -111,6 +113,7 @@ export async function listCategories(free = false): Promise<CategoryOption[]> {
     imageUrl: smallImage(r.image_url),
     sectionId: r.section_id,
     sectionTitle: r.section_title,
+    sectionHidden: r.section_published === false,
     totalCount: r.total_count,
     unseenCount: r.unseen_count,
     isPlayable: r.is_playable,

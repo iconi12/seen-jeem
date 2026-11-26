@@ -344,6 +344,16 @@
   color: var(--brand-deep);
   margin: 0;
 }
+/* On a section the players cannot see — shown to an admin only. */
+.sj-catsection__hidden {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px dashed currentColor;
+  color: var(--brand-deep);
+  white-space: nowrap;
+}
 .sj-catsection__line {
   flex: 1;
   height: 1px;

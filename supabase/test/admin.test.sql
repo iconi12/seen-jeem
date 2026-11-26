@@ -374,9 +374,30 @@ begin
 
   update public.category_sections set is_published = false where id = v_sec;
 
+  -- The admin still sees it, marked, so the questions can be played
+  -- through before anybody else can reach them.
+  perform test_assert(
+    (select not section_published from public.list_categories() where slug = v_slug),
+    'an admin sees the unpublished class in the picker, marked unpublished');
+  perform test_assert(
+    exists (select 1 from public.category_briefs() where category_id = (v_cat ->> 'id')::uuid),
+    'and its brief');
+
+  update public.profiles set is_admin = false
+   where id = '11111111-1111-1111-1111-111111111111';
+
   perform test_assert(
     not exists (select 1 from public.list_categories() where slug = v_slug),
     'unpublishing the class hides its categories from players');
+  perform test_assert(
+    not exists (select 1 from public.category_briefs() where category_id = (v_cat ->> 'id')::uuid),
+    'and their briefs');
+  perform test_assert(
+    (select bool_and(section_published) from public.list_categories()),
+    'a player is only ever shown published classes');
+
+  update public.profiles set is_admin = true
+   where id = '11111111-1111-1111-1111-111111111111';
 
   perform test_assert(
     (select count(*) from jsonb_array_elements(public.admin_list_content()) s

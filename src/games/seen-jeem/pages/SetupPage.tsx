@@ -157,11 +157,18 @@ export function SetupPage() {
     if (!categories) return [];
     const q = search.trim();
     const playable = categories.filter((c) => c.isPlayable && (!q || c.name.includes(q)));
-    const bySection = new Map<string, { title: string; cards: CategoryOption[] }>();
+    const bySection = new Map<
+      string,
+      { title: string; hidden: boolean; cards: CategoryOption[] }
+    >();
     for (const c of playable) {
       const key = c.sectionId ?? 'other';
       if (!bySection.has(key)) {
-        bySection.set(key, { title: c.sectionTitle ?? 'أخرى', cards: [] });
+        bySection.set(key, {
+          title: c.sectionTitle ?? 'أخرى',
+          hidden: c.sectionHidden,
+          cards: [],
+        });
       }
       bySection.get(key)!.cards.push(c);
     }
@@ -294,6 +301,11 @@ export function SetupPage() {
                 <section className="sj-catsection" key={group.id}>
                   <div className="sj-catsection__head">
                     <h2 className="sj-catsection__title">{group.title}</h2>
+                    {/* Only an admin is ever sent a hidden section, and must
+                        be able to tell it from what the players see. */}
+                    {group.hidden && (
+                      <span className="sj-catsection__hidden">غير منشور — تشوفه انت بس</span>
+                    )}
                     <span className="sj-catsection__line" />
                   </div>
                   <div className="sj-catgrid">
