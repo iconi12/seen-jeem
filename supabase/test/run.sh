@@ -106,3 +106,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/free_players.test.sq
 
 echo "▸ tests: the first game is free"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/first_game_free.test.sql"
+
+echo "▸ tests: the preview question stays out of paid games"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/preview_paid.test.sql"
