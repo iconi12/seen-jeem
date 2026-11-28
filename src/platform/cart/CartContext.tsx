@@ -4,9 +4,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useAuth } from '../auth/AuthProvider';
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 
 /**
  * The basket.
@@ -76,6 +79,41 @@ export function CartProvider({ children }: { children: ReactNode }) {
       /* private mode — the basket just does not survive a refresh */
     }
   }, [lines]);
+
+  /**
+   * A signed-in account's basket is also kept on the server (sync_basket),
+   * from the first thing added — that is how the admin panel can count
+   * baskets before «ادفع» is pressed. Sent a moment after the basket stops
+   * changing, and once on sign-in so a basket filled while signed out is
+   * counted from then. Ids and quantities only; the server prices it.
+   * Never throws: a database without the function simply keeps nothing.
+   */
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  // An EMPTY basket is only reported when this browser emptied it. Opening
+  // the site on a second device, whose own basket is empty, must not wipe
+  // the one being filled on the first.
+  const hadItems = useRef(false);
+  useEffect(() => {
+    if (!userId || !isSupabaseConfigured) return;
+    if (lines.length > 0) hadItems.current = true;
+    else if (!hadItems.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const client = getSupabase() as unknown as {
+          rpc: (name: string, args: Record<string, unknown>) => PromiseLike<unknown>;
+        };
+        void Promise.resolve(
+          client.rpc('sync_basket', {
+            p_items: lines.map((l) => ({ package_id: l.packageId, quantity: l.quantity })),
+          }),
+        ).catch(() => {});
+      } catch {
+        /* not kept */
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [lines, userId]);
 
   const add = useCallback((packageId: string, quantity = 1) => {
     setLines((prev) => {

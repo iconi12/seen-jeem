@@ -29,6 +29,7 @@ import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
 import { AdminMafiaPanel } from '@games/mafia/components/AdminMafiaPanel';
 import { DashboardPanel } from './DashboardPanel';
 import { ActiveUsersPanel } from './ActiveUsersPanel';
+import { BasketsPanel } from './BasketsPanel';
 import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { QuestionReportsPanel } from './QuestionReportsPanel';
@@ -90,7 +91,7 @@ const EXTRA_TABS = [
 ] as const;
 
 /**
- * «لوحة المعلومات» holds the three screens of numbers, picked from chips
+ * «لوحة المعلومات» holds the screens of numbers, picked from chips
  * under it the way «الألعاب» picks a game: the dashboard itself, the sales
  * reports (which used to be a tab of their own), and who is on the site.
  */
@@ -98,6 +99,7 @@ const DASH_VIEWS = [
   { id: 'numbers', nameAr: 'الأرقام' },
   { id: 'reports', nameAr: 'التقارير' },
   { id: 'active', nameAr: 'المستخدمون النشطون' },
+  { id: 'baskets', nameAr: 'السلال' },
 ] as const;
 const DASH_VIEW_IDS = new Set<string>(DASH_VIEWS.map((v) => v.id));
 
@@ -266,6 +268,7 @@ export function AdminPage() {
               {dashView === 'numbers' && <DashboardPanel />}
               {dashView === 'reports' && <ReportsPanel />}
               {dashView === 'active' && <ActiveUsersPanel />}
+              {dashView === 'baskets' && <BasketsPanel />}
             </>
           )}
           {tab === 'qreports' && (

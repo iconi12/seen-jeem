@@ -707,6 +707,95 @@ export function activeUsers(): Promise<ActiveUsers> {
   return rpc<ActiveUsers>('admin_active_users');
 }
 
+/* ── Baskets ─────────────────────────────────────────────────
+   Mirrors admin_baskets() in *_baskets.sql. A basket is only known to the
+   site once «ادفع» is pressed, so these are baskets that reached payment. */
+
+export interface OpenBasket {
+  id: string;
+  at: string;
+  email: string | null;
+  phone: string | null;
+  games: number;
+  total: number;
+  coupon: string | null;
+}
+
+/** A basket with something in it right now (signed-in accounts). */
+export interface LiveBasket {
+  id: string;
+  started: string;
+  updated: string;
+  email: string | null;
+  phone: string | null;
+  items: number;
+  games: number;
+  value: number | null;
+}
+
+export interface Baskets {
+  currency: string;
+  /* ── From the first add. Missing on a database with the older
+     baskets function only; `since` is null until a basket is kept. ── */
+  since?: string | null;
+  /** Open and touched in the last 7 days. */
+  in_basket?: number;
+  in_basket_value?: number;
+  in_basket_hour?: number;
+  /** Of those, untouched for more than 24 hours. */
+  in_basket_idle?: number;
+  started_today?: number;
+  started_30?: number;
+  /** Of the baskets started in 30 days: reached the payment page / paid / emptied / still open. */
+  ordered_30?: number;
+  bpaid_30?: number;
+  emptied_30?: number;
+  still_open_30?: number;
+  timed_full?: number;
+  avg_full_secs?: number | null;
+  median_full_secs?: number | null;
+  basket_list?: LiveBasket[];
+  /* ── From the payment page (orders). ── */
+  /** Waiting for payment, opened in the last 24 hours. */
+  open: number;
+  open_value: number;
+  open_hour: number;
+  /** Waiting for more than 24 hours, opened in the last 30 days. */
+  abandoned: number;
+  abandoned_value: number;
+  opened_today: number;
+  paid_today: number;
+  opened_30: number;
+  paid_30: number;
+  cancelled_30: number;
+  /** Paid orders the times below are worked out from (last 30 days). */
+  timed: number;
+  avg_secs: number | null;
+  median_secs: number | null;
+  within_5m: number;
+  over_1h: number;
+  average_value: number | null;
+  open_list: OpenBasket[];
+}
+
+export async function baskets(): Promise<Baskets> {
+  const r = await rpc<Baskets>('admin_baskets');
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    ...r,
+    open_value: Number(r.open_value),
+    abandoned_value: Number(r.abandoned_value),
+    avg_secs: n(r.avg_secs),
+    median_secs: n(r.median_secs),
+    average_value: n(r.average_value),
+    in_basket_value: r.in_basket_value === undefined ? undefined : Number(r.in_basket_value),
+    avg_full_secs: n(r.avg_full_secs),
+    median_full_secs: n(r.median_full_secs),
+    basket_list: r.basket_list?.map((x) => ({ ...x, value: n(x.value) })),
+    open_list: (r.open_list ?? []).map((o) => ({ ...o, total: Number(o.total) })),
+  };
+}
+
 /* ── The games page ──────────────────────────────────────────
    Editable copy for the games that exist in code. There is no create
    and no delete: a row with no game behind it would be a card that
