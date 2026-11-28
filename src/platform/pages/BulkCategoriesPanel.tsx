@@ -3,6 +3,7 @@ import { Button, Card } from '../components';
 import { ar } from '../lib/arabic';
 import {
   createCategory,
+  CATEGORY_NAME_MAX,
   importQuestions,
   listQuestions,
   updateQuestionMargins,
@@ -100,7 +101,7 @@ export function BulkCategoriesPanel({
           key: `${i}-${f.name}`,
           fileName: f.name,
           // The sheet's own section column wins over the file name.
-          name: (parsed.sectionName ?? f.name.replace(/\.[^.]+$/, '')).trim().slice(0, 30),
+          name: (parsed.sectionName ?? f.name.replace(/\.[^.]+$/, '')).trim().slice(0, CATEGORY_NAME_MAX),
           parsed,
         };
       }),
@@ -482,7 +483,7 @@ export function BulkCategoriesPanel({
                         <input
                           className="pfield admin__bulkname"
                           value={it.name}
-                          maxLength={30}
+                          maxLength={CATEGORY_NAME_MAX}
                           disabled={busy || st?.state === 'done'}
                           aria-label={`اسم الفئة من ${it.fileName}`}
                           onChange={(e) => rename(it.key, e.target.value)}

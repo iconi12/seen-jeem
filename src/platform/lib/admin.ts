@@ -81,6 +81,12 @@ export function createSection(title: string, published: boolean) {
   );
 }
 
+/**
+ * The longest category name the upload panels accept. It was 30, which cut
+ * «ألعاب الطاولة والبطاقات والشطرنج» (32) mid-word without saying so.
+ */
+export const CATEGORY_NAME_MAX = 45;
+
 export function createCategory(name: string, sectionId: string | null, letter?: string) {
   return rpc<{ id: string; slug: string; name_ar: string; letter_ar: string }>(
     'admin_create_category',

@@ -12,6 +12,7 @@ import {
   deleteCategory,
   deleteSection,
   renameSection,
+  CATEGORY_NAME_MAX,
   importQuestions,
   listContent,
   moveCategory,
@@ -1044,7 +1045,7 @@ function NewCategoryPanel({
     // The file is usually named after the category («سيارات.csv»), and an
     // empty name was the one thing that kept «أضف» greyed out with no
     // explanation. Filled only when the field is still empty.
-    const stem = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 30);
+    const stem = file.name.replace(/\.[^.]+$/, '').trim().slice(0, CATEGORY_NAME_MAX);
     if (stem) setName((current) => (current.trim() ? current : stem));
     setParsed(parseQuestionCsv(await file.text()));
   }
@@ -1178,7 +1179,7 @@ function NewCategoryPanel({
             <TextField
               label="اسم الفئة"
               value={name}
-              maxLength={30}
+              maxLength={CATEGORY_NAME_MAX}
               placeholder="مثال: تاريخ"
               onChange={(e) => setName(e.target.value)}
             />
