@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from './index';
 import { ErrorState, Spinner } from './Feedback';
 import { ar } from '../lib/arabic';
+import { Cur } from './RiyalSign';
 import { myOrders, type MyOrder } from '../lib/checkout';
 import { isMoyasarConfigured, paymentMessage, startPayment } from '../lib/moyasar';
 import { LIST_PREVIEW, ShowMore, formatDate } from './ShowMore';
@@ -113,7 +114,7 @@ export function MyOrders() {
 
                 <div className="orderrow__side">
                   <span className="orderrow__total">
-                    {ar(o.total)} {o.currency}
+                    {ar(o.total)} <Cur c={o.currency} />
                   </span>
                   {o.status === 'pending_payment' && isMoyasarConfigured && (
                     <Button

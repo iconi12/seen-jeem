@@ -14,7 +14,10 @@ export function useRoomHost(
    * an answer to the one phone that asked — a join has to come back «ok» or
    * «that name is taken», and the caller has no other handle on the channel.
    */
-  onCommand: (message: RoomMessage, reply: (message: RoomMessage) => void) => void,
+  onCommand: (
+    message: RoomMessage,
+    reply: (message: RoomMessage) => void,
+  ) => void | Promise<void>,
 ) {
   const channelRef = useRef<RoomChannel | null>(null);
   const [status, setStatus] = useState<RoomStatus>('connecting');
@@ -32,13 +35,22 @@ export function useRoomHost(
       roomCode,
       onStatus: setStatus,
       onMessage: (m) => {
+        // The channel is open to every phone in the room: anything can
+        // arrive on it, including something that is not a message at all.
+        if (typeof m !== 'object' || m === null) return;
         if (m.kind === 'hello') {
           channel.send({ kind: 'state', snapshot: snapshotRef.current });
           return;
         }
         if (m.kind === 'state') return; // only the main screen publishes state
         if (m.kind === 'joinResult') return; // this screen sends those, not reads them
-        commandRef.current(m, (out) => channel.send(out));
+        // A command that throws (a malformed one) must not take the room
+        // down with it.
+        try {
+          void Promise.resolve(commandRef.current(m, (out) => channel.send(out))).catch(() => {});
+        } catch {
+          /* ignored */
+        }
       },
     });
     channelRef.current = channel;
@@ -89,6 +101,7 @@ export function useRoomGuest(
       roomCode,
       onStatus: setStatus,
       onMessage: (m) => {
+        if (typeof m !== 'object' || m === null) return;
         if (m.kind !== 'state') {
           messageRef.current?.(m);
           return;

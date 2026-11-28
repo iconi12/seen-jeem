@@ -9,7 +9,14 @@ import { useGame } from '../state/GameContext';
 import { useRoomHost } from '../room/useRoom';
 import { RoomStatusBar } from '../components/RoomStatusBar';
 import type { RoomMessage } from '../room/channel';
-import { mayRing, nameTaken, teamOf, withPlayer, type Player } from '../lib/players';
+import { admit, mayRing, teamOf, type Player } from '../lib/players';
+import {
+  lastAccepted,
+  rememberAccepted,
+  verifyHostCommand,
+  type HostCommandBody,
+  type HostProof,
+} from '../room/hostAuth';
 import { useBell, useBellOn, useTickOn } from '../lib/useBell';
 import { withTransport } from '../room/transport';
 import { BOARD_SIZE } from '../types';
@@ -63,6 +70,8 @@ export function BoardPage() {
    */
   const [hostId, setHostIdState] = useState<string | null>(room?.hostId ?? null);
   const hostIdRef = useRef(hostId);
+  // The highest host-command counter accepted so far (see hostAuth.ts).
+  const lastHostN = useRef(room ? lastAccepted(room.code) : 0);
   const roomRef = useRef(room);
   roomRef.current = room;
   const setHostId = useCallback(
@@ -195,24 +204,32 @@ export function BoardPage() {
    * the seat is empty claims it — the same as `claimHost`.
    */
   const fromHost = useCallback(
-    (m: { token: string; id?: string }): boolean => {
-      if (m.token !== room?.hostToken || !m.id) return false;
+    async (m: HostCommandBody & Partial<HostProof>): Promise<boolean> => {
+      const code = room?.code;
+      if (!code || !(await verifyHostCommand(room?.hostToken, code, m, m))) return false;
+      // A recording played back: its counter is not above the last one
+      // this screen accepted.
+      const n = m.n as number;
+      if (n <= lastHostN.current) return false;
+      lastHostN.current = n;
+      rememberAccepted(code, n);
       if (hostIdRef.current === null) setHostId(m.id);
       return hostIdRef.current === m.id;
     },
-    [room?.hostToken, setHostId],
+    [room?.code, room?.hostToken, setHostId],
   );
 
   const onCommand = useCallback(
-    (m: RoomMessage, reply: (out: RoomMessage) => void) => {
+    async (m: RoomMessage, reply: (out: RoomMessage) => void) => {
       switch (m.kind) {
         case 'claimHost':
-          // First phone wins. Anyone else learns from the snapshot that the
-          // seat is not theirs — no reply needed.
-          if (m.token === room?.hostToken && hostIdRef.current === null) setHostId(m.id);
+          // First phone wins — `fromHost` seats it when the seat is empty.
+          // Anyone else learns from the snapshot that the seat is not
+          // theirs — no reply needed.
+          await fromHost(m);
           return;
         case 'award':
-          if (!fromHost(m)) return;
+          if (!(await fromHost(m))) return;
           // «لا أحد» no longer closes the hexagon — the reducer keeps it in
           // play and opens the bell — but the ring that was standing has to
           // go either way, or the next team cannot press.
@@ -220,7 +237,7 @@ export function BoardPage() {
           dispatch({ type: 'award', team: m.team });
           return;
         case 'clearBuzz': {
-          if (!fromHost(m)) return;
+          if (!(await fromHost(m))) return;
           // «إعادة الجرس» is how a host says "wrong answer" — that is how
           // the room actually uses it — so it is a miss for the ringer's
           // team: the bell moves on (to the other team, or to both).
@@ -232,24 +249,24 @@ export function BoardPage() {
           return;
         }
         case 'startBell':
-          if (!fromHost(m)) return;
+          if (!(await fromHost(m))) return;
           dispatch({ type: 'startBell' });
           return;
         case 'join': {
           // A phone that reloads sends `join` again with the id it kept, so
           // the check has to ignore the asker's own entry — otherwise a
           // player is locked out of the room by themselves.
-          if (nameTaken(playersRef.current, m.name, m.id)) {
-            reply({ kind: 'joinResult', id: m.id, ok: false, reason: 'taken' });
+          const seat = admit(playersRef.current, m);
+          if (seat.kind === 'ignore') return;
+          if (seat.kind === 'taken') {
+            reply({ kind: 'joinResult', id: seat.id, ok: false, reason: 'taken' });
             return;
           }
-          playersRef.current = withPlayer(playersRef.current, {
-            id: m.id,
-            name: m.name.trim(),
-            team: m.team,
-          });
-          setPlayers(playersRef.current);
-          reply({ kind: 'joinResult', id: m.id, ok: true });
+          if (seat.players !== playersRef.current) {
+            playersRef.current = seat.players;
+            setPlayers(playersRef.current);
+          }
+          reply({ kind: 'joinResult', id: seat.id, ok: true });
           return;
         }
         case 'buzz': {
@@ -278,14 +295,19 @@ export function BoardPage() {
             reply({ kind: 'buzzRejected', id: m.id, reason: 'taken' });
             return;
           }
-          buzzedRef.current = { id: m.id, name: m.name };
+          // The name on the screen is the one this player JOINED with, not
+          // whatever the message claims.
+          buzzedRef.current = {
+            id: m.id,
+            name: playersRef.current.find((p) => p.id === m.id)?.name ?? '',
+          };
           setBuzzed(buzzedRef.current);
           return;
         }
         default:
       }
     },
-    [dispatch, room?.hostToken, fromHost, setHostId],
+    [dispatch, fromHost],
   );
 
   /* ── The bell ─────────────────────────────────────────────

@@ -6,6 +6,7 @@ import { Footer, TopBar } from '../components/Shell';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { useAuth } from '../auth/AuthProvider';
 import { ar } from '../lib/arabic';
+import { Cur } from '../components/RiyalSign';
 import { useCart } from '../cart/CartContext';
 import { listPackages } from '../lib/packages';
 import type { Package } from '../brand';
@@ -221,7 +222,7 @@ export function CheckoutPage() {
           <Card>
             <h1 className="co__title">الدفع</h1>
             <p className="co__sub">
-              المبلغ {ar(payingOrder.total)} {payingOrder.currency} — و
+              المبلغ {ar(payingOrder.total)} <Cur c={payingOrder.currency} /> — و
               {ar(payingOrder.games)} {payingOrder.games === 1 ? 'لعبة' : 'ألعاب'}{' '}
               تنضاف لحسابك بعد الدفع.
             </p>
@@ -274,7 +275,7 @@ export function CheckoutPage() {
             <h1 className="co__title">الطلب محفوظ، بس الدفع ما فتح</h1>
             <p className="co__sub">
               رقم الطلب <span dir="ltr">{paymentFailed.order_id.slice(0, 8)}</span> — المبلغ{' '}
-              {ar(paymentFailed.total)} {paymentFailed.currency}.
+              {ar(paymentFailed.total)} <Cur c={paymentFailed.currency} />.
             </p>
             {error && (
               <p className="co__bad" role="alert">
@@ -317,7 +318,7 @@ export function CheckoutPage() {
             </h1>
             <p className="co__sub">
               رقم الطلب <span dir="ltr">{placed.order_id.slice(0, 8)}</span> — المبلغ{' '}
-              {ar(placed.total)} {placed.currency}، و{ar(placed.games)}{' '}
+              {ar(placed.total)} <Cur c={placed.currency} />، و{ar(placed.games)}{' '}
               {placed.games === 1 ? 'لعبة' : 'ألعاب'}.
             </p>
 
@@ -424,7 +425,7 @@ export function CheckoutPage() {
                             {ar(Number(line.base_unit_price))}{' '}
                           </s>
                         )}
-                        {ar(Number(line.unit_price))} {q?.currency} للوحدة
+                        {ar(Number(line.unit_price))} <Cur c={q?.currency} /> للوحدة
                       </span>
                     )}
                   </div>
@@ -448,7 +449,13 @@ export function CheckoutPage() {
                   </div>
 
                   <span className="co__linetotal">
-                    {line ? `${ar(Number(line.line_total))} ${q?.currency}` : '…'}
+                    {line ? (
+                      <>
+                        {ar(Number(line.line_total))} <Cur c={q?.currency} />
+                      </>
+                    ) : (
+                      '…'
+                    )}
                   </span>
 
                   <button
@@ -529,7 +536,7 @@ export function CheckoutPage() {
                       {ar(q.base_subtotal)}{' '}
                     </s>
                   )}
-                  {ar(q.subtotal)} {q.currency}
+                  {ar(q.subtotal)} <Cur c={q.currency} />
                 </span>
               </div>
               {/* The sale is a separate line from the coupon: they stack,
@@ -539,7 +546,7 @@ export function CheckoutPage() {
                 <div className="co__row co__row--off">
                   <span>خصم {ar(q.sale_percent)}%</span>
                   <span>
-                    − {ar(q.sale_total)} {q.currency}
+                    − {ar(q.sale_total)} <Cur c={q.currency} />
                   </span>
                 </div>
               )}
@@ -547,14 +554,14 @@ export function CheckoutPage() {
                 <div className="co__row co__row--off">
                   <span>خصم الكوبون</span>
                   <span>
-                    − {ar(q.discount)} {q.currency}
+                    − {ar(q.discount)} <Cur c={q.currency} />
                   </span>
                 </div>
               )}
               <div className="co__row co__row--final">
                 <span>الإجمالي</span>
                 <span>
-                  {ar(q.total)} {q.currency}
+                  {ar(q.total)} <Cur c={q.currency} />
                 </span>
               </div>
               <p className="co__games">
@@ -606,7 +613,11 @@ export function CheckoutPage() {
                   ? 'جارٍ فتح الدفع…'
                   : 'جارٍ التسجيل…'
                 : isMoyasarConfigured
-                  ? `ادفع ${ar(q?.total ?? 0)} ${q?.currency ?? ''}`
+                  ? (
+                    <>
+                      ادفع {ar(q?.total ?? 0)} <Cur c={q?.currency} />
+                    </>
+                  )
                   : 'سجّل الطلب'}
             </Button>
             {!session && (

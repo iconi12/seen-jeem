@@ -90,6 +90,43 @@ export function withPlayer(players: readonly Player[], player: Player): Player[]
   return [...rest, player];
 }
 
+/** The longest name a phone may join with (the form allows the same). */
+export const NAME_MAX = 20;
+/** More phones than any living room holds; past it the door is shut. */
+export const ROSTER_MAX = 60;
+
+export type Admission =
+  /** Not a join this room can read at all: say nothing. */
+  | { kind: 'ignore' }
+  | { kind: 'taken'; id: string }
+  | { kind: 'ok'; id: string; players: Player[] };
+
+/**
+ * What the main screen does with a `join`.
+ *
+ * The message comes off a channel anybody in the room can write to, so
+ * nothing in it is trusted: the id, name and team are checked for shape and
+ * size, the room has a ceiling, and — the part that matters most — a seat
+ * that is already taken is KEPT AS IT IS. Before this, a second `join`
+ * carrying somebody else's id renamed them or moved them to the other
+ * team, and their own buzzes were then refused as «not your team».
+ * A phone that reloads still gets «ok»: it asks for the seat it already has.
+ */
+export function admit(players: Player[], m: unknown): Admission {
+  if (typeof m !== 'object' || m === null) return { kind: 'ignore' };
+  const j = m as { id?: unknown; name?: unknown; team?: unknown };
+  if (typeof j.id !== 'string' || j.id === '' || j.id.length > 80) return { kind: 'ignore' };
+  if (typeof j.name !== 'string') return { kind: 'ignore' };
+  if (j.team !== 'A' && j.team !== 'B') return { kind: 'ignore' };
+  const name = j.name.replace(/s+/g, ' ').trim();
+  if (!isUsableName(name) || name.length > NAME_MAX) return { kind: 'ignore' };
+
+  if (players.some((p) => p.id === j.id)) return { kind: 'ok', id: j.id, players };
+  if (nameTaken(players, name, j.id)) return { kind: 'taken', id: j.id };
+  if (players.length >= ROSTER_MAX) return { kind: 'ignore' };
+  return { kind: 'ok', id: j.id, players: [...players, { id: j.id, name, team: j.team }] };
+}
+
 /** The team a given phone is on, or null if it never joined. */
 export function teamOf(players: readonly Player[], id: string): Team | null {
   return players.find((p) => p.id === id)?.team ?? null;

@@ -146,6 +146,26 @@ Deno.serve(async (req) => {
     });
   }
 
+  // The currency too: 4000 of a weaker currency is the same number as 40
+  // riyals and a fraction of the money.
+  if (String(payment.currency ?? '').toUpperCase() !== 'SAR') {
+    console.error('currency mismatch', { order: order.id, got: payment.currency ?? null });
+    return new Response(JSON.stringify({ ok: true, ignored: 'currency_mismatch' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // A cancelled order settles nothing (see moyasar-verify). A 200, so
+  // Moyasar stops retrying; the log line is what gets it refunded.
+  if (order.status === 'cancelled') {
+    console.error('PAID A CANCELLED ORDER — refund needed', { order: order.id, payment: paymentId });
+    return new Response(JSON.stringify({ ok: true, ignored: 'order_cancelled' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   const { data, error } = await admin.rpc('mark_order_paid', {
     p_order_id: order.id,
     p_provider: 'moyasar',

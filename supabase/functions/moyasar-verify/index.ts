@@ -142,6 +142,22 @@ Deno.serve(async (req) => {
       return jsonFor(req, { error: 'amount_mismatch' }, 409);
     }
 
+    // And the CURRENCY. The embedded form's currency is set in the browser
+    // like its amount: 4000 of a weaker currency is the same number as 40
+    // riyals and a fraction of the money.
+    if (String(payment.currency ?? '').toUpperCase() !== 'SAR') {
+      console.error('currency mismatch', { order: order.id, got: payment.currency ?? null });
+      return jsonFor(req, { error: 'currency_mismatch' }, 409);
+    }
+
+    // An order replaced by a newer one (the same limited code used again)
+    // or left unpaid too long is cancelled and settles nothing. Logged
+    // loudly: money moved, so this one needs a refund by hand.
+    if (order.status === 'cancelled') {
+      console.error('PAID A CANCELLED ORDER — refund needed', { order: order.id, payment: paymentId });
+      return jsonFor(req, { error: 'order_cancelled' }, 409);
+    }
+
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -179,6 +195,14 @@ Deno.serve(async (req) => {
   if (Number(invoice.amount) !== expected) {
     console.error('amount mismatch', { order: order.id, expected, got: invoice.amount });
     return jsonFor(req, { error: 'amount_mismatch' }, 409);
+  }
+  if (String(invoice.currency ?? '').toUpperCase() !== 'SAR') {
+    console.error('currency mismatch', { order: order.id, got: invoice.currency ?? null });
+    return jsonFor(req, { error: 'currency_mismatch' }, 409);
+  }
+  if (order.status === 'cancelled') {
+    console.error('PAID A CANCELLED ORDER — refund needed', { order: order.id, invoice: invoice.id });
+    return jsonFor(req, { error: 'order_cancelled' }, 409);
   }
 
   // The service role, because marking an order paid is exactly what no

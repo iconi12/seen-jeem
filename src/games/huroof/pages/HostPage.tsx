@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { useRoomGuest } from '../room/useRoom';
+import { signHostCommand } from '../room/hostAuth';
+import type { Team } from '../types';
 import { RoomStatusBar } from '../components/RoomStatusBar';
 import { useHostQuestions } from '../room/useHostQuestions';
 import { useBell, useBellOn } from '../lib/useBell';
@@ -45,16 +47,25 @@ export function HostPage() {
     if (seatHolder !== null) setSawHolder(true);
   }, [seatHolder]);
   const seatFreed = seatHolder === null && sawHolder;
-  const claim = () => send({ kind: 'claimHost', token, id: myId });
+  /* A command to the main screen: signed with the token, which itself never
+     goes on the channel — every phone in the room can hear that channel. */
+  const command = useCallback(
+    (body: { kind: 'claimHost' | 'startBell' | 'clearBuzz' } | { kind: 'award'; team: Team | null }) => {
+      const full = { ...body, id: myId };
+      void signHostCommand(token, code, full).then((proof) => send({ ...full, ...proof }));
+    },
+    [token, code, myId, send],
+  );
+  const claim = () => command({ kind: 'claimHost' });
 
   const connected = snapshot !== null;
   useEffect(() => {
     if (!connected || seatHolder !== null || sawHolder) return;
-    send({ kind: 'claimHost', token, id: myId });
+    command({ kind: 'claimHost' });
     // Again every few seconds until it lands — the first one can be lost.
-    const t = window.setInterval(() => send({ kind: 'claimHost', token, id: myId }), 3000);
+    const t = window.setInterval(() => command({ kind: 'claimHost' }), 3000);
     return () => window.clearInterval(t);
-  }, [connected, seatHolder, sawHolder, send, token, myId]);
+  }, [connected, seatHolder, sawHolder, command]);
 
   const hex = state && state.phase === 'open' && !seatTaken && !seatFreed ? state.active : null;
   const cell = hex === null ? null : (state?.cells[hex] ?? null);
@@ -148,7 +159,7 @@ export function HostPage() {
         <button
           type="button"
           className="hf-startbell"
-          onClick={() => send({ kind: 'startBell', token, id: myId })}
+          onClick={() => command({ kind: 'startBell' })}
         >
           <span className="hf-startbell__main">ابدأ الوقت</span>
           <span className="hf-startbell__sub">
@@ -173,7 +184,7 @@ export function HostPage() {
         <button
           type="button"
           className="hf-rebell"
-          onClick={() => send({ kind: 'clearBuzz', token, id: myId })}
+          onClick={() => command({ kind: 'clearBuzz' })}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                strokeLinecap="round" aria-hidden="true">
@@ -361,21 +372,21 @@ export function HostPage() {
         <button
           type="button"
           className="hf-award hf-award--a"
-          onClick={() => send({ kind: 'award', token, team: 'A', id: myId })}
+          onClick={() => command({ kind: 'award', team: 'A' })}
         >
           {state.names.A}
         </button>
         <button
           type="button"
           className="hf-award hf-award--b"
-          onClick={() => send({ kind: 'award', token, team: 'B', id: myId })}
+          onClick={() => command({ kind: 'award', team: 'B' })}
         >
           {state.names.B}
         </button>
         <button
           type="button"
           className="hf-host__pick"
-          onClick={() => send({ kind: 'award', token, team: null, id: myId })}
+          onClick={() => command({ kind: 'award', team: null })}
         >
           لا أحد
         </button>

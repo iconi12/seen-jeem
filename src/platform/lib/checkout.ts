@@ -93,13 +93,16 @@ export interface PlacedOrder {
 }
 
 export async function placeOrder(lines: CartLine[], coupon?: string): Promise<PlacedOrder> {
-  const raw = await rpc<Omit<PlacedOrder, 'total'> & { total: string | number }>(
-    'create_order',
-    {
-      p_items: lines.map((l) => ({ package_id: l.packageId, quantity: l.quantity })),
-      p_coupon: coupon?.trim() || null,
-    },
-  );
+  const raw = await rpc<
+    Omit<PlacedOrder, 'total'> & { total: string | number; coupon_error?: string | null }
+  >('create_order', {
+    p_items: lines.map((l) => ({ package_id: l.packageId, quantity: l.quantity })),
+    p_coupon: coupon?.trim() || null,
+  });
+  // A code that does not exist, or too many wrong codes, comes back as an
+  // answer rather than an error (the database has to keep its count of the
+  // wrong guess). No order was made.
+  if (raw.coupon_error) throw new Error(raw.coupon_error);
   return { ...raw, total: Number(raw.total) };
 }
 
@@ -140,6 +143,7 @@ export const COUPON_ERRORS_AR: Record<string, string> = {
   coupon_not_started: 'الكود ما بدأ بعد.',
   coupon_expired: 'الكود منتهي.',
   coupon_used_up: 'الكود خلص عدد استخداماته.',
+  coupon_too_many_tries: 'جرّبت أكواد كثيرة غلط. انتظر عشر دقايق وجرّب مرة ثانية.',
   coupon_min_total: 'الكود يحتاج مشتريات أكثر.',
   // Named rather than folded into «ما ينفع»: the customer can act on this
   // one — the code is fine, it just does not cover what is in the basket.

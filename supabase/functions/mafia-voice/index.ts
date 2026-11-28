@@ -153,24 +153,53 @@ Deno.serve(async (req) => {
   // ── The ceilings ──
   const monthlyCap = numberEnv('VOICE_MONTHLY_CHARS') ?? 20_000;
   const dailyCap = numberEnv('VOICE_DAILY_PER_USER') ?? 60;
-  const { data: usage, error: usageErr } = await admin.rpc('mafia_voice_usage', {
+  // Checked AND reserved in one step (mafia_voice_reserve), under a lock.
+  // Checking first and writing the row only after ElevenLabs answered let a
+  // burst of requests all read «room left» before any of them was counted,
+  // and every one of them was billed.
+  let reservation: string | null = null;
+  const release = async () => {
+    if (!reservation) return;
+    const { error } = await admin.rpc('mafia_voice_release', { p_id: reservation });
+    if (error) console.error('releasing the voice reservation failed', error);
+  };
+  const { data: reserved, error: reserveErr } = await admin.rpc('mafia_voice_reserve', {
     p_user: userId,
+    p_chars: chars,
+    p_month_cap: monthlyCap,
+    p_daily_cap: dailyCap,
   });
-  if (usageErr) {
-    // The table is not there yet (mafia-voice-apply.sql not run). Without
-    // it nothing can be counted, so nothing is generated.
-    console.error('mafia_voice_usage failed', usageErr);
-    return jsonFor(req, { url: null, reason: 'voice_off' });
-  }
-  const row = (Array.isArray(usage) ? usage[0] : usage) as
-    | { month_chars?: number; user_today?: number }
-    | null;
-  if (Number(row?.month_chars ?? 0) + chars > monthlyCap) {
-    console.warn('monthly voice ceiling reached', { used: row?.month_chars, monthlyCap });
-    return jsonFor(req, { url: null, reason: 'monthly_cap' });
-  }
-  if (Number(row?.user_today ?? 0) >= dailyCap) {
-    return jsonFor(req, { url: null, reason: 'daily_cap' });
+  if (reserveErr) {
+    // security-fixes-apply.sql not run yet: the older check, so the voice
+    // keeps working until it is.
+    const { data: usage, error: usageErr } = await admin.rpc('mafia_voice_usage', {
+      p_user: userId,
+    });
+    if (usageErr) {
+      // The table is not there yet (mafia-voice-apply.sql not run). Without
+      // it nothing can be counted, so nothing is generated.
+      console.error('mafia_voice_usage failed', usageErr);
+      return jsonFor(req, { url: null, reason: 'voice_off' });
+    }
+    const row = (Array.isArray(usage) ? usage[0] : usage) as
+      | { month_chars?: number; user_today?: number }
+      | null;
+    if (Number(row?.month_chars ?? 0) + chars > monthlyCap) {
+      console.warn('monthly voice ceiling reached', { used: row?.month_chars, monthlyCap });
+      return jsonFor(req, { url: null, reason: 'monthly_cap' });
+    }
+    if (Number(row?.user_today ?? 0) >= dailyCap) {
+      return jsonFor(req, { url: null, reason: 'daily_cap' });
+    }
+  } else {
+    const r = (Array.isArray(reserved) ? reserved[0] : reserved) as
+      | { id?: string | null; reason?: string | null }
+      | null;
+    if (!r?.id) {
+      if (r?.reason === 'monthly_cap') console.warn('monthly voice ceiling reached', { monthlyCap });
+      return jsonFor(req, { url: null, reason: r?.reason ?? 'voice_off' });
+    }
+    reservation = r.id;
   }
 
   // ── ElevenLabs ──
@@ -191,11 +220,13 @@ Deno.serve(async (req) => {
     if (!res.ok) {
       const detail = (await res.text().catch(() => '')).slice(0, 300);
       console.error('elevenlabs refused', { status: res.status, detail });
+      await release();
       return jsonFor(req, { url: null, reason: 'tts_failed' });
     }
     audio = new Uint8Array(await res.arrayBuffer());
   } catch (err) {
     console.error('elevenlabs unreachable', String(err));
+    await release();
     return jsonFor(req, { url: null, reason: 'tts_failed' });
   } finally {
     clearTimeout(timer);
@@ -225,6 +256,8 @@ Deno.serve(async (req) => {
     { onConflict: 'key', ignoreDuplicates: true },
   );
   if (rowErr) console.error('recording the clip failed', rowErr);
+  // The clip row is the count from here on; the reservation has done its job.
+  await release();
 
   return jsonFor(req, { url });
 });

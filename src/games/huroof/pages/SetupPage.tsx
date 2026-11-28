@@ -12,7 +12,8 @@ import { makeHostToken, makeRoomCode } from '../room/channel';
 import type { RoomMessage, RoomSnapshot } from '../room/channel';
 import { useRoomHost } from '../room/useRoom';
 import { EMPTY } from '../state/gameReducer';
-import { nameTaken, teamCounts, withPlayer, type Player } from '../lib/players';
+import { admit, teamCounts, type Player } from '../lib/players';
+import { verifyHostCommand } from '../room/hostAuth';
 import { withTransport } from '../room/transport';
 import { isSupabaseConfigured } from '@platform/lib/supabase';
 import { useAuth } from '@platform/auth/AuthProvider';
@@ -142,24 +143,28 @@ export function SetupPage() {
     [lobby, teamA, teamB, hostId],
   );
 
-  const onCommand = useCallback((m: RoomMessage, reply: (out: RoomMessage) => void) => {
+  const onCommand = useCallback(async (m: RoomMessage, reply: (out: RoomMessage) => void) => {
     if (m.kind === 'claimHost') {
       // First phone wins; the others see from the snapshot that it is taken.
-      if (m.token === codesRef.current?.host && hostIdRef.current === null) holdHost(m.id);
+      // The phone proves it holds the host link with a signature — the
+      // token itself never travels on the channel.
+      const c = codesRef.current;
+      if (!c || !(await verifyHostCommand(c.host, c.code, m, m))) return;
+      if (codesRef.current === c && hostIdRef.current === null) holdHost(m.id);
       return;
     }
     if (m.kind !== 'join') return;
-    if (nameTaken(lobbyRef.current, m.name, m.id)) {
-      reply({ kind: 'joinResult', id: m.id, ok: false, reason: 'taken' });
+    const seat = admit(lobbyRef.current, m);
+    if (seat.kind === 'ignore') return;
+    if (seat.kind === 'taken') {
+      reply({ kind: 'joinResult', id: seat.id, ok: false, reason: 'taken' });
       return;
     }
-    lobbyRef.current = withPlayer(lobbyRef.current, {
-      id: m.id,
-      name: m.name.trim(),
-      team: m.team,
-    });
-    setLobby(lobbyRef.current);
-    reply({ kind: 'joinResult', id: m.id, ok: true });
+    if (seat.players !== lobbyRef.current) {
+      lobbyRef.current = seat.players;
+      setLobby(lobbyRef.current);
+    }
+    reply({ kind: 'joinResult', id: seat.id, ok: true });
   }, []);
 
   useRoomHost(codes?.code ?? null, lobbySnapshot, onCommand);

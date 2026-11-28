@@ -1,3 +1,5 @@
+import './Price.css';
+
 /**
  * The Saudi riyal symbol (introduced by the Saudi Central Bank in 2025).
  *
@@ -25,6 +27,15 @@ export function RiyalSign({ className = '' }: { className?: string }) {
       />
     </svg>
   );
+}
+
+/**
+ * A currency beside an amount in running text: the riyal as its symbol, any
+ * other currency as written. For the big package price use <Price>.
+ */
+export function Cur({ c }: { c?: string | null }) {
+  if (!c) return null;
+  return isRiyal(c) ? <RiyalSign className="riyal--inline" /> : <>{c}</>;
 }
 
 /** The currencies the symbol stands for, as the packages table stores them. */

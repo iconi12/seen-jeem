@@ -110,6 +110,8 @@ export function CheckoutReturnPage() {
         if (
           msg.includes('unknown_order') ||
           msg.includes('amount_mismatch') ||
+          msg.includes('currency_mismatch') ||
+          msg.includes('order_cancelled') ||
           msg.includes('payment_not_for_order')
         ) {
           if (live()) {

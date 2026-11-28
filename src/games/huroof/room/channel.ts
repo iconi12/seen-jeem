@@ -74,13 +74,17 @@ export type RoomMessage =
   | { kind: 'state'; snapshot: RoomSnapshot }
   /** Anyone → main screen. "I just joined, send me the state." */
   | { kind: 'hello' }
-  /** Host phone → main screen. The token is checked before these are obeyed. */
-  | { kind: 'award'; token: string; team: Team | null; id?: string }
-  | { kind: 'clearBuzz'; token: string; id?: string }
+  /**
+   * Host phone → main screen. Each carries a SIGNATURE made with the host
+   * token (see hostAuth.ts), never the token itself: this channel is heard
+   * by every phone in the room, and the token is what unlocks the answers.
+   */
+  | { kind: 'award'; team: Team | null; id: string; n: number; sig: string }
+  | { kind: 'clearBuzz'; id: string; n: number; sig: string }
   /** «ابدأ الوقت»: the host has a question ready — open the bell. */
-  | { kind: 'startBell'; token: string; id?: string }
+  | { kind: 'startBell'; id: string; n: number; sig: string }
   /** Host phone → main screen: "this phone is the host" (first one wins). */
-  | { kind: 'claimHost'; token: string; id: string }
+  | { kind: 'claimHost'; id: string; n: number; sig: string }
   /**
    * Player phone → main screen. "This is me, is this name free?"
    *

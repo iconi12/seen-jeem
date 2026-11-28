@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Stat, StatRow } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { ar } from '../lib/arabic';
+import { Cur } from '../components/RiyalSign';
 import { salesReport, type SalesReport } from '../lib/admin';
 import {
   MONTHS_AR,
@@ -35,7 +36,7 @@ const money = (n: number) => MONEY.format(n);
 function Amount({ n, cur }: { n: number; cur: string }) {
   return (
     <>
-      {money(n)} <span className="rep__cur">{cur}</span>
+      {money(n)} <span className="rep__cur"><Cur c={cur} /></span>
     </>
   );
 }
@@ -75,7 +76,11 @@ function DailyChart({ report }: { report: SalesReport }) {
     <figure className="rep__chart" aria-label="الدخل لكل يوم">
       <div className="rep__plot">
         <span className="rep__max" aria-hidden="true">
-          {max > 0 ? `${money(max)} ${report.currency}` : ''}
+          {max > 0 && (
+            <>
+              {money(max)} <Cur c={report.currency} />
+            </>
+          )}
         </span>
         <div className="rep__bars">
           {report.daily.map((d) => {
@@ -249,7 +254,7 @@ export function ReportsPanel() {
                   انباع منها {ar(best.units)} {best.units === 1 ? 'باقة' : 'باقات'}
                 </p>
                 <p className="rep__bestline">
-                  ودخلها {money(best.revenue)} {cur}
+                  ودخلها {money(best.revenue)} <Cur c={cur} />
                 </p>
                 <p className="rep__bestline rep__faint">
                   {pct(share(best.revenue, s.revenue))} من دخل الشهر
@@ -275,27 +280,27 @@ export function ReportsPanel() {
                 <div>
                   <dt>قبل أي خصم</dt>
                   <dd>
-                    {money(s.gross)} {cur}
+                    {money(s.gross)} <Cur c={cur} />
                   </dd>
                 </div>
                 <div>
                   <dt>خصم العروض</dt>
                   <dd className={s.sale_discount > 0 ? 'is-minus' : ''}>
                     {s.sale_discount > 0 ? '− ' : ''}
-                    {money(s.sale_discount)} {cur}
+                    {money(s.sale_discount)} <Cur c={cur} />
                   </dd>
                 </div>
                 <div>
                   <dt>خصم الأكواد</dt>
                   <dd className={s.coupon_discount > 0 ? 'is-minus' : ''}>
                     {s.coupon_discount > 0 ? '− ' : ''}
-                    {money(s.coupon_discount)} {cur}
+                    {money(s.coupon_discount)} <Cur c={cur} />
                   </dd>
                 </div>
                 <div className="rep__total">
                   <dt>الدخل</dt>
                   <dd>
-                    {money(s.revenue)} {cur}
+                    {money(s.revenue)} <Cur c={cur} />
                   </dd>
                 </div>
               </dl>
@@ -332,7 +337,7 @@ export function ReportsPanel() {
                     {s.pending > 0 && (
                       <span className="rep__faint">
                         {' '}
-                        بقيمة {money(s.pending_value)} {cur}
+                        بقيمة {money(s.pending_value)} <Cur c={cur} />
                       </span>
                     )}
                   </dd>
@@ -397,7 +402,7 @@ export function ReportsPanel() {
                         <td className="rep__num">{ar(p.orders)}</td>
                         <td className="rep__num">{ar(p.games_sold)}</td>
                         <td className="rep__num">
-                          {money(p.revenue)} {cur}
+                          {money(p.revenue)} <Cur c={cur} />
                         </td>
                         <td className="rep__num">{pct(share(p.revenue, s.revenue))}</td>
                       </tr>
@@ -436,10 +441,10 @@ export function ReportsPanel() {
                         </th>
                         <td className="rep__num">{ar(c.uses)}</td>
                         <td className="rep__num">
-                          {money(c.discount)} {cur}
+                          {money(c.discount)} <Cur c={cur} />
                         </td>
                         <td className="rep__num">
-                          {money(c.revenue)} {cur}
+                          {money(c.revenue)} <Cur c={cur} />
                         </td>
                       </tr>
                     ))}
@@ -493,7 +498,7 @@ export function ReportsPanel() {
                       </td>
                       <td className="rep__num">{ar(o.games)}</td>
                       <td className="rep__num">
-                        {money(o.total)} {cur}
+                        {money(o.total)} <Cur c={cur} />
                       </td>
                       <td dir="ltr" className="rep__code">
                         {o.coupon ?? '—'}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, SegmentedControl, TextField, Toggle } from '../components';
 import { ErrorState, Spinner } from '../components/Feedback';
 import { ar } from '../lib/arabic';
+import { Cur } from '../components/RiyalSign';
 import {
   deleteCoupon,
   listCoupons,
@@ -157,7 +158,13 @@ function CouponRow({
             {code.trim().toUpperCase() || '—'}
           </span>
           <span className="cpn__value">
-            {kind === 'percent' ? `${ar(value || '—')}%` : `${ar(value || '—')} ر.س`}
+            {kind === 'percent' ? (
+              `${ar(value || '—')}%`
+            ) : (
+              <>
+                {ar(value || '—')} <Cur c="ر.س" />
+              </>
+            )}
           </span>
           {/* The conditions that decide whether a code a customer typed will
               work — the questions a support message actually asks — on the
@@ -172,7 +179,7 @@ function CouponRow({
             </span>
           )}
           {coupon && coupon.min_total > 0 && (
-            <span className="arow__meta">السلة من {ar(coupon.min_total)} ر.س</span>
+            <span className="arow__meta">السلة من {ar(coupon.min_total)} <Cur c="ر.س" /></span>
           )}
           {coupon?.ends_at && (
             <span className="arow__meta">
@@ -309,7 +316,7 @@ function CouponRow({
                     >
                       {ar(p.games)}{' '}
                       {p.games === 1 ? 'لعبة' : p.games === 2 ? 'لعبتان' : 'ألعاب'} —{' '}
-                      {ar(p.price)} {p.currency}
+                      {ar(p.price)} <Cur c={p.currency} />
                       {!p.is_published && <span className="cpn__pkgoff">مخفية</span>}
                     </button>
                   );
@@ -478,7 +485,7 @@ export function CouponsPanel({ onNotice }: { onNotice: (msg: string) => void }) 
                     </span>
                   </td>
                   <td className="cpns__num">
-                    {ar(o.total)} {o.currency}
+                    {ar(o.total)} <Cur c={o.currency} />
                   </td>
                   <td className="cpns__num">{ar(o.games_total)}</td>
                   <td dir="ltr">{o.coupon_code ?? '—'}</td>

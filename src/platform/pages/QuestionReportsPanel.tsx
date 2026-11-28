@@ -218,7 +218,14 @@ function ReportCard({
       {media.length > 0 && (
         <p className="qrep__media">
           {media.map((m) => (
-            <a key={m.label} href={m.url ?? undefined} target="_blank" rel="noreferrer">
+            <a
+              key={m.label}
+              // Web addresses only: a stored «javascript:» link must not
+              // become something an admin can click.
+              href={m.url && /^https?:\/\//i.test(m.url) ? m.url : undefined}
+              target="_blank"
+              rel="noreferrer"
+            >
               {m.label}
             </a>
           ))}

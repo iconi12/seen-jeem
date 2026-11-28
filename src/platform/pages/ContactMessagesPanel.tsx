@@ -109,7 +109,7 @@ export function ContactMessagesPanel({
               <div className="cmsg__actions">
                 <a
                   className="pbtn pbtn--primary pbtn--sm"
-                  href={`mailto:${m.email}?subject=${encodeURIComponent(
+                  href={`mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(
                     `رد من فطنة: ${TOPIC_AR[m.topic] ?? ''}`,
                   )}`}
                 >

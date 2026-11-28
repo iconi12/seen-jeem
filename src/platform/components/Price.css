@@ -83,6 +83,19 @@
   vertical-align: -0.02em;
 }
 
+/* The symbol in running text (<Cur>): the height of the digits beside it. */
+.riyal--inline {
+  display: inline-block;
+  height: 0.74em;
+  width: auto;
+  vertical-align: -0.04em;
+}
+/* The reports' headline amounts set the currency at half size; the symbol
+   is drawn back up so it stays readable. */
+.rep__cur .riyal--inline {
+  height: 1.2em;
+}
+
 /* «خصم ٢٠٪» */
 .saletag {
   display: inline-block;

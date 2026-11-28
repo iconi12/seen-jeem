@@ -26,6 +26,16 @@ interface Seat {
   id: string;
   name: string | null;
   keys: KeyPairJwk | null;
+  /**
+   * The main screen's public key as this phone FIRST saw it in this room.
+   *
+   * The room channel is open to every phone in it, so a «pub» message can
+   * be forged. Without this, a player could broadcast their own key, and
+   * the next thing this phone sealed — a mafia pick, a vote — was sealed to
+   * them instead of to the screen. Once a key is pinned, a view carrying a
+   * different one is not from the screen this phone joined and is dropped.
+   */
+  hostPub?: string;
 }
 
 const seatKey = (code: string) => `sj:mafia:seat:${code.toUpperCase()}`;
@@ -121,6 +131,15 @@ export function useMafiaPlayer(code: string) {
         if (!me) return;
         if (m.k === 'pub') {
           const hp = JSON.stringify(m.view.hostPub);
+          if (m.view.hostPub) {
+            if (me.hostPub && me.hostPub !== hp) return; // not our screen
+            if (!me.hostPub) {
+              const pinned = { ...me, hostPub: hp };
+              seatRef.current = pinned;
+              saveSeat(code, pinned);
+              setSeat(pinned);
+            }
+          }
           if (hp !== hostPubJson.current) {
             hostPubJson.current = hp;
             keyRef.current =
