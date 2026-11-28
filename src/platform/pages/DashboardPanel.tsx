@@ -24,7 +24,7 @@ import './DashboardPanel.css';
 
 const TOP = 8;
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="dsh-kpi">
       <span className="dsh-kpi__label">{label}</span>
@@ -35,7 +35,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
 }
 
 /** A labelled bar per row, longest first; the number sits beside the bar. */
-function Bars({
+export function Bars({
   rows,
   empty,
 }: {
@@ -62,7 +62,7 @@ function Bars({
   );
 }
 
-function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
+export function Card({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
     <section className={`dsh-card${wide ? ' dsh-card--wide' : ''}`}>
       <h3 className="dsh-card__title">{title}</h3>
@@ -93,6 +93,12 @@ export function DashboardPanel() {
   if (!data) return <Spinner label="جارٍ تحميل الأرقام…" />;
 
   const { matches, content, players } = data;
+  const free = matches.free;
+  const freeByGame = free
+    ? LIVE_GAMES.filter((g) => (free.by_game[g.id] ?? 0) > 0)
+        .map((g) => `${ar(free.by_game[g.id] ?? 0)} ${g.nameAr}`)
+        .join('، و')
+    : '';
   const finishedPct =
     matches.started > 0 ? Math.round((matches.finished / matches.started) * 100) : 0;
 
@@ -124,6 +130,14 @@ export function DashboardPanel() {
         <p className="dsh-head__note">
           أرقام المباريات للحسابات المدفوعة فقط، بدون حسابات الإدارة والحسابات المجانية. من
           أول ما بدأ الموقع، وتحت كل رقم آخر الأيام.
+          {free && (
+            <>
+              {' '}
+              «الألعاب المجانية» محسوبة لحالها: هي اللعبة الأولى المجانية لكل حساب جديد
+              {free.started > 0 && freeByGame ? ` (${freeByGame})` : ''}، ولعبها{' '}
+              {ar(free.players)} حساب.
+            </>
+          )}
         </p>
         <Button variant="ghost" size="sm" onClick={() => void load()}>
           تحديث
@@ -154,6 +168,13 @@ export function DashboardPanel() {
               : `${ar(matches.finished)} مباراة اكتملت`
           }
         />
+        {free && (
+          <Kpi
+            label="الألعاب المجانية"
+            value={ar(free.started)}
+            sub={`${ar(free.started_7)} في آخر 7 أيام، و${ar(free.started_30)} في آخر 30 يوماً`}
+          />
+        )}
         <Kpi
           label="الأسئلة"
           value={ar(content.questions + content.questions_huroof)}

@@ -644,8 +644,19 @@ export interface DashboardCategory {
   questions: number;
 }
 
+/** The free first games (games.is_free) — left out of the paid numbers. */
+export interface DashboardFree {
+  started: number;
+  started_7: number;
+  started_30: number;
+  /** Accounts that played one. */
+  players: number;
+  by_game: Record<string, number>;
+}
+
 export interface Dashboard {
-  matches: DashboardCounts & { active: number };
+  /** `free` is missing on a database without active-users-apply.sql. */
+  matches: DashboardCounts & { active: number; free?: DashboardFree };
   /** Keyed by game id; a game nobody has played yet is simply absent. */
   games: Record<string, DashboardCounts>;
   content: {
@@ -667,6 +678,33 @@ export interface Dashboard {
 
 export function dashboard(): Promise<Dashboard> {
   return rpc<Dashboard>('admin_dashboard');
+}
+
+/* ── Active users ────────────────────────────────────────────
+   Mirrors admin_active_users() in *_active_users.sql. Signed-in accounts
+   only, admins left out; counting starts the day that file was applied. */
+
+export interface ActiveUsers {
+  /** Seen in the last five minutes. */
+  now: number;
+  today: number;
+  /** Different accounts so far this calendar month. */
+  month: number;
+  /** Per whole day, over the last 30 (fewer while the count is young). */
+  avg_day: number | null;
+  days_counted: number;
+  /** Per whole month, over the last 12; null until one whole month exists. */
+  avg_month: number | null;
+  months_counted: number;
+  /** The first day anything was counted, or null if nothing has been. */
+  since: string | null;
+  today_date: string;
+  /** The last fourteen days, today last. */
+  daily: { day: string; users: number }[];
+}
+
+export function activeUsers(): Promise<ActiveUsers> {
+  return rpc<ActiveUsers>('admin_active_users');
 }
 
 /* ── The games page ──────────────────────────────────────────

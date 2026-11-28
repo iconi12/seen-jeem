@@ -230,6 +230,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session, refreshEntitlement]);
 
+  /**
+   * «This account is on the site» — for the admin panel's active-users
+   * numbers. Once when a signed-in page opens, then every four minutes
+   * while the tab is actually on screen (a tab left in the background is
+   * not somebody using the site). Says nothing about what is being done.
+   * Never throws: a database without the function just counts nobody.
+   */
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId || !isSupabaseConfigured) return;
+    const ping = () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const client = getSupabase() as unknown as {
+          rpc: (name: string) => PromiseLike<unknown>;
+        };
+        void Promise.resolve(client.rpc('touch_activity')).catch(() => {});
+      } catch {
+        /* not counted */
+      }
+    };
+    ping();
+    const timer = window.setInterval(ping, 4 * 60 * 1000);
+    document.addEventListener('visibilitychange', ping);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', ping);
+    };
+  }, [userId]);
+
   // Never fall through to the raw email: use the part before the @ instead.
   const displayName =
     profile?.display_name?.trim() ||

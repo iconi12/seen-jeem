@@ -28,6 +28,7 @@ import { parseQuestionCsv, type ParseResult } from '@games/seen-jeem/lib/questio
 import { AdminHuroofPanel } from '@games/huroof/components/AdminHuroofPanel';
 import { AdminMafiaPanel } from '@games/mafia/components/AdminMafiaPanel';
 import { DashboardPanel } from './DashboardPanel';
+import { ActiveUsersPanel } from './ActiveUsersPanel';
 import { PackagesPanel } from './PackagesPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { QuestionReportsPanel } from './QuestionReportsPanel';
@@ -83,11 +84,22 @@ const EXTRA_TABS = [
   { id: 'dashboard', nameAr: 'لوحة المعلومات' },
   { id: 'qreports', nameAr: 'البلاغات' },
   { id: 'messages', nameAr: 'الرسائل' },
-  { id: 'reports', nameAr: 'التقارير' },
   { id: 'packages', nameAr: 'الباقات' },
   { id: 'gamespage', nameAr: 'صفحة الألعاب' },
   { id: 'coupons', nameAr: 'الأكواد' },
 ] as const;
+
+/**
+ * «لوحة المعلومات» holds the three screens of numbers, picked from chips
+ * under it the way «الألعاب» picks a game: the dashboard itself, the sales
+ * reports (which used to be a tab of their own), and who is on the site.
+ */
+const DASH_VIEWS = [
+  { id: 'numbers', nameAr: 'الأرقام' },
+  { id: 'reports', nameAr: 'التقارير' },
+  { id: 'active', nameAr: 'المستخدمون النشطون' },
+] as const;
+const DASH_VIEW_IDS = new Set<string>(DASH_VIEWS.map((v) => v.id));
 
 const TAB_IDS = new Set<string>([GAMES_TAB.id, ...EXTRA_TABS.map((t) => t.id)]);
 const GAME_IDS = new Set<string>(LIVE_GAMES.map((g) => g.id));
@@ -120,13 +132,24 @@ export function AdminPage() {
   // An old ?tab=huroof link (from when each game was its own tab) opens
   // that game under «الألعاب».
   const asked = params.get('tab') ?? '';
-  const tab = TAB_IDS.has(asked) ? asked : GAMES_TAB.id;
+  // An old ?tab=reports link (from when the reports were their own tab)
+  // opens them under «لوحة المعلومات».
+  const tab = asked === 'reports' ? 'dashboard' : TAB_IDS.has(asked) ? asked : GAMES_TAB.id;
+  const askedView = asked === 'reports' ? 'reports' : (params.get('view') ?? '');
+  const dashView = DASH_VIEW_IDS.has(askedView) ? askedView : 'numbers';
   const askedGame = GAME_IDS.has(asked) ? asked : (params.get('game') ?? '');
   const game = GAME_IDS.has(askedGame) ? askedGame : DEFAULT_GAME;
 
   function selectTab(id: string) {
     setNotice('');
     setParams(id === GAMES_TAB.id ? {} : { tab: id }, { replace: true });
+  }
+
+  function selectDashView(id: string) {
+    setNotice('');
+    setParams(id === 'numbers' ? { tab: 'dashboard' } : { tab: 'dashboard', view: id }, {
+      replace: true,
+    });
   }
 
   function selectGame(id: string) {
@@ -225,14 +248,32 @@ export function AdminPage() {
               )}
             </>
           )}
-          {tab === 'dashboard' && <DashboardPanel />}
+          {tab === 'dashboard' && (
+            <>
+              <div className="admin__games" role="group" aria-label="اختر الصفحة">
+                {DASH_VIEWS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={`admin__game${dashView === v.id ? ' is-on' : ''}`}
+                    aria-pressed={dashView === v.id}
+                    onClick={() => selectDashView(v.id)}
+                  >
+                    {v.nameAr}
+                  </button>
+                ))}
+              </div>
+              {dashView === 'numbers' && <DashboardPanel />}
+              {dashView === 'reports' && <ReportsPanel />}
+              {dashView === 'active' && <ActiveUsersPanel />}
+            </>
+          )}
           {tab === 'qreports' && (
             <QuestionReportsPanel onNotice={setNotice} onCountChange={setReportCount} />
           )}
           {tab === 'messages' && (
             <ContactMessagesPanel onNotice={setNotice} onCountChange={setMessageCount} />
           )}
-          {tab === 'reports' && <ReportsPanel />}
           {tab === 'packages' && <PackagesPanel onNotice={setNotice} />}
           {tab === 'gamespage' && <GamesConfigPanel onNotice={setNotice} />}
           {tab === 'coupons' && <CouponsPanel onNotice={setNotice} />}

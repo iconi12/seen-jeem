@@ -118,3 +118,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/delete_account.test.
 
 echo "▸ tests: security fixes"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/security_fixes.test.sql"
+
+echo "▸ tests: active users + free games on the dashboard"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/active_users.test.sql"
