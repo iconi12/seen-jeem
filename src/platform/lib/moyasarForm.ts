@@ -231,5 +231,63 @@ export async function mountMoyasarForm(o: FormOptions): Promise<void> {
     }
 
     Moyasar.init(config);
+    watchPayButton(o.selector);
   });
+}
+
+/* ── The riyal symbol on Moyasar's pay button ────────────────
+   The form writes its own button label — «ادفع 86 ريال سعودي» — and offers
+   no setting for it. The words are taken off the label's text and a class
+   is put on the button; CheckoutPage.css draws the symbol after the amount.
+   Only text and a class are touched, never the form's own elements, and
+   the form redrawing the button (while a payment is in flight) is simply
+   corrected again. */
+
+const CURRENCY_WORDS = /\s*(?:ريال\s+سعودي|ر\.\s?س\.?|SAR|SR)\s*/;
+const RIYAL_CLASS = 'co-riyal';
+/** Buttons whose label has had the words taken off — the form can drop the
+ *  class when it redraws, without rewriting the text. */
+const cleaned = new WeakSet<Element>();
+
+/** Exported for the test: one pass over the buttons under `root`. */
+export function markRiyalButtons(root: ParentNode): void {
+  root.querySelectorAll('.mysr-form-button').forEach((btn) => {
+    let amount = false;
+    const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = n as Text;
+      if (CURRENCY_WORDS.test(t.data)) {
+        t.data = t.data.replace(CURRENCY_WORDS, ' ').replace(/\s+$/, '');
+        amount = true;
+        cleaned.add(btn);
+      } else if (cleaned.has(btn) && /\d|[٠-٩]/.test(t.data)) {
+        amount = true; // already cleaned on an earlier pass
+      }
+    }
+    // No amount on it right now (the spinner while paying): no symbol.
+    if (amount !== btn.classList.contains(RIYAL_CLASS)) {
+      btn.classList.toggle(RIYAL_CLASS, amount);
+    }
+  });
+}
+
+function watchPayButton(selector: string): void {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const root = document.querySelector(selector);
+  if (!root) return;
+  let queued = false;
+  const pass = () => {
+    queued = false;
+    try {
+      markRiyalButtons(root);
+    } catch {
+      /* the label stays as Moyasar wrote it */
+    }
+  };
+  pass();
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(pass);
+  }).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
 }
