@@ -98,7 +98,7 @@ export function createCategory(name: string, sectionId: string | null, letter?: 
  * write to it), so this goes through the same narrow cast the RPC helper
  * uses. RLS still gates it: only an admin passes sections_admin_write.
  */
-export async function setSectionPublished(id: string, published: boolean): Promise<void> {
+async function updateSection(id: string, values: Record<string, unknown>): Promise<void> {
   const client = getSupabase() as unknown as {
     from: (table: string) => {
       update: (values: Record<string, unknown>) => {
@@ -106,11 +106,22 @@ export async function setSectionPublished(id: string, published: boolean): Promi
       };
     };
   };
-  const { error } = await client
-    .from('category_sections')
-    .update({ is_published: published })
-    .eq('id', id);
+  const { error } = await client.from('category_sections').update(values).eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+export function setSectionPublished(id: string, published: boolean): Promise<void> {
+  return updateSection(id, { is_published: published });
+}
+
+/**
+ * A new name for a section. Only the label changes: categories point at the
+ * section's id, which stays as it is, so nothing moves and nothing is lost.
+ */
+export function renameSection(id: string, title: string): Promise<void> {
+  const tidy = title.replace(/\s+/g, ' ').trim();
+  if (!tidy) return Promise.reject(new Error('اكتب اسم القسم.'));
+  return updateSection(id, { title_ar: tidy });
 }
 
 /* ── Deleting ────────────────────────────────────────────────

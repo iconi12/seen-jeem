@@ -11,6 +11,7 @@ import {
   createSection,
   deleteCategory,
   deleteSection,
+  renameSection,
   importQuestions,
   listContent,
   moveCategory,
@@ -260,6 +261,10 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   // Remounts the question editor after an update, so it lists the new rows.
   const [editorKey, setEditorKey] = useState(0);
   const [deletingSection, setDeletingSection] = useState<string | null>(null);
+  // The section whose name is being edited in place, and the text so far.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
   // The «انقل لقسم آخر» popup for the open category.
   const [moving, setMoving] = useState(false);
 
@@ -292,6 +297,26 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
   async function togglePublished(section: AdminSection) {
     await setSectionPublished(section.id, !section.is_published);
     await load();
+  }
+
+  async function saveSectionName(section: AdminSection) {
+    const tidy = renameText.replace(/\s+/g, ' ').trim();
+    if (!tidy || renameBusy) return;
+    if (tidy === section.title_ar) {
+      setRenaming(null);
+      return;
+    }
+    setRenameBusy(true);
+    try {
+      await renameSection(section.id, tidy);
+      setRenaming(null);
+      onNotice(`تغيّر اسم القسم من «${section.title_ar}» إلى «${tidy}».`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ما قدرنا نغيّر اسم القسم.');
+    } finally {
+      setRenameBusy(false);
+    }
   }
 
   async function removeSection(section: AdminSection) {
@@ -582,11 +607,59 @@ function SeenJeemAdmin({ onNotice }: { onNotice: (msg: string) => void }) {
         >
           <div className="admin__sectionhead">
             <div className="admin__sectionid">
-              <h3 className="admin__sectiontitle">{section.title_ar}</h3>
-              <span className="admin__count">{ar(section.categories.length)} فئة</span>
+              {renaming === section.id ? (
+                <form
+                  className="admin__rename"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void saveSectionName(section);
+                  }}
+                >
+                  <input
+                    className="pfield admin__renameinput"
+                    aria-label="اسم القسم"
+                    value={renameText}
+                    maxLength={80}
+                    autoFocus
+                    onChange={(e) => setRenameText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setRenaming(null);
+                    }}
+                  />
+                  <Button type="submit" size="sm" disabled={renameBusy || !renameText.trim()}>
+                    {renameBusy ? '…' : 'احفظ'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={renameBusy}
+                    onClick={() => setRenaming(null)}
+                  >
+                    إلغاء
+                  </Button>
+                </form>
+              ) : (
+                <>
+                  <h3 className="admin__sectiontitle">{section.title_ar}</h3>
+                  <span className="admin__count">{ar(section.categories.length)} فئة</span>
+                </>
+              )}
             </div>
             {!section.loose && (
               <div className="admin__sectionctl">
+                {renaming !== section.id && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRenameText(section.title_ar);
+                      setRenaming(section.id);
+                    }}
+                  >
+                    غيّر الاسم
+                  </Button>
+                )}
                 <Toggle
                   ariaLabel={`نشر ${section.title_ar}`}
                   on={section.is_published}

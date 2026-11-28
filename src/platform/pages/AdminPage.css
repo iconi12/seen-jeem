@@ -377,6 +377,18 @@ select.pfield {
   flex-wrap: wrap;
   min-width: 0;
 }
+/* The section name, being edited where it sits. */
+.admin__rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin__renameinput {
+  inline-size: min(320px, 70vw);
+  font-size: 18px;
+  font-weight: 700;
+}
 .admin__sectiontitle {
   font-size: 20px;
   font-weight: 800;
