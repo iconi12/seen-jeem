@@ -3,12 +3,14 @@ import type { SalesReport } from './admin';
 import {
   bestSeller,
   change,
+  hasFees,
   monthLabel,
   monthOf,
   packageLabel,
   reportFileName,
   reportSheets,
   riyadhDateTime,
+  schemeLabel,
   share,
   shiftMonth,
 } from './salesReport';
@@ -174,5 +176,63 @@ describe('the workbook', () => {
     const rows = reportSheets(r)[0]!.rows;
     const revenue = rows.find((row) => value(row[0]) === 'الدخل')!;
     expect(value(revenue[3])).toBe('جديد');
+  });
+});
+
+describe('the payment company’s fees', () => {
+  const value = (c: unknown) =>
+    c !== null && typeof c === 'object' ? (c as { v: unknown }).v : c;
+
+  const base = report();
+  const withFees = report({
+    summary: { ...base.summary, fees: 3.66, net: 96.34, fee_missing: 1 },
+    schemes: [
+      { scheme: 'visa', orders: 1, revenue: 60, fees: 3.2 },
+      { scheme: 'mada', orders: 1, revenue: 40, fees: 0.46 },
+    ],
+    orders: [
+      { ...base.orders[0]!, fee: 3.2, method: 'creditcard', scheme: 'visa' },
+      { ...base.orders[1]!, fee: null, method: null, scheme: null },
+    ],
+  });
+
+  it('is absent from a report made before fees were kept', () => {
+    expect(hasFees(base)).toBe(false);
+    const rows = reportSheets(base)[0]!.rows;
+    expect(rows.some((r) => String(value(r[0])).includes('الصافي'))).toBe(false);
+    // And the orders sheet keeps its eleven columns.
+    expect(reportSheets(base).find((s) => s.name === 'الطلبات')!.rows[0]!.length).toBe(11);
+  });
+
+  it('puts the fees and the net under the income', () => {
+    expect(hasFees(withFees)).toBe(true);
+    const rows = reportSheets(withFees)[0]!.rows;
+    const i = rows.findIndex((r) => value(r[0]) === 'بعد الخصومات = الدخل');
+    expect(value(rows[i]![1])).toBe(100);
+    expect(value(rows[i + 1]![1])).toBe(3.66);
+    expect(String(value(rows[i + 2]![0]))).toContain('الصافي');
+    expect(value(rows[i + 2]![1])).toBe(96.34);
+    // One order's fee is not known: said, not hidden.
+    expect(String(value(rows[i + 3]![0]))).toContain('ما انعرفت رسومه');
+  });
+
+  it('gives each order its fee, and says when it is not known', () => {
+    const rows = reportSheets(withFees).find((s) => s.name === 'الطلبات')!.rows;
+    expect(rows[0]!.length).toBe(14);
+    expect(value(rows[1]![11])).toBe('Visa');
+    expect(value(rows[1]![12])).toBe(3.2);
+    expect(value(rows[1]![13])).toBe(16.8);
+    expect(value(rows[2]![12])).toBe('غير معروفة بعد');
+    // The totals line ends on the month's fees and net.
+    const last = rows[rows.length - 1]!;
+    expect(value(last[12])).toBe(3.66);
+    expect(value(last[13])).toBe(96.34);
+  });
+
+  it('names the schemes in the words on the card', () => {
+    expect(schemeLabel('mada')).toBe('مدى');
+    expect(schemeLabel('master')).toBe('Mastercard');
+    expect(schemeLabel('something-new')).toBe('something-new');
+    expect(schemeLabel(null)).toBe('غير معروفة بعد');
   });
 });

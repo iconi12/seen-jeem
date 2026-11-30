@@ -106,6 +106,35 @@ export const PROVIDER_AR: Record<string, string> = {
   '—': 'غير محدّد',
 };
 
+/** The card scheme, as Moyasar names it, in the words on the card. */
+export const SCHEME_AR: Record<string, string> = {
+  mada: 'مدى',
+  visa: 'Visa',
+  master: 'Mastercard',
+  amex: 'American Express',
+  unionpay: 'UnionPay',
+  stcpay: 'STC Pay',
+  creditcard: 'بطاقة',
+  applepay: 'Apple Pay',
+  samsungpay: 'Samsung Pay',
+  '—': 'غير معروفة بعد',
+};
+
+/** «مدى», or the name as it came when it is one we have no word for. */
+export function schemeLabel(scheme: string | null | undefined): string {
+  if (!scheme) return SCHEME_AR['—']!;
+  return SCHEME_AR[scheme] ?? scheme;
+}
+
+/**
+ * Whether the report carries the payment company's fees at all. It does
+ * once payment-fees-apply.sql has been run; before that the net is not
+ * shown anywhere, rather than shown equal to the income.
+ */
+export function hasFees(r: SalesReport): boolean {
+  return typeof r.summary.net === 'number' && typeof r.summary.fees === 'number';
+}
+
 export function reportFileName(month: string): string {
   return `تقرير-المبيعات-${month.slice(0, 7)}.xlsx`;
 }
@@ -150,6 +179,22 @@ export function reportSheets(r: SalesReport): Sheet[] {
     ['خصم العروض', MONEY(s.sale_discount)],
     ['خصم الأكواد', MONEY(s.coupon_discount)],
     [B('بعد الخصومات = الدخل'), { v: s.revenue, s: 'boldMoney' }],
+    ...(hasFees(r)
+      ? ([
+          ['رسوم ميسر (شاملة الضريبة)', MONEY(s.fees ?? 0)],
+          [B('الصافي = الدخل − رسوم ميسر'), { v: s.net ?? 0, s: 'boldMoney' }],
+          ...((s.fee_missing ?? 0) > 0
+            ? ([
+                [
+                  {
+                    v: `${s.fee_missing} طلب مدفوع ما انعرفت رسومه بعد، فالصافي الحقيقي أقل من هذا الرقم.`,
+                    s: 'note',
+                  },
+                ],
+              ] as CellInput[][])
+            : []),
+        ] as CellInput[][])
+      : []),
     ['طلبات استخدمت كود', INT(s.coupon_orders)],
     ['طلبات مجانية بالكامل (كود 100%)', INT(s.free_orders)],
     [],
@@ -171,6 +216,13 @@ export function reportSheets(r: SalesReport): Sheet[] {
     summary.push([], [H('طريقة الدفع'), H('الطلبات'), H('الدخل')]);
     for (const pr of r.providers) {
       summary.push([PROVIDER_AR[pr.provider] ?? pr.provider, INT(pr.orders), MONEY(pr.revenue)]);
+    }
+  }
+
+  if (hasFees(r) && (r.schemes?.length ?? 0) > 0) {
+    summary.push([], [H('البطاقة'), H('الطلبات'), H('الدخل'), H('رسوم ميسر')]);
+    for (const sc of r.schemes ?? []) {
+      summary.push([schemeLabel(sc.scheme), INT(sc.orders), MONEY(sc.revenue), MONEY(sc.fees)]);
     }
   }
 
@@ -241,6 +293,7 @@ export function reportSheets(r: SalesReport): Sheet[] {
   }
 
   /* الطلبات */
+  const withFees = hasFees(r);
   const orderRows: CellInput[][] = [
     [
       H('التاريخ والوقت'),
@@ -254,6 +307,7 @@ export function reportSheets(r: SalesReport): Sheet[] {
       H('الكود'),
       H('طريقة الدفع'),
       H('رقم العملية'),
+      ...(withFees ? [H('البطاقة'), H('رسوم ميسر'), H('الصافي')] : []),
     ],
   ];
   for (const o of r.orders) {
@@ -269,6 +323,13 @@ export function reportSheets(r: SalesReport): Sheet[] {
       o.coupon ?? '',
       o.provider ? (PROVIDER_AR[o.provider] ?? o.provider) : '',
       o.payment_ref ?? '',
+      ...(withFees
+        ? [
+            o.total > 0 ? schemeLabel(o.scheme ?? o.method) : '',
+            typeof o.fee === 'number' ? MONEY(o.fee) : o.total > 0 ? 'غير معروفة بعد' : MONEY(0),
+            MONEY(Math.round((o.total - (o.fee ?? 0)) * 100) / 100),
+          ]
+        : []),
     ]);
   }
   orderRows.push([
@@ -280,6 +341,16 @@ export function reportSheets(r: SalesReport): Sheet[] {
     { v: sum(r.orders, 'sale'), s: 'boldMoney' },
     { v: sum(r.orders, 'discount'), s: 'boldMoney' },
     { v: sum(r.orders, 'total'), s: 'boldMoney' },
+    ...(withFees
+      ? ([
+          '',
+          '',
+          '',
+          '',
+          { v: s.fees ?? 0, s: 'boldMoney' },
+          { v: s.net ?? 0, s: 'boldMoney' },
+        ] as CellInput[])
+      : []),
   ]);
 
   return [
@@ -290,7 +361,7 @@ export function reportSheets(r: SalesReport): Sheet[] {
     {
       name: 'الطلبات',
       rows: orderRows,
-      widths: [18, 28, 20, 9, 12, 12, 12, 12, 12, 28, 26],
+      widths: [18, 28, 20, 9, 12, 12, 12, 12, 12, 28, 26, ...(withFees ? [16, 12, 12] : [])],
       freezeRows: 1,
     },
   ];

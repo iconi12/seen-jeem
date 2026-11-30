@@ -61,6 +61,31 @@ async function belongsToOrder(
   return invoice?.metadata?.order_id === order.id;
 }
 
+/**
+ * What Moyasar kept from a payment, written beside the order so the sales
+ * report can show what is left. Moyasar gives `fee` in halalas, VAT
+ * included. Best effort, on purpose: the games have already landed by the
+ * time this runs, and a fee that could not be saved must never undo that —
+ * the «جيب الرسوم من ميسر» button in التقارير fetches it later. A fee of 0
+ * means «not worked out yet» and is left unknown.
+ */
+// deno-lint-ignore no-explicit-any
+async function saveFee(admin: any, orderId: string, payment: any): Promise<void> {
+  try {
+    const fee = Number(payment?.fee);
+    if (!Number.isFinite(fee) || fee <= 0) return;
+    const { error } = await admin.rpc('set_order_fee', {
+      p_order_id: orderId,
+      p_fee: fee / 100,
+      p_method: typeof payment?.source?.type === 'string' ? payment.source.type : null,
+      p_scheme: typeof payment?.source?.company === 'string' ? payment.source.company : null,
+    });
+    if (error) console.error('set_order_fee failed', error);
+  } catch (e) {
+    console.error('set_order_fee failed', e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return preflight(req);
   if (req.method !== 'POST') return jsonFor(req, { error: 'method_not_allowed' }, 405);
@@ -171,6 +196,7 @@ Deno.serve(async (req) => {
       console.error('mark_order_paid failed', rpcErr);
       return jsonFor(req, { error: 'mark_failed' }, 500);
     }
+    await saveFee(admin, order.id, payment);
     return jsonFor(req, { status: 'paid' });
   }
 
@@ -212,10 +238,10 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  const paidPayment =
-    (Array.isArray(invoice.payments)
-      ? invoice.payments.find((p: { status?: string }) => p?.status === 'paid')?.id
-      : null) ?? invoice.id;
+  const paidObject = Array.isArray(invoice.payments)
+    ? invoice.payments.find((p: { status?: string }) => p?.status === 'paid')
+    : null;
+  const paidPayment = paidObject?.id ?? invoice.id;
 
   const { error: rpcError } = await admin.rpc('mark_order_paid', {
     p_order_id: order.id,
@@ -227,6 +253,7 @@ Deno.serve(async (req) => {
     console.error('mark_order_paid failed', rpcError);
     return jsonFor(req, { error: 'mark_failed' }, 500);
   }
+  if (paidObject) await saveFee(admin, order.id, paidObject);
 
   return jsonFor(req, { status: 'paid' });
 });

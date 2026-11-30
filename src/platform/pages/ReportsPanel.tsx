@@ -4,16 +4,19 @@ import { ErrorState, Spinner } from '../components/Feedback';
 import { ar } from '../lib/arabic';
 import { Cur } from '../components/RiyalSign';
 import { salesReport, type SalesReport } from '../lib/admin';
+import { fetchFees, paymentMessage } from '../lib/moyasar';
 import {
   MONTHS_AR,
   PROVIDER_AR,
   bestSeller,
   change,
+  hasFees,
   monthLabel,
   monthOf,
   packageLabel,
   reportFileName,
   reportSheets,
+  schemeLabel,
   shiftMonth,
   share,
 } from '../lib/salesReport';
@@ -41,6 +44,12 @@ function Amount({ n, cur }: { n: number; cur: string }) {
   );
 }
 const pct = (x: number) => `${ar(Math.round(x * 100))}%`;
+/** One decimal: a fee of 2.9% and one of 3.4% are not both «3%». */
+const PCT1 = new Intl.NumberFormat('ar-SA-u-nu-arab', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
+const pct1 = (x: number) => PCT1.format(x);
 
 function ChangeLine({
   now,
@@ -121,6 +130,9 @@ export function ReportsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [allOrders, setAllOrders] = useState(false);
+  // «جيب الرسوم من ميسر»: busy while it runs, then what came of it.
+  const [feesBusy, setFeesBusy] = useState(false);
+  const [feesNote, setFeesNote] = useState('');
 
   const load = useCallback(async (m: string) => {
     setLoading(true);
@@ -136,8 +148,40 @@ export function ReportsPanel() {
 
   useEffect(() => {
     setAllOrders(false);
+    setFeesNote('');
     void load(month);
   }, [month, load]);
+
+  /** Asks Moyasar for the fees not on record yet, then reads the month again. */
+  const pullFees = useCallback(async () => {
+    setFeesBusy(true);
+    setFeesNote('');
+    try {
+      const r = await fetchFees();
+      setFeesNote(
+        r.updated > 0
+          ? `انجابت رسوم ${ar(r.updated)} ${r.updated === 1 ? 'طلب' : 'طلبات'}` +
+              (r.left > 0 ? `، وباقي ${ar(r.left)}. اضغط مرة ثانية للباقي.` : '.')
+          : r.checked === 0
+            ? 'كل الطلبات رسومها معروفة.'
+            : 'ميسر ما عطتنا رسوم هالطلبات. جرّب بعدين، أو شوفها في لوحة ميسر.',
+      );
+      await load(month);
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : '';
+      setFeesNote(
+        raw.includes('function_not_deployed')
+          ? 'دالة moyasar-fees مو منشورة على Supabase بعد.'
+          : raw.includes('fees_not_installed')
+            ? 'شغّل ملف payment-fees-apply.sql في Supabase أول.'
+            : raw.includes('admin_required')
+              ? 'هذي للمشرف بس.'
+              : paymentMessage(raw, 'ما قدرنا نجيب الرسوم من ميسر.'),
+      );
+    } finally {
+      setFeesBusy(false);
+    }
+  }, [load, month]);
 
   const best = useMemo(() => (report ? bestSeller(report) : null), [report]);
 
@@ -145,6 +189,10 @@ export function ReportsPanel() {
   if (!report) return <Spinner label="جارٍ تحميل التقرير…" />;
 
   const s = report.summary;
+  // The payment company's fees, once the database keeps them.
+  const fees = hasFees(report);
+  const feeMissing = s.fee_missing ?? 0;
+  const schemes = report.schemes ?? [];
   const prevName = MONTHS_AR[Number(report.previous.month.slice(5, 7)) - 1] ?? '';
   const cur = report.currency;
   const canBack = !report.first_month || month > report.first_month;
@@ -198,6 +246,7 @@ export function ReportsPanel() {
       <p className="rep__period">
         من 1 {monthLabel(month)} إلى 1 {monthLabel(shiftMonth(month, 1))}، بتوقيت الرياض. الدخل هو
         المدفوع فعلاً — السلال اللي ما انْدفعت محسوبة تحت لحالها.
+        {fees && ' الصافي هو الدخل بعد ما تاخذ ميسر رسومها.'}
       </p>
 
       {error && (
@@ -213,6 +262,17 @@ export function ReportsPanel() {
           value={<Amount n={s.revenue} cur={cur} />}
           hint={<ChangeLine now={s.revenue} before={report.previous.revenue} prevName={prevName} />}
         />
+        {fees && (
+          <Stat
+            label="الصافي"
+            value={<Amount n={s.net ?? 0} cur={cur} />}
+            hint={
+              <span className="rep__chg">
+                بعد رسوم ميسر {money(s.fees ?? 0)} <Cur c={cur} />
+              </span>
+            }
+          />
+        )}
         <Stat
           label="الطلبات المدفوعة"
           value={ar(s.orders)}
@@ -274,7 +334,7 @@ export function ReportsPanel() {
           <div className="rep__row rep__row--even">
             <section className="rep__card" aria-labelledby="rep-money">
               <h4 className="rep__h" id="rep-money">
-                من السعر للدخل
+                {fees ? 'من السعر للصافي' : 'من السعر للدخل'}
               </h4>
               <dl className="rep__dl">
                 <div>
@@ -303,7 +363,60 @@ export function ReportsPanel() {
                     {money(s.revenue)} <Cur c={cur} />
                   </dd>
                 </div>
+                {fees && (
+                  <>
+                    <div>
+                      <dt>رسوم ميسر (شاملة الضريبة)</dt>
+                      <dd className={(s.fees ?? 0) > 0 ? 'is-minus' : ''}>
+                        {(s.fees ?? 0) > 0 ? '− ' : ''}
+                        {money(s.fees ?? 0)} <Cur c={cur} />
+                      </dd>
+                    </div>
+                    <div className="rep__total">
+                      <dt>الصافي</dt>
+                      <dd>
+                        {money(s.net ?? 0)} <Cur c={cur} />
+                      </dd>
+                    </div>
+                  </>
+                )}
               </dl>
+              {fees && schemes.length > 0 && (
+                <p className="rep__note">
+                  {schemes.map((sc, i) => (
+                    <span key={sc.scheme}>
+                      {i > 0 && '، '}
+                      {schemeLabel(sc.scheme)}: {ar(sc.orders)} {sc.orders === 1 ? 'طلب' : 'طلبات'}
+                      {sc.fees > 0 && sc.revenue > 0 && (
+                        <>
+                          {' '}
+                          (الرسوم {money(sc.fees)} <Cur c={cur} /> = {pct1(sc.fees / sc.revenue)})
+                        </>
+                      )}
+                    </span>
+                  ))}
+                </p>
+              )}
+              {fees && (feeMissing > 0 || feesNote) && (
+                <div className="rep__fees">
+                  {feeMissing > 0 && (
+                    <p className="rep__note rep__warn">
+                      {ar(feeMissing)} {feeMissing === 1 ? 'طلب مدفوع' : 'طلبات مدفوعة'} ما انعرفت
+                      رسومها بعد، فالصافي الحقيقي أقل من هذا الرقم.
+                    </p>
+                  )}
+                  {feeMissing > 0 && (
+                    <Button size="sm" variant="ghost" disabled={feesBusy} onClick={() => void pullFees()}>
+                      {feesBusy ? 'جارٍ السؤال…' : 'جيب الرسوم من ميسر'}
+                    </Button>
+                  )}
+                  {feesNote && (
+                    <p className="rep__note" role="status">
+                      {feesNote}
+                    </p>
+                  )}
+                </div>
+              )}
               {s.free_orders > 0 && (
                 <p className="rep__note">
                   منها {ar(s.free_orders)} {s.free_orders === 1 ? 'طلب' : 'طلبات'} مجانية
@@ -478,6 +591,7 @@ export function ReportsPanel() {
                     <th scope="col">العميل</th>
                     <th scope="col">الألعاب</th>
                     <th scope="col">المدفوع</th>
+                    {fees && <th scope="col">رسوم ميسر</th>}
                     <th scope="col">الكود</th>
                   </tr>
                 </thead>
@@ -500,6 +614,22 @@ export function ReportsPanel() {
                       <td className="rep__num">
                         {money(o.total)} <Cur c={cur} />
                       </td>
+                      {fees && (
+                        <td className="rep__num">
+                          {typeof o.fee === 'number' ? (
+                            <>
+                              {money(o.fee)} <Cur c={cur} />
+                              {(o.scheme ?? o.method) && (
+                                <span className="rep__faint"> {schemeLabel(o.scheme ?? o.method)}</span>
+                              )}
+                            </>
+                          ) : o.total > 0 ? (
+                            <span className="rep__faint">غير معروفة بعد</span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      )}
                       <td dir="ltr" className="rep__code">
                         {o.coupon ?? '—'}
                       </td>

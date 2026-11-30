@@ -30,6 +30,31 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const MOYASAR_API = 'https://api.moyasar.com/v1/payments';
 const MOYASAR_INVOICES = 'https://api.moyasar.com/v1/invoices';
 
+/**
+ * What Moyasar kept from a payment, written beside the order so the sales
+ * report can show what is left. Moyasar gives `fee` in halalas, VAT
+ * included. Best effort, on purpose: the games have already landed by the
+ * time this runs, and a fee that could not be saved must never undo that —
+ * the «جيب الرسوم من ميسر» button in التقارير fetches it later. A fee of 0
+ * means «not worked out yet» and is left unknown.
+ */
+// deno-lint-ignore no-explicit-any
+async function saveFee(admin: any, orderId: string, payment: any): Promise<void> {
+  try {
+    const fee = Number(payment?.fee);
+    if (!Number.isFinite(fee) || fee <= 0) return;
+    const { error } = await admin.rpc('set_order_fee', {
+      p_order_id: orderId,
+      p_fee: fee / 100,
+      p_method: typeof payment?.source?.type === 'string' ? payment.source.type : null,
+      p_scheme: typeof payment?.source?.company === 'string' ? payment.source.company : null,
+    });
+    if (error) console.error('set_order_fee failed', error);
+  } catch (e) {
+    console.error('set_order_fee failed', e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
 
@@ -178,6 +203,10 @@ Deno.serve(async (req) => {
     // and the games have not landed yet.
     return new Response('mark_failed', { status: 500 });
   }
+
+  // Moyasar delivers a webhook more than once; each delivery refreshes the
+  // fee, which is an estimate until the payment settles.
+  await saveFee(admin, order.id, payment);
 
   return new Response(JSON.stringify({ ok: true, result: data }), {
     status: 200,

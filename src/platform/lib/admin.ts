@@ -968,6 +968,13 @@ export function setFreePlay(on: boolean): Promise<boolean> {
 
 export interface SalesSummary {
   revenue: number;
+  /** What the payment company kept, VAT included — the fees that are known.
+   *  Absent until payment-fees-apply.sql has been run. */
+  fees?: number;
+  /** `revenue` minus `fees`. */
+  net?: number;
+  /** Paid orders whose fee is not on record yet. */
+  fee_missing?: number;
   orders: number;
   /** Packages sold — a basket of three of one package is three. */
   units: number;
@@ -1024,6 +1031,14 @@ export interface SalesProvider {
   revenue: number;
 }
 
+/** How it was paid — mada, visa, master… — and what each cost. */
+export interface SalesScheme {
+  scheme: string;
+  orders: number;
+  revenue: number;
+  fees: number;
+}
+
 export interface SalesOrder {
   id: string;
   at: string;
@@ -1038,6 +1053,10 @@ export interface SalesOrder {
   coupon: string | null;
   provider: string | null;
   payment_ref: string | null;
+  /** What the payment company kept from this order; null = not known yet. */
+  fee?: number | null;
+  method?: string | null;
+  scheme?: string | null;
 }
 
 export interface SalesReport {
@@ -1053,6 +1072,7 @@ export interface SalesReport {
   previous: {
     month: string;
     revenue: number;
+    net?: number;
     orders: number;
     units: number;
     games: number;
@@ -1061,6 +1081,7 @@ export interface SalesReport {
   packages: SalesPackage[];
   daily: SalesDay[];
   coupons: SalesCoupon[];
+  schemes?: SalesScheme[];
   providers: SalesProvider[];
   orders: SalesOrder[];
 }

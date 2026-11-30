@@ -173,6 +173,21 @@
   color: var(--ink-faint);
 }
 
+/* The fees still to fetch: the warning, the button, what came of it. */
+.rep__fees {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+.rep__fees .rep__note {
+  margin: 0;
+}
+.rep__warn {
+  color: var(--danger-ink);
+}
+
 /* ── Definition lists: label, then figure ── */
 .rep__dl {
   margin: 0;

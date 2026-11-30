@@ -51,6 +51,7 @@ Supabase dashboard → **Edge Functions** → **Deploy a new function**:
 | `moyasar-create`  | `moyasar-create/index.ts`  | **off**    |
 | `moyasar-verify`  | `moyasar-verify/index.ts`  | **off**    |
 | `moyasar-webhook` | `moyasar-webhook/index.ts` | **off**    |
+| `moyasar-fees`    | `moyasar-fees/index.ts`    | **off**    |
 
 The names must match exactly. A function deployed as `create` or
 `moyasar_create` is a 404 all over again.

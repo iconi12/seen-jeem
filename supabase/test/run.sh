@@ -124,3 +124,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/active_users.test.sq
 
 echo "▸ tests: baskets"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/baskets.test.sql"
+
+echo "▸ tests: payment fees and the net"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/test/payment_fees.test.sql"

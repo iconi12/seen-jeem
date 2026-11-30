@@ -194,6 +194,26 @@ export function verifyPayment(
   });
 }
 
+export interface FeesFetch {
+  /** Orders looked up this call (at most 40). */
+  checked: number;
+  /** Of those, how many now have their fee on record. */
+  updated: number;
+  /** Looked up, and Moyasar gave no fee for them. */
+  unknown: number;
+  /** Paid orders still without a fee after this call. */
+  left: number;
+}
+
+/**
+ * Admin only: asks Moyasar what it kept from paid orders whose fee is not
+ * on record, so التقارير can show the net. See
+ * supabase/functions/moyasar-fees.
+ */
+export function fetchFees(): Promise<FeesFetch> {
+  return call<FeesFetch>('moyasar-fees', {});
+}
+
 /** Arabic for what the function can refuse with. */
 export const PAYMENT_ERRORS_AR: Record<string, string> = {
   moyasar_secret_missing:

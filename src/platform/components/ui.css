@@ -366,7 +366,30 @@
 }
 .pfooter__start {
   display: flex;
+  align-items: center;
+  gap: 14px;
   justify-self: start;
+}
+/* TikTok, in the site's colours: a tinted circle with the mark in the brand
+   blue; filled on hover. */
+.pfooter__social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--brand-border);
+  background: var(--brand-tint);
+  color: var(--brand);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.pfooter__social:hover,
+.pfooter__social:focus-visible {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-tint);
 }
 .pfooter__end {
   display: flex;
